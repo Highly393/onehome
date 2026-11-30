@@ -135,11 +135,36 @@ describe('shopping journey', () => {
   });
 });
 
+describe('chat and library journey', () => {
+  it('sends family messages, tracks reads and keeps the library age-appropriate', async () => {
+    const conv = await parent.client.rpc('household_conversation', { p_household: householdId });
+    expect(conv.error).toBeNull();
+    const sent = await parent.client.from('messages').insert({ conversation_id: conv.data!, body: 'Dinner at 7' }).select('sender_id').single();
+    expect(sent.data?.sender_id).toBe(parent.id);
+
+    const seen = await kid.client.from('messages').select('body').eq('conversation_id', conv.data!);
+    expect(seen.data?.map((m) => m.body)).toEqual(['Dinner at 7']);
+    const read = await kid.client.rpc('mark_conversation_read', { p_conversation: conv.data! });
+    expect(read.error).toBeNull();
+    const strangerRead = await stranger.client.from('messages').select('id').eq('conversation_id', conv.data!);
+    expect(strangerRead.data).toHaveLength(0);
+
+    const secret = await parent.client.from('library_items').insert({ household_id: householdId, title: 'Passport renewal', body: 'Expires 2029', adults_only: true });
+    expect(secret.error).toBeNull();
+    const link = await parent.client.from('library_items').insert({ household_id: householdId, kind: 'link', title: 'School portal', url: 'https://school.example' });
+    expect(link.error).toBeNull();
+    const kidLib = await kid.client.from('library_items').select('title').eq('household_id', householdId);
+    expect(kidLib.data?.map((i) => i.title)).toEqual(['School portal']);
+    const badUrl = await parent.client.from('library_items').insert({ household_id: householdId, kind: 'link', title: 'x', url: 'javascript:alert(1)' });
+    expect(badUrl.error).not.toBeNull();
+  });
+});
+
 describe('security', () => {
   it('hides everything from a stranger', async () => {
     const households = await stranger.client.from('households').select('id').eq('id', householdId);
     expect(households.data).toHaveLength(0);
-    for (const table of ['household_members', 'events', 'tasks', 'shopping_lists', 'shopping_items', 'announcements', 'activity'] as const) {
+    for (const table of ['household_members', 'events', 'tasks', 'shopping_lists', 'shopping_items', 'announcements', 'activity', 'library_items'] as const) {
       const res = await stranger.client.from(table).select('household_id').eq('household_id', householdId);
       expect({ table, rows: res.data?.length ?? 0 }).toEqual({ table, rows: 0 });
     }

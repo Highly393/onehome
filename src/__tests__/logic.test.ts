@@ -124,3 +124,38 @@ describe('tasks, reminders and links', () => {
     expect(formatCode('ABCDEFGHJKMN')).toBe('ABCD-EFGH-JKMN');
   });
 });
+
+describe('chat and library helpers', () => {
+  const { isGroupedWithNext } = jest.requireActual<typeof import('@/features/chat/api')>('@/features/chat/api');
+  const { filterLibrary, normaliseUrl } = jest.requireActual<typeof import('@/features/library/api')>('@/features/library/api');
+
+  it('groups consecutive messages from one sender within five minutes', () => {
+    const msgs = [
+      { sender_id: 'a', created_at: '2026-11-30T10:04:00Z' },
+      { sender_id: 'a', created_at: '2026-11-30T10:00:00Z' },
+      { sender_id: 'b', created_at: '2026-11-30T09:00:00Z' },
+    ];
+    expect(isGroupedWithNext(msgs, 0)).toBe(true);
+    expect(isGroupedWithNext(msgs, 1)).toBe(false);
+    expect(isGroupedWithNext(msgs, 2)).toBe(false);
+  });
+
+  it('normalises links to https and rejects junk', () => {
+    expect(normaliseUrl('school.example/portal')).toBe('https://school.example/portal');
+    expect(normaliseUrl('http://a.com')).toBe('https://a.com/');
+    expect(normaliseUrl('not a link')).toBeNull();
+    expect(normaliseUrl('javascript:alert(1)')).toBeNull();
+    expect(normaliseUrl('')).toBeNull();
+  });
+
+  it('filters the library by kind and text', () => {
+    const base = { household_id: 'h', url: null, adults_only: false, created_by: null, created_at: '', updated_at: '' };
+    const items = [
+      { ...base, id: '1', kind: 'note' as const, title: 'Wi-Fi', body: 'password on router' },
+      { ...base, id: '2', kind: 'contact' as const, title: 'Doctor', body: 'Dr Amina' },
+    ];
+    expect(filterLibrary(items, 'router', 'all').map((i) => i.id)).toEqual(['1']);
+    expect(filterLibrary(items, '', 'contact').map((i) => i.id)).toEqual(['2']);
+    expect(filterLibrary(items, 'AMINA', 'all').map((i) => i.id)).toEqual(['2']);
+  });
+});

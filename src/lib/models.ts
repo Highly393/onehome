@@ -18,6 +18,10 @@ export type Announcement = Tables['announcements']['Row'];
 export type AppNotification = Tables['notifications']['Row'];
 export type NotificationPreferences = Tables['notification_preferences']['Row'];
 export type Activity = Tables['activity']['Row'];
+export type Conversation = Tables['conversations']['Row'];
+export type ConversationMember = Tables['conversation_members']['Row'];
+export type Message = Tables['messages']['Row'];
+export type LibraryItem = Tables['library_items']['Row'];
 
 export type Role = Enums['household_role'];
 export type HouseholdKind = Enums['household_kind'];
@@ -26,6 +30,7 @@ export type Recurrence = Enums['recurrence_rule'];
 export type TaskPriority = Enums['task_priority'];
 export type ListKind = Enums['list_kind'];
 export type ReminderScope = Enums['reminder_scope'];
+export type LibraryKind = Enums['library_kind'];
 
 export interface MemberWithProfile extends HouseholdMember {
   profile: Pick<Profile, 'id' | 'display_name' | 'avatar_color'> | null;

@@ -1,7 +1,7 @@
 -- Messaging and library isolation.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(17);
 
 insert into auth.users (id, email, raw_user_meta_data, aud, role) values
   ('20000000-0000-0000-0000-00000000000a', 'm1@test.dev', '{"display_name":"Mum"}', 'authenticated', 'authenticated'),
@@ -63,6 +63,19 @@ select pg_temp.login('20000000-0000-0000-0000-00000000000b');
 select is((select count(*)::int from public.library_items), 1, 'child only sees non-sensitive library items');
 select pg_temp.login('20000000-0000-0000-0000-00000000000c');
 select is((select count(*)::int from public.library_items), 2, 'adult sees all library items');
+
+-- Read tracking
+select pg_temp.login('20000000-0000-0000-0000-00000000000b');
+select lives_ok($$ select public.mark_conversation_read(pg_temp.v('HC')) $$, 'member marks household chat read');
+select isnt((select last_read_at from public.conversation_members
+  where conversation_id = pg_temp.v('HC') and user_id = '20000000-0000-0000-0000-00000000000b'), null, 'read time recorded');
+select throws_ok($$ select public.mark_conversation_read(pg_temp.v('DM')) $$, '42501', null,
+  'non-participant cannot join a direct chat by marking it read');
+select pg_temp.login('20000000-0000-0000-0000-00000000000d');
+select throws_ok($$ select public.mark_conversation_read(pg_temp.v('HC')) $$, '42501', null, 'outsider cannot mark household chat read');
+select pg_temp.login('20000000-0000-0000-0000-00000000000b');
+select throws_ok($$ insert into public.library_items (household_id, title) values (pg_temp.v('H'), 'Child note') $$, '42501', null,
+  'child cannot add library items');
 
 select * from finish();
 rollback;

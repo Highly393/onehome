@@ -51,6 +51,11 @@ export default function AppLayout() {
         <Stack.Screen name="household/new" options={{ title: 'New household', presentation: 'modal' }} />
         <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
         <Stack.Screen name="preferences" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="chat/index" options={{ title: 'Chat' }} />
+        <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
+        <Stack.Screen name="library/index" options={{ title: 'Family library' }} />
+        <Stack.Screen name="library/[id]" options={{ title: 'Library' }} />
+        <Stack.Screen name="library/edit" options={{ title: 'Library item', presentation: 'modal' }} />
         <Stack.Screen name="assistant" options={{ title: 'OneHome AI' }} />
       </Stack>
     </>

@@ -444,6 +444,9 @@ isOneToOne: false
 "household_dashboard":
 { Args: { "p_household": string }; Returns: Json
                            },
+"mark_conversation_read":
+{ Args: { "p_conversation": string }; Returns: undefined
+                           },
 "preview_invitation":
 { Args: { "p_code": string }; Returns: {
               "expires_at": string,"household_name": string,"role": Database["public"]['Enums']["household_role"]

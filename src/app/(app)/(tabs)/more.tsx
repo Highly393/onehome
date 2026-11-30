@@ -4,7 +4,8 @@ import { Alert, View } from 'react-native';
 import { TabHeader } from '@/components/tab-header';
 import { Avatar, Card, Divider, Icon, ListRow, Screen, SectionHeader, Text } from '@/components/ui';
 import { signOut } from '@/features/auth/api';
-import { useAuth } from '@/features/auth/auth-provider';
+import { useAuth, useUserId } from '@/features/auth/auth-provider';
+import { useConversations } from '@/features/chat/api';
 import { useDashboardCounts } from '@/features/home/api';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
 import { roleLabels } from '@/features/household/permissions';
@@ -16,6 +17,9 @@ export default function MoreScreen() {
   const household = useCurrentHousehold();
   const { households, select } = useHousehold();
   const counts = useDashboardCounts(household.id);
+  const userId = useUserId();
+  const conversations = useConversations(household.id, userId);
+  const unreadChats = conversations.data?.filter((c) => c.unread).length;
 
   const confirmSignOut = () =>
     Alert.alert('Sign out?', 'You can sign back in at any time.', [
@@ -48,6 +52,10 @@ export default function MoreScreen() {
 
       <SectionHeader title="Family" />
       <Card style={{ paddingVertical: spacing.xs }}>
+        <ListRow icon="chatbubbles-outline" title="Chat" subtitle="Family and private messages" onPress={() => router.push('/chat')} right={badge(unreadChats)} />
+        <Divider />
+        <ListRow icon="library-outline" title="Family library" subtitle="Notes, links and contacts" onPress={() => router.push('/library')} />
+        <Divider />
         <ListRow icon="megaphone-outline" title="Announcements" onPress={() => router.push('/announcements')} right={badge(counts.data?.unread_announcements)} />
         <Divider />
         <ListRow icon="alarm-outline" title="Reminders" onPress={() => router.push('/reminders')} />

@@ -22,6 +22,8 @@ export const can = {
   postAnnouncement: (r?: Role | null) => !!r && ADULT.includes(r),
   householdReminder: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
   editAnything: (r?: Role | null) => !!r && ADMIN.includes(r),
+  addLibraryItem: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
+  seeAdultsOnly: (r?: Role | null) => !!r && ADULT.includes(r),
   editTaskDetails: (r?: Role | null) => !!r && ADULT.includes(r),
 };
 
