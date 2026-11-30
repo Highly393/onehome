@@ -1,0 +1,46 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+
+import { supabase } from '@/lib/supabase';
+
+const TABLE_KEYS: Record<string, string[]> = {
+  tasks: ['tasks', 'dashboard', 'activity'],
+  events: ['events', 'dashboard', 'activity'],
+  shopping_items: ['items', 'lists', 'dashboard'],
+  announcements: ['announcements', 'dashboard', 'activity'],
+};
+
+/**
+ * Subscribes to household changes and invalidates the matching queries so
+ * every member sees updates without refreshing. RLS applies to realtime, so
+ * only rows the user may read are delivered.
+ */
+export function useHouseholdRealtime(householdId: string | null, userId: string | null) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!householdId || !userId) return;
+    const invalidate = (keys: string[]) => {
+      for (const k of keys) queryClient.invalidateQueries({ queryKey: [k] });
+    };
+
+    const channel = supabase.channel(`household:${householdId}`);
+    for (const [table, keys] of Object.entries(TABLE_KEYS)) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` },
+        () => invalidate(keys),
+      );
+    }
+    channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+      () => invalidate(['notifications', 'dashboard']),
+    );
+    channel.subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [householdId, userId, queryClient]);
+}

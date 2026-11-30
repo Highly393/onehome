@@ -1,0 +1,166 @@
+/**
+ * End-to-end journeys through the real Supabase API (auth, RPCs, RLS,
+ * triggers) using the same client library the app uses. Requires the local
+ * stack: `npx supabase start`. Each run uses fresh random accounts.
+ */
+import { beforeAll, describe, expect, it } from '@jest/globals';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+import type { Database } from '@/lib/database.types';
+
+const URL = process.env.SUPABASE_TEST_URL ?? 'http://127.0.0.1:54321';
+const KEY = process.env.SUPABASE_TEST_ANON_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
+type Client = SupabaseClient<Database>;
+
+const run = Date.now().toString(36);
+async function account(name: string): Promise<{ client: Client; id: string }> {
+  const client = createClient<Database>(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await client.auth.signUp({
+    email: `${name}.${run}@onehome.test`,
+    password: 'Passw0rd!test',
+    options: { data: { display_name: name } },
+  });
+  if (error || !data.user || !data.session) throw error ?? new Error('sign-up returned no session');
+  return { client, id: data.user.id };
+}
+
+let parent: { client: Client; id: string };
+let kid: { client: Client; id: string };
+let stranger: { client: Client; id: string };
+let householdId: string;
+
+beforeAll(async () => {
+  [parent, kid, stranger] = await Promise.all([account('Parent'), account('Kid'), account('Stranger')]);
+});
+
+describe('household onboarding', () => {
+  it('registers with a profile created from sign-up metadata', async () => {
+    const { data } = await parent.client.from('profiles').select('display_name').eq('id', parent.id).single();
+    expect(data?.display_name).toBe('Parent');
+  });
+
+  it('creates a household and invites a child who joins from another account', async () => {
+    const created = await parent.client.rpc('create_household', { p_name: `Family ${run}`, p_kind: 'family', p_timezone: 'Asia/Dubai' });
+    expect(created.error).toBeNull();
+    householdId = created.data!;
+
+    const invite = await parent.client.rpc('create_invitation', { p_household: householdId, p_role: 'child' });
+    expect(invite.error).toBeNull();
+    const code = invite.data![0]!.code;
+
+    const preview = await kid.client.rpc('preview_invitation', { p_code: code });
+    expect(preview.data?.[0]?.household_name).toBe(`Family ${run}`);
+
+    const joined = await kid.client.rpc('accept_invitation', { p_code: code });
+    expect(joined.data).toBe(householdId);
+
+    const roster = await kid.client.from('household_members').select('user_id, role').eq('household_id', householdId);
+    expect(roster.data).toHaveLength(2);
+  });
+
+  it('lets the profile be completed', async () => {
+    const res = await kid.client.from('profiles').update({ display_name: 'Kiddo', onboarded_at: new Date().toISOString() }).eq('id', kid.id).select().single();
+    expect(res.data?.display_name).toBe('Kiddo');
+  });
+});
+
+describe('calendar journey', () => {
+  let eventId: string;
+  it('creates an event that the other member sees, then edits and deletes it', async () => {
+    const start = new Date(Date.now() + 86_400_000);
+    const ins = await parent.client
+      .from('events')
+      .insert({ household_id: householdId, title: 'Dentist', starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 3_600_000).toISOString(), category: 'appointment' })
+      .select('id')
+      .single();
+    expect(ins.error).toBeNull();
+    eventId = ins.data!.id;
+    await parent.client.from('event_members').insert({ event_id: eventId, user_id: kid.id, household_id: householdId });
+
+    const seen = await kid.client.from('events').select('title, event_members(user_id)').eq('id', eventId).single();
+    expect(seen.data?.title).toBe('Dentist');
+    expect(seen.data?.event_members).toEqual([{ user_id: kid.id }]);
+
+    await parent.client.from('events').update({ title: 'Dentist (moved)' }).eq('id', eventId);
+    const edited = await kid.client.from('events').select('title').eq('id', eventId).single();
+    expect(edited.data?.title).toBe('Dentist (moved)');
+
+    const notif = await kid.client.from('notifications').select('kind').eq('household_id', householdId);
+    expect(notif.data?.some((n) => n.kind === 'event')).toBe(true);
+
+    await parent.client.from('events').delete().eq('id', eventId);
+    const gone = await kid.client.from('events').select('id').eq('id', eventId);
+    expect(gone.data).toHaveLength(0);
+  });
+});
+
+describe('tasks journey', () => {
+  it('assigns a task, the child completes it, the dashboard updates', async () => {
+    const ins = await parent.client
+      .from('tasks')
+      .insert({ household_id: householdId, title: 'Tidy room', assignee_id: kid.id, due_at: new Date(Date.now() - 60_000).toISOString() })
+      .select('id')
+      .single();
+    expect(ins.error).toBeNull();
+
+    const before = await parent.client.rpc('household_dashboard', { p_household: householdId });
+    expect((before.data as { overdue_tasks: number }).overdue_tasks).toBe(1);
+
+    const done = await kid.client.from('tasks').update({ status: 'done' }).eq('id', ins.data!.id).select('status, completed_by').single();
+    expect(done.data).toEqual({ status: 'done', completed_by: kid.id });
+
+    const after = await parent.client.rpc('household_dashboard', { p_household: householdId });
+    expect((after.data as { overdue_tasks: number }).overdue_tasks).toBe(0);
+
+    const activity = await parent.client.from('activity').select('verb').eq('household_id', householdId);
+    expect(activity.data?.some((a) => a.verb === 'completed')).toBe(true);
+  });
+
+  it('blocks a child from reassigning or renaming', async () => {
+    const t = await parent.client.from('tasks').insert({ household_id: householdId, title: 'Feed cat', assignee_id: kid.id }).select('id').single();
+    const res = await kid.client.from('tasks').update({ title: 'Skip it' }).eq('id', t.data!.id);
+    expect(res.error?.code).toBe('42501');
+  });
+});
+
+describe('shopping journey', () => {
+  it('shares list updates between members', async () => {
+    const list = await parent.client.from('shopping_lists').insert({ household_id: householdId, name: 'Weekly shop' }).select('id').single();
+    const listId = list.data!.id;
+    const add = await kid.client.from('shopping_items').insert({ list_id: listId, household_id: householdId, name: 'Milk', quantity: '2' }).select('id').single();
+    expect(add.error).toBeNull();
+    await parent.client.from('shopping_items').update({ is_done: true }).eq('id', add.data!.id);
+    const seen = await kid.client.from('shopping_items').select('is_done, done_by').eq('id', add.data!.id).single();
+    expect(seen.data).toEqual({ is_done: true, done_by: parent.id });
+  });
+});
+
+describe('security', () => {
+  it('hides everything from a stranger', async () => {
+    const households = await stranger.client.from('households').select('id').eq('id', householdId);
+    expect(households.data).toHaveLength(0);
+    for (const table of ['household_members', 'events', 'tasks', 'shopping_lists', 'shopping_items', 'announcements', 'activity'] as const) {
+      const res = await stranger.client.from(table).select('household_id').eq('household_id', householdId);
+      expect({ table, rows: res.data?.length ?? 0 }).toEqual({ table, rows: 0 });
+    }
+    const profiles = await stranger.client.from('profiles').select('id').in('id', [parent.id, kid.id]);
+    expect(profiles.data).toHaveLength(0);
+  });
+
+  it('rejects writes into another household', async () => {
+    const res = await stranger.client.from('tasks').insert({ household_id: householdId, title: 'Spam' });
+    expect(res.error?.code).toBe('42501');
+    const dash = await stranger.client.rpc('household_dashboard', { p_household: householdId });
+    expect(dash.error?.code).toBe('42501');
+  });
+
+  it('prevents self-elevation and anonymous access', async () => {
+    const elevate = await kid.client.rpc('update_member', { p_household: householdId, p_user: kid.id, p_role: 'admin' });
+    expect(elevate.error?.code).toBe('42501');
+    const anon = createClient<Database>(URL, KEY, { auth: { persistSession: false } });
+    const anonRead = await anon.from('households').select('*');
+    expect(anonRead.data ?? []).toHaveLength(0);
+    const anonRpc = await anon.rpc('create_household', { p_name: 'x' });
+    expect(anonRpc.error).not.toBeNull();
+  });
+});

@@ -1,0 +1,126 @@
+import { safeLink } from '@/features/home/links';
+import { can } from '@/features/household/permissions';
+import { formatCode } from '@/features/household/invite-panel';
+import { groupItems } from '@/features/lists/api';
+import { parseQuickAdd } from '@/features/lists/quick-add';
+import { remindersToSchedule } from '@/features/reminders/local-notifications';
+import { isOverdue } from '@/features/tasks/api';
+import { addMonths, monthGrid, relativeDay, startOfWeek, timeAgo } from '@/lib/dates';
+import { toUserMessage } from '@/lib/errors';
+import type { Reminder, ShoppingItem } from '@/lib/models';
+import { inviteCodeSchema, signUpSchema, validate } from '@/lib/validation';
+
+describe('dates', () => {
+  it('builds a Monday-first 6-week grid', () => {
+    const grid = monthGrid(new Date(2026, 10, 15));
+    expect(grid).toHaveLength(42);
+    expect(grid[0]!.getDay()).toBe(1);
+    expect(grid.some((d) => d.getMonth() === 10 && d.getDate() === 1)).toBe(true);
+  });
+  it('startOfWeek returns Monday', () => {
+    expect(startOfWeek(new Date(2026, 10, 30)).getDate()).toBe(30); // Monday
+    expect(startOfWeek(new Date(2026, 11, 6)).getDate()).toBe(30); // Sunday → previous Monday
+  });
+  it('clamps addMonths', () => {
+    expect(addMonths(new Date(2026, 0, 31), 1).getDate()).toBe(28);
+  });
+  it('labels relative days', () => {
+    const now = new Date(2026, 5, 10, 12);
+    expect(relativeDay(new Date(2026, 5, 10, 20), now)).toBe('Today');
+    expect(relativeDay(new Date(2026, 5, 11, 1), now)).toBe('Tomorrow');
+    expect(relativeDay(new Date(2026, 5, 9, 23), now)).toBe('Yesterday');
+  });
+  it('formats time ago', () => {
+    const now = new Date(2026, 5, 10, 12);
+    expect(timeAgo(new Date(now.getTime() - 30_000), now)).toBe('just now');
+    expect(timeAgo(new Date(now.getTime() - 5 * 60_000), now)).toBe('5m ago');
+    expect(timeAgo(new Date(now.getTime() - 3 * 3_600_000), now)).toBe('3h ago');
+  });
+});
+
+describe('validation', () => {
+  it('normalises invite codes', () => {
+    expect(inviteCodeSchema.parse('abcd-efgh-jkmn')).toBe('ABCDEFGHJKMN');
+    expect(inviteCodeSchema.safeParse('short').success).toBe(false);
+  });
+  it('requires a strong-enough password and valid email on sign-up', () => {
+    const r = validate(signUpSchema, { displayName: ' ', email: 'nope', password: 'abc' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(['displayName', 'email', 'password']);
+    const ok = validate(signUpSchema, { displayName: 'Sara', email: ' Sara@Example.com ', password: 'abcd1234' });
+    expect(ok.ok && ok.data.email).toBe('sara@example.com');
+  });
+});
+
+describe('errors', () => {
+  it('maps auth codes to friendly messages', () => {
+    expect(toUserMessage({ code: 'invalid_credentials', message: 'Invalid login credentials' })).toMatch(/don’t match/);
+  });
+  it('passes through deliberate RPC messages', () => {
+    expect(toUserMessage({ code: '42501', message: 'Only household admins can invite members' })).toBe('Only household admins can invite members');
+  });
+  it('hides raw database internals', () => {
+    expect(toUserMessage({ code: '42501', message: 'new row violates row-level security policy for table "tasks"' })).toBe(
+      'You don’t have permission to do that in this household.',
+    );
+  });
+  it('detects offline', () => {
+    expect(toUserMessage(new TypeError('Network request failed'))).toMatch(/offline/);
+  });
+});
+
+describe('permissions mirror', () => {
+  it('only lets owners invite admins', () => {
+    expect(can.inviteRole('owner', 'admin')).toBe(true);
+    expect(can.inviteRole('admin', 'admin')).toBe(false);
+    expect(can.inviteRole('admin', 'teen')).toBe(true);
+    expect(can.inviteRole('adult', 'child')).toBe(false);
+    expect(can.inviteRole('owner', 'owner')).toBe(false);
+  });
+  it('restricts content creation by role', () => {
+    expect(can.createEvent('teen')).toBe(true);
+    expect(can.createEvent('child')).toBe(false);
+    expect(can.postAnnouncement('teen')).toBe(false);
+    expect(can.createList('child')).toBe(false);
+    expect(can.createList('helper')).toBe(true);
+    expect(can.assignOthers('teen')).toBe(false);
+  });
+});
+
+describe('lists', () => {
+  it('parses quick-add quantities', () => {
+    expect(parseQuickAdd('2 x Milk')).toEqual({ name: 'Milk', quantity: '2' });
+    expect(parseQuickAdd('Eggs x12')).toEqual({ name: 'Eggs', quantity: '12' });
+    expect(parseQuickAdd('Rice 2kg')).toEqual({ name: 'Rice', quantity: '2kg' });
+    expect(parseQuickAdd('  Bread ')).toEqual({ name: 'Bread', quantity: null });
+  });
+  it('groups items by category with completed last', () => {
+    const item = (id: string, category: string | null, is_done = false) => ({ id, name: id, category, is_done }) as ShoppingItem;
+    const groups = groupItems([item('a', 'Dairy'), item('b', null), item('c', 'Bakery'), item('d', 'Dairy', true)]);
+    expect(groups.map((g) => g.title)).toEqual(['Bakery', 'Dairy', 'Other', 'Completed']);
+  });
+});
+
+describe('tasks, reminders and links', () => {
+  it('flags overdue open tasks only', () => {
+    const now = new Date(2026, 0, 2);
+    expect(isOverdue({ status: 'open', due_at: new Date(2026, 0, 1).toISOString() }, now)).toBe(true);
+    expect(isOverdue({ status: 'done', due_at: new Date(2026, 0, 1).toISOString() }, now)).toBe(false);
+    expect(isOverdue({ status: 'open', due_at: null }, now)).toBe(false);
+  });
+  it('schedules only future, unfinished reminders', () => {
+    const now = new Date(2026, 0, 1, 12);
+    const r = (id: string, at: Date, is_done = false) => ({ id, remind_at: at.toISOString(), is_done }) as Reminder;
+    const out = remindersToSchedule([r('past', new Date(2026, 0, 1, 11)), r('future', new Date(2026, 0, 1, 13)), r('done', new Date(2026, 0, 2), true)], now);
+    expect(out.map((x) => x.id)).toEqual(['future']);
+  });
+  it('only follows known in-app notification links', () => {
+    expect(safeLink('/task/123e4567-e89b-12d3-a456-426614174000')).toBe('/task/123e4567-e89b-12d3-a456-426614174000');
+    expect(safeLink('/reminders')).toBe('/reminders');
+    expect(safeLink('https://evil.example')).toBeNull();
+    expect(safeLink('/task/../../etc')).toBeNull();
+  });
+  it('formats invite codes for reading aloud', () => {
+    expect(formatCode('ABCDEFGHJKMN')).toBe('ABCD-EFGH-JKMN');
+  });
+});

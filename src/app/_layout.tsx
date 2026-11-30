@@ -1,18 +1,118 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
+import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { AppState, Platform } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { ToastProvider } from '@/components/ui';
+import { exchangeCodeFromUrl } from '@/features/auth/api';
+import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
+import { HouseholdProvider, useHousehold } from '@/features/household/household-provider';
+import { configureNotifications } from '@/features/reminders/local-notifications';
+import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureNotifications();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+// Refetch when the app returns to the foreground.
+focusManager.setEventListener((handleFocus) => {
+  const sub = AppState.addEventListener('change', (s) => handleFocus(s === 'active'));
+  return () => sub.remove();
+});
+onlineManager.setOnline(true);
+
+export default function RootLayout() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { staleTime: 30_000, gcTime: 10 * 60_000, retry: 1 },
+          mutations: { retry: 0 },
+        },
+      }),
+  );
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            <AuthProvider>
+              <HouseholdProvider>
+                <ToastProvider>
+                  <RootNavigator />
+                </ToastProvider>
+              </HouseholdProvider>
+            </AuthProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function RootNavigator() {
+  const { session, initializing, profile, profileLoading, recovering } = useAuth();
+  const { households, loading: householdsLoading } = useHousehold();
+  const theme = useTheme();
+  const url = Linking.useLinkingURL();
+
+  // Email confirmation / password recovery links carry a PKCE code.
+  useEffect(() => {
+    if (url && /[?&]code=/.test(url)) exchangeCodeFromUrl(url).catch(() => undefined);
+  }, [url]);
+
+  const ready = !initializing && (!session || (!profileLoading && !householdsLoading));
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+
+  if (!ready) return null;
+
+  const signedIn = !!session;
+  const needsOnboarding = signedIn && (households.length === 0 || !profile?.onboarded_at);
+  const navTheme = theme.scheme === 'dark' ? DarkTheme : DefaultTheme;
+
+  return (
+    <NavThemeProvider
+      value={{
+        ...navTheme,
+        colors: {
+          ...navTheme.colors,
+          background: theme.colors.background,
+          card: theme.colors.background,
+          primary: theme.colors.primary,
+          text: theme.colors.text,
+          border: theme.colors.border,
+        },
+      }}>
+      <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: Platform.OS === 'android' ? 'fade_from_bottom' : 'default',
+          contentStyle: { backgroundColor: theme.colors.background },
+        }}>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && recovering}>
+          <Stack.Screen name="reset-password" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !recovering && needsOnboarding}>
+          <Stack.Screen name="(onboarding)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !recovering && !needsOnboarding}>
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !recovering}>
+          <Stack.Screen name="join" options={{ presentation: 'modal', headerShown: true, title: 'Join a household' }} />
+        </Stack.Protected>
+      </Stack>
+    </NavThemeProvider>
   );
 }

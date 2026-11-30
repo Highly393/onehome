@@ -1,0 +1,225 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { unwrap } from '@/lib/errors';
+import type { ReminderScope } from '@/lib/models';
+import { supabase } from '@/lib/supabase';
+
+// ---------------------------------------------------------------- dashboard
+export interface DashboardCounts {
+  open_tasks: number;
+  my_open_tasks: number;
+  overdue_tasks: number;
+  open_items: number;
+  unread_notifications: number;
+  unread_announcements: number;
+}
+
+export function useDashboardCounts(householdId: string) {
+  return useQuery({
+    queryKey: ['dashboard', householdId],
+    queryFn: async () =>
+      unwrap(await supabase.rpc('household_dashboard', { p_household: householdId })) as unknown as DashboardCounts,
+  });
+}
+
+export function useActivity(householdId: string, limit = 8) {
+  return useQuery({
+    queryKey: ['activity', householdId, limit],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from('activity')
+          .select('*')
+          .eq('household_id', householdId)
+          .order('created_at', { ascending: false })
+          .limit(limit),
+      ),
+  });
+}
+
+// ------------------------------------------------------------ announcements
+export function useAnnouncements(householdId: string, userId: string, limit = 50) {
+  return useQuery({
+    queryKey: ['announcements', householdId, limit],
+    queryFn: async () => {
+      const rows = unwrap(
+        await supabase
+          .from('announcements')
+          .select('*, announcement_reads(user_id)')
+          .eq('household_id', householdId)
+          .order('created_at', { ascending: false })
+          .limit(limit),
+      );
+      return rows.map(({ announcement_reads, ...a }) => ({
+        ...a,
+        readCount: announcement_reads.length,
+        isRead: announcement_reads.some((r) => r.user_id === userId),
+      }));
+    },
+  });
+}
+
+export function useAnnouncement(id: string | null) {
+  return useQuery({
+    queryKey: ['announcements', 'one', id],
+    enabled: !!id,
+    queryFn: async () => unwrap(await supabase.from('announcements').select('*').eq('id', id!).single()),
+  });
+}
+
+export function useAnnouncementMutations(householdId: string) {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['announcements'] });
+    qc.invalidateQueries({ queryKey: ['dashboard'] });
+    qc.invalidateQueries({ queryKey: ['activity'] });
+  };
+  return {
+    create: useMutation({
+      mutationFn: async (v: { title: string; body: string; is_important: boolean }) =>
+        unwrap(await supabase.from('announcements').insert({ ...v, household_id: householdId }).select('id').single()).id,
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: async ({ id, ...v }: { id: string; title: string; body: string; is_important: boolean }) =>
+        unwrap(await supabase.from('announcements').update(v).eq('id', id).select('id').single()),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: async (id: string) => {
+        const rows = unwrap(await supabase.from('announcements').delete().eq('id', id).select('id'));
+        if (rows.length === 0) throw { code: '42501', message: 'Only the author or an admin can delete this.' };
+      },
+      onSuccess: done,
+    }),
+    markRead: useMutation({
+      mutationFn: async (ids: string[]) => {
+        if (!ids.length) return;
+        unwrap(
+          await supabase
+            .from('announcement_reads')
+            .upsert(ids.map((announcement_id) => ({ announcement_id })), { ignoreDuplicates: true }),
+        );
+      },
+      onSuccess: done,
+    }),
+  };
+}
+
+// ------------------------------------------------------------ notifications
+export function useNotifications(householdId: string) {
+  return useQuery({
+    queryKey: ['notifications', householdId],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from('notifications')
+          .select('*')
+          .eq('household_id', householdId)
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ),
+  });
+}
+
+export function useNotificationMutations(householdId: string) {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['notifications'] });
+    qc.invalidateQueries({ queryKey: ['dashboard'] });
+  };
+  return {
+    markRead: useMutation({
+      mutationFn: async (id: string) =>
+        unwrap(await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)),
+      onSuccess: done,
+    }),
+    markAllRead: useMutation({
+      mutationFn: async () =>
+        unwrap(
+          await supabase
+            .from('notifications')
+            .update({ read_at: new Date().toISOString() })
+            .eq('household_id', householdId)
+            .is('read_at', null),
+        ),
+      onSuccess: done,
+    }),
+    clear: useMutation({
+      mutationFn: async () =>
+        unwrap(await supabase.from('notifications').delete().eq('household_id', householdId).not('read_at', 'is', null)),
+      onSuccess: done,
+    }),
+  };
+}
+
+export function usePreferences(userId: string) {
+  return useQuery({
+    queryKey: ['preferences', userId],
+    queryFn: async () => {
+      const row = unwrap(await supabase.from('notification_preferences').select('*').eq('user_id', userId).maybeSingle());
+      return row ?? { user_id: userId, tasks: true, events: true, announcements: true, reminders: true, updated_at: '' };
+    },
+  });
+}
+
+export function usePreferencesMutation(userId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<Record<'tasks' | 'events' | 'announcements' | 'reminders', boolean>>) =>
+      unwrap(await supabase.from('notification_preferences').upsert({ user_id: userId, ...patch })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['preferences', userId] }),
+  });
+}
+
+// ---------------------------------------------------------------- reminders
+export function useReminders(householdId: string) {
+  return useQuery({
+    queryKey: ['reminders', householdId],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from('reminders')
+          .select('*')
+          .eq('household_id', householdId)
+          .order('is_done')
+          .order('remind_at'),
+      ),
+  });
+}
+
+export interface ReminderInput {
+  title: string;
+  notes: string | null;
+  remind_at: string;
+  scope: ReminderScope;
+  event_id?: string | null;
+  task_id?: string | null;
+}
+
+export function useReminderMutations(householdId: string) {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['reminders'] });
+    qc.invalidateQueries({ queryKey: ['dashboard'] });
+  };
+  return {
+    create: useMutation({
+      mutationFn: async (v: ReminderInput) =>
+        unwrap(await supabase.from('reminders').insert({ ...v, household_id: householdId }).select('*').single()),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: async ({ id, input }: { id: string; input: Partial<ReminderInput> & { is_done?: boolean } }) =>
+        unwrap(await supabase.from('reminders').update(input).eq('id', id).select('*').single()),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: async (id: string) => {
+        const rows = unwrap(await supabase.from('reminders').delete().eq('id', id).select('id'));
+        if (rows.length === 0) throw { code: '42501', message: 'You can only delete reminders you created.' };
+      },
+      onSuccess: done,
+    }),
+  };
+}

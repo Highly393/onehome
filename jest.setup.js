@@ -1,0 +1,26 @@
+// Supabase client reads these at import time; tests never hit the network.
+process.env.EXPO_PUBLIC_SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321';
+process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'test-anon-key';
+
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+// Minimal Reanimated stand-in: tests check behaviour, not animation.
+jest.mock('react-native-reanimated', () => {
+  const { View, Text, ScrollView } = require('react-native');
+  const builder = () => {
+    const b = { duration: () => b, delay: () => b, springify: () => b };
+    return b;
+  };
+  return {
+    __esModule: true,
+    default: { View, Text, ScrollView, createAnimatedComponent: (c) => c },
+    useSharedValue: (v) => ({ value: v }),
+    useAnimatedStyle: (fn) => fn(),
+    withRepeat: (v) => v,
+    withTiming: (v) => v,
+    FadeIn: builder(),
+    FadeInDown: builder(),
+    FadeInUp: builder(),
+    FadeOutUp: builder(),
+    LinearTransition: builder(),
+  };
+});

@@ -1,56 +1,54 @@
-# Welcome to your Expo app 👋
+# OneHome
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A private family organiser for iOS and Android: shared calendar, tasks, shopping lists, reminders, announcements and household management with role-based permissions.
 
-## Get started
+Built with Expo SDK 58, React Native, TypeScript and Expo Router, backed by Supabase (Postgres, Auth, Row Level Security, Realtime).
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Setup
 
 ```bash
-npm run reset-project
+npm install
+cp .env.example .env   # fill in your Supabase URL and publishable (anon) key
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Only the public publishable/anon key belongs in `.env`. Never put a service-role key in the app. `.env` is gitignored.
 
-### Other setup steps
+Some native modules (SecureStore, notifications, date picker) need a development build rather than Expo Go:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx eas-cli@latest build --profile development --platform android   # or ios
+```
 
-## Learn more
+## Local Supabase
 
-To learn more about developing your project with Expo, look at the following resources:
+Requires Docker.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npx supabase start          # local stack on 127.0.0.1:54321
+npx supabase db reset       # applies supabase/migrations
+npm run test:db             # pgTAP RLS tests
+npm run db:types            # regenerate src/lib/database.types.ts
+```
 
-## Join the community
+## Scripts
 
-Join our community of developers creating universal apps.
+| Script | What it does |
+| --- | --- |
+| `npm run check` | typecheck, lint and unit tests |
+| `npm test` | Jest unit and component tests |
+| `npm run test:db` | pgTAP database and RLS tests (local stack) |
+| `npm run test:integration` | multi-account journeys against the local Supabase API |
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Hosted Supabase configuration
+
+In the Supabase dashboard, under Authentication > URL configuration, add `onehome://**` to the redirect URLs so password reset and email confirmation links open the app.
+
+## Builds
+
+`eas.json` defines `development`, `preview` (internal APK) and `production` profiles. EAS free tier is sufficient for occasional builds. Nothing is published automatically.
+
+## Docs
+
+- [PROJECT_STATUS.md](PROJECT_STATUS.md): what is done, partial and untested
+- [docs/SECURITY.md](docs/SECURITY.md): security model and review checklist

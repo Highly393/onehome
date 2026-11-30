@@ -1,0 +1,58 @@
+import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+
+import { useAuth } from '@/features/auth/auth-provider';
+import { useHousehold } from '@/features/household/household-provider';
+import { useReminders } from '@/features/home/api';
+import { syncReminderNotifications } from '@/features/reminders/local-notifications';
+import { useTheme } from '@/theme/theme-provider';
+
+function ReminderSync({ householdId }: { householdId: string }) {
+  const reminders = useReminders(householdId);
+  useEffect(() => {
+    if (reminders.data) syncReminderNotifications(reminders.data).catch(() => undefined);
+  }, [reminders.data]);
+  return null;
+}
+
+export default function AppLayout() {
+  const { colors } = useTheme();
+  const { current } = useHousehold();
+  const { session } = useAuth();
+
+  return (
+    <>
+      {current && session ? <ReminderSync householdId={current.id} /> : null}
+      <Stack
+        screenOptions={{
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
+          headerTitleStyle: { fontWeight: '700' },
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: colors.background },
+        }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
+        <Stack.Screen name="event/edit" options={{ title: 'Event', presentation: 'modal' }} />
+        <Stack.Screen name="task/[id]" options={{ title: 'Task' }} />
+        <Stack.Screen name="task/edit" options={{ title: 'Task', presentation: 'modal' }} />
+        <Stack.Screen name="list/[id]" options={{ title: 'List' }} />
+        <Stack.Screen name="announcements" options={{ title: 'Announcements' }} />
+        <Stack.Screen name="announcement/[id]" options={{ title: 'Announcement' }} />
+        <Stack.Screen name="announcement/edit" options={{ title: 'Announcement', presentation: 'modal' }} />
+        <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
+        <Stack.Screen name="reminder/edit" options={{ title: 'Reminder', presentation: 'modal' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="household/settings" options={{ title: 'Household' }} />
+        <Stack.Screen name="household/members" options={{ title: 'Members' }} />
+        <Stack.Screen name="household/member/[userId]" options={{ title: 'Member' }} />
+        <Stack.Screen name="household/invite" options={{ title: 'Invite someone', presentation: 'modal' }} />
+        <Stack.Screen name="household/new" options={{ title: 'New household', presentation: 'modal' }} />
+        <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
+        <Stack.Screen name="preferences" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="assistant" options={{ title: 'OneHome AI' }} />
+      </Stack>
+    </>
+  );
+}
