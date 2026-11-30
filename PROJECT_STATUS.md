@@ -29,6 +29,12 @@ Last updated: 30 November 2026
 | `expo export` Android and iOS Hermes bundles | succeed |
 | `expo prebuild` Android | succeeds |
 
+## Hosted deployment
+
+- All three migrations applied to the hosted onehome Supabase project on 30 Nov 2026 (via the SQL editor). 19 tables, RLS enabled on every one.
+- Security advisor: 9 warnings, all for the intended RPCs (create_household, invitations, member management, conversations). Each one checks the caller's role itself, so this is by design.
+- Performance advisor: info-level only (unused indexes on an empty database; some unindexed `created_by`-style foreign keys, low priority).
+
 ## Partial
 
 - Chat and library screens are not built yet; the backend for them is ready.
