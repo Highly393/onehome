@@ -23,7 +23,10 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM"],
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -43,7 +46,9 @@
       "expo-secure-store",
       [
         "expo-local-authentication",
-        { "faceIDPermission": "OneHome uses Face ID to unlock the app when app lock is on." }
+        {
+          "faceIDPermission": "OneHome uses Face ID to unlock the app when app lock is on."
+        }
       ],
       "@react-native-community/datetimepicker",
       [
@@ -56,6 +61,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "aee99eb6-f4a4-4faa-a5f8-a0af27e20ca6"
+      }
     }
   }
 }
