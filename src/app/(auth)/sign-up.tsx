@@ -104,6 +104,7 @@ export default function SignUp() {
         <Text variant="caption" tone="textMuted" align="center">
           We only ask for what we need. Your household’s data is private to its members.
         </Text>
+        <Button label="Read the privacy policy" variant="ghost" onPress={() => router.push('/privacy')} />
       </View>
     </Screen>
   );

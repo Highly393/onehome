@@ -90,6 +90,8 @@ export default function MoreScreen() {
       <Card style={{ paddingVertical: spacing.xs }}>
         <ListRow icon="options-outline" title="Notification preferences" onPress={() => router.push('/preferences')} />
         <Divider />
+        <ListRow icon="lock-closed-outline" title="Security & privacy" subtitle="App lock, your data, delete account" onPress={() => router.push('/security')} />
+        <Divider />
         <ListRow icon="log-out-outline" title="Sign out" destructive onPress={confirmSignOut} />
       </Card>
       <Text variant="caption" tone="textMuted" align="center">

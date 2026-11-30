@@ -189,3 +189,27 @@ describe('security', () => {
     expect(anonRpc.error).not.toBeNull();
   });
 });
+
+describe('privacy rights', () => {
+  it('exports and then permanently deletes an account', async () => {
+    const temp = await account('Leaver');
+    const home = await temp.client.rpc('create_household', { p_name: `Leaver ${run}` });
+    expect(home.error).toBeNull();
+
+    const exported = await temp.client.rpc('export_my_data');
+    expect(exported.error).toBeNull();
+    expect(JSON.stringify(exported.data)).toContain('Leaver');
+
+    const del = await temp.client.rpc('delete_account');
+    expect(del.error).toBeNull();
+    const after = await temp.client.from('profiles').select('id').eq('id', temp.id);
+    expect(after.data ?? []).toHaveLength(0);
+    const relogin = await temp.client.auth.signInWithPassword({ email: `Leaver.${run}@onehome.test`, password: 'Passw0rd!test' });
+    expect(relogin.error).not.toBeNull();
+  });
+
+  it('stops an owner with family members from deleting by accident', async () => {
+    const res = await parent.client.rpc('delete_account');
+    expect(res.error?.message).toMatch(/Transfer ownership/);
+  });
+});

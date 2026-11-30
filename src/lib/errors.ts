@@ -24,7 +24,7 @@ const PG_MESSAGES: Record<string, string> = {
 };
 
 /** Messages raised deliberately by our RPCs are already user-facing. */
-const PASSTHROUGH_CODES = new Set(['42501', 'P0001', 'P0002', '23505', '23514', '28000']);
+const PASSTHROUGH_CODES = new Set(['42501', 'P0001', 'P0002', '23505', '23514', '28000', 'P0429']);
 
 export function toUserMessage(error: unknown): string {
   if (!error) return 'Something went wrong.';

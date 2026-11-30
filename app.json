@@ -41,6 +41,10 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "OneHome uses Face ID to unlock the app when app lock is on." }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-notifications",

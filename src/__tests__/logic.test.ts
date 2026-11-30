@@ -159,3 +159,27 @@ describe('chat and library helpers', () => {
     expect(filterLibrary(items, 'AMINA', 'all').map((i) => i.id)).toEqual(['2']);
   });
 });
+
+describe('security helpers', () => {
+  const { shouldRelock, RELOCK_AFTER_MS } = jest.requireActual<typeof import('@/features/security/app-lock')>('@/features/security/app-lock');
+
+  it('relocks only after the grace period and only when enabled', () => {
+    expect(shouldRelock(0, RELOCK_AFTER_MS, true)).toBe(true);
+    expect(shouldRelock(0, RELOCK_AFTER_MS - 1, true)).toBe(false);
+    expect(shouldRelock(0, RELOCK_AFTER_MS * 2, false)).toBe(false);
+    expect(shouldRelock(null, RELOCK_AFTER_MS * 2, true)).toBe(false);
+  });
+
+  it('shows the rate-limit message to people', () => {
+    expect(toUserMessage({ code: 'P0429', message: 'You are doing that too quickly. Please wait a moment and try again.' })).toMatch(/too quickly/);
+  });
+
+  it('privacy policy covers deletion, export and children', () => {
+    const { privacyPolicy } = jest.requireActual<typeof import('@/features/legal/privacy-policy')>('@/features/legal/privacy-policy');
+    const text = JSON.stringify(privacyPolicy);
+    expect(text).toMatch(/Delete your account/);
+    expect(text).toMatch(/Download your data/);
+    expect(text).toMatch(/Children/);
+    expect(text).toMatch(/not end-to-end encrypted/);
+  });
+});

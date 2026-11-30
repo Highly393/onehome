@@ -438,6 +438,12 @@ isOneToOne: false
               "code": string,"expires_at": string,"invitation_id": string
             }[]
                            },
+"delete_account":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"export_my_data":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "household_conversation":
 { Args: { "p_household": string }; Returns: string
                            },

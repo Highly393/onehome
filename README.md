@@ -39,6 +39,7 @@ npm run db:types            # regenerate src/lib/database.types.ts
 | `npm test` | Jest unit and component tests |
 | `npm run test:db` | pgTAP database and RLS tests (local stack) |
 | `npm run test:integration` | multi-account journeys against the local Supabase API |
+| `npm run test:stress` | load and concurrency test, local stack only ([results](docs/STRESS_TEST.md)) |
 
 ## Hosted Supabase configuration
 
@@ -51,4 +52,6 @@ In the Supabase dashboard, under Authentication > URL configuration, add `onehom
 ## Docs
 
 - [PROJECT_STATUS.md](PROJECT_STATUS.md): what is done, partial and untested
-- [docs/SECURITY.md](docs/SECURITY.md): security model and review checklist
+- [docs/SECURITY.md](docs/SECURITY.md): security model, encryption and review checklist
+- [docs/PRIVACY.md](docs/PRIVACY.md): privacy policy
+- [docs/STRESS_TEST.md](docs/STRESS_TEST.md): stress test method and results

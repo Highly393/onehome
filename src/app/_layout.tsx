@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,6 +13,7 @@ import { exchangeCodeFromUrl } from '@/features/auth/api';
 import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
 import { HouseholdProvider, useHousehold } from '@/features/household/household-provider';
 import { configureNotifications } from '@/features/reminders/local-notifications';
+import { AppLockProvider } from '@/features/security/app-lock';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -44,7 +45,9 @@ export default function RootLayout() {
             <AuthProvider>
               <HouseholdProvider>
                 <ToastProvider>
-                  <RootNavigator />
+                  <AppLockProvider>
+                    <RootNavigator />
+                  </AppLockProvider>
                 </ToastProvider>
               </HouseholdProvider>
             </AuthProvider>
@@ -60,6 +63,13 @@ function RootNavigator() {
   const { households, loading: householdsLoading } = useHousehold();
   const theme = useTheme();
   const url = Linking.useLinkingURL();
+  const queryClient = useQueryClient();
+
+  // Drop every cached household record as soon as the session ends.
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId) queryClient.clear();
+  }, [userId, queryClient]);
 
   // Email confirmation / password recovery links carry a PKCE code.
   useEffect(() => {
@@ -109,6 +119,7 @@ function RootNavigator() {
         <Stack.Protected guard={signedIn && !recovering && !needsOnboarding}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
+        <Stack.Screen name="privacy" options={{ presentation: 'modal', headerShown: true, title: 'Privacy policy' }} />
         <Stack.Protected guard={signedIn && !recovering}>
           <Stack.Screen name="join" options={{ presentation: 'modal', headerShown: true, title: 'Join a household' }} />
         </Stack.Protected>

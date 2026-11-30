@@ -56,6 +56,7 @@ export default function AppLayout() {
         <Stack.Screen name="library/index" options={{ title: 'Family library' }} />
         <Stack.Screen name="library/[id]" options={{ title: 'Library' }} />
         <Stack.Screen name="library/edit" options={{ title: 'Library item', presentation: 'modal' }} />
+        <Stack.Screen name="security" options={{ title: 'Security & privacy' }} />
         <Stack.Screen name="assistant" options={{ title: 'OneHome AI' }} />
       </Stack>
     </>

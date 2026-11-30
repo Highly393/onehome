@@ -1,5 +1,6 @@
 import * as Linking from 'expo-linking';
 
+import { clearDeviceData } from '@/features/security/api';
 import { supabase } from '@/lib/supabase';
 
 export async function signIn(email: string, password: string) {
@@ -21,6 +22,8 @@ export async function signUp(displayName: string, email: string, password: strin
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
+  // Reminder notifications contain household details; don't leave them behind.
+  await clearDeviceData();
 }
 
 export async function requestPasswordReset(email: string) {

@@ -1,0 +1,68 @@
+# OneHome privacy policy
+
+The text shown in the app lives in `src/features/legal/privacy-policy.ts`. This file mirrors it for app store listings. Keep both in sync.
+
+Before publishing, add the publisher's name and a contact email to the "Changes and contact" section. App stores need a public URL for this policy, which you can host on any free static page.
+
+Last updated 30 November 2026
+
+## Who we are
+
+OneHome is a private organiser for families and shared homes. This policy explains what information the app stores, why, and the choices you have.
+
+## What we collect
+
+Account: your email address and a password. Passwords are never stored in readable form; they are hashed by our authentication provider.
+
+Profile: the display name and colour you choose, your time zone, and when you finished setting up.
+
+Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages and library items.
+
+We do not collect birthdates, phone numbers, home addresses, location, contacts, photos, advertising identifiers or analytics. Children’s accounts hold only a display name and the content they add.
+
+## How we use it
+
+Only to run the app for you and your household: showing shared plans, sending in-app notifications, and keeping everyone in sync.
+
+We do not sell your data, show ads, build profiles of you, or use your content to train AI models. No AI service receives your data.
+
+## Who can see it
+
+Only members of the household it belongs to, according to their role. Private chats are visible only to the two people in them. Library items marked adults only are hidden from teens, children and helpers.
+
+These rules are enforced by the database itself, not just the app. There are no public profiles and no directory of households.
+
+## Where it is stored and how it is protected
+
+Data is stored with Supabase (our database and sign-in provider). Connections are encrypted in transit with TLS, and the database is encrypted at rest by the hosting provider.
+
+On your phone, your sign-in session is kept in the device’s secure keystore (iOS Keychain or Android Keystore), not in plain storage. You can turn on app lock to require Face ID, Touch ID, a fingerprint or your device passcode, and the app hides its content in the app switcher.
+
+Chat messages are not end-to-end encrypted. They are protected by encryption in transit and at rest and by strict access rules, but our service provider could technically access them. Don’t use OneHome for information like bank passwords or full ID numbers.
+
+## Reminders and notifications
+
+Reminders are scheduled as notifications on your own device. Signing out removes them.
+
+## How long we keep it
+
+Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.
+
+Backups kept by our hosting provider may hold deleted data for a limited time before they expire.
+
+## Your choices and rights
+
+Download your data: Settings › Security & privacy › Download my data.
+
+Delete your account: Settings › Security & privacy › Delete account. If you own a household with other members, transfer ownership first.
+
+You can edit your profile at any time and leave any household.
+
+## Children
+
+Children join a household only through an invitation from an adult who manages it. That adult is responsible for consent. We collect the minimum needed and never show children’s information outside their household.
+
+## Changes and contact
+
+If this policy changes we will update the date above and show the new version in the app. For questions or requests, contact the household app’s publisher using the support details on the app store listing.
+
