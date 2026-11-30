@@ -20,6 +20,14 @@ export async function clearDeviceData(): Promise<void> {
 
 /** Permanently deletes the account on the server, then clears this device. */
 export async function deleteAccount(): Promise<void> {
+  // Uploaded photos and voice notes go first (Storage only allows deletes
+  // through its API), then devices, then the account itself.
+  const paths = unwrap(await supabase.rpc('my_chat_media_paths'));
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await supabase.storage.from('chat-media').remove(paths.slice(i, i + 100));
+    if (error) throw error;
+  }
+  await supabase.from('push_tokens').delete().not('token', 'is', null);
   unwrap(await supabase.rpc('delete_account'));
   await clearDeviceData();
   // The server-side user is gone; drop the local session without a network call.

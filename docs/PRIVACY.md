@@ -16,9 +16,11 @@ Account: your email address and a password. Passwords are never stored in readab
 
 Profile: the display name and colour you choose, your time zone, and when you finished setting up.
 
-Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages and library items.
+Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages (including photos and voice messages you send) and library items.
 
-We do not collect birthdates, phone numbers, home addresses, location, contacts, photos, advertising identifiers or analytics. Children’s accounts hold only a display name and the content they add.
+A push notification token for your phone, if you allow notifications.
+
+We do not collect birthdates, phone numbers, home addresses, location, contacts, your photo library, advertising identifiers or analytics. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.
 
 ## How we use it
 
@@ -36,6 +38,8 @@ These rules are enforced by the database itself, not just the app. There are no 
 
 Data is stored with Supabase (our database and sign-in provider). Connections are encrypted in transit with TLS, and the database is encrypted at rest by the hosting provider.
 
+Photos and voice messages are stored in a private storage area that only the people in that chat can open, using links that expire after an hour.
+
 On your phone, your sign-in session is kept in the device’s secure keystore (iOS Keychain or Android Keystore), not in plain storage. You can turn on app lock to require Face ID, Touch ID, a fingerprint or your device passcode, and the app hides its content in the app switcher.
 
 Chat messages are not end-to-end encrypted. They are protected by encryption in transit and at rest and by strict access rules, but our service provider could technically access them. Don’t use OneHome for information like bank passwords or full ID numbers.
@@ -44,9 +48,11 @@ Chat messages are not end-to-end encrypted. They are protected by encryption in 
 
 Reminders are scheduled as notifications on your own device. Signing out removes them.
 
+Push notifications for new messages and household updates are delivered through Expo’s push service and Apple or Google. By default they show the sender and a preview of the message; you can turn previews or chat notifications off in Settings › Notification preferences. Signing out stops pushes to that phone.
+
 ## How long we keep it
 
-Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.
+Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, photos and voice messages you sent, devices, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.
 
 Backups kept by our hosting provider may hold deleted data for a limited time before they expire.
 

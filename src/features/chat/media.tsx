@@ -1,0 +1,103 @@
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { Image } from 'expo-image';
+import { useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, Text } from '@/components/ui';
+import { useTheme } from '@/theme/theme-provider';
+
+import { formatDuration, useAttachmentUrl } from './api';
+
+interface Meta {
+  width?: number;
+  height?: number;
+  durationMs?: number;
+}
+
+/** Photo bubble content. Tapping opens a full-screen viewer. */
+export function ChatImage({ path, meta }: { path: string; meta: Meta | null }) {
+  const { colors, radius } = useTheme();
+  const local = path.startsWith('local:') ? path.slice(6) : null;
+  const signed = useAttachmentUrl(local ? null : path);
+  const uri = local ?? signed.data;
+  const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  const ratio = meta?.width && meta?.height ? Math.min(Math.max(meta.width / meta.height, 0.6), 1.8) : 4 / 3;
+
+  return (
+    <>
+      <Pressable onPress={() => uri && setOpen(true)} accessibilityRole="imagebutton" accessibilityLabel="Photo, tap to view">
+        <View style={{ width: 220, aspectRatio: ratio, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+          {uri ? (
+            <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} cachePolicy="memory-disk" />
+          ) : signed.error ? (
+            <Icon name="image-outline" size={28} color={colors.textMuted} />
+          ) : (
+            <ActivityIndicator color={colors.primary} />
+          )}
+        </View>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'black' }}>
+          {uri ? <Image source={{ uri }} style={{ flex: 1 }} contentFit="contain" /> : null}
+          <Pressable
+            onPress={() => setOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close photo"
+            hitSlop={12}
+            style={{ position: 'absolute', top: insets.top + 12, right: 16, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20, padding: 8 }}>
+            <Icon name="close" size={24} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+/** Voice note bubble content with play/pause and progress. */
+export function ChatAudio({ path, meta, mine }: { path: string; meta: Meta | null; mine: boolean }) {
+  const { colors } = useTheme();
+  const local = path.startsWith('local:') ? path.slice(6) : null;
+  const signed = useAttachmentUrl(local ? null : path);
+  const uri = local ?? signed.data ?? null;
+  return uri ? <AudioPlayerRow uri={uri} meta={meta} mine={mine} /> : (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180, paddingVertical: 4 }}>
+      <ActivityIndicator color={mine ? colors.onPrimary : colors.primary} />
+      <Text style={{ color: mine ? colors.onPrimary : colors.textSecondary }}>Voice message</Text>
+    </View>
+  );
+}
+
+function AudioPlayerRow({ uri, meta, mine }: { uri: string; meta: Meta | null; mine: boolean }) {
+  const { colors } = useTheme();
+  const player = useAudioPlayer({ uri });
+  const status = useAudioPlayerStatus(player);
+  const total = status.duration ? status.duration * 1000 : (meta?.durationMs ?? 0);
+  const progress = total ? Math.min(1, (status.currentTime * 1000) / total) : 0;
+  const fg = mine ? colors.onPrimary : colors.primary;
+
+  const toggle = () => {
+    if (status.playing) player.pause();
+    else {
+      if (status.didJustFinish || (total && status.currentTime * 1000 >= total - 100)) player.seekTo(0);
+      player.play();
+    }
+  };
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 190, paddingVertical: 2 }}>
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={status.playing ? 'Pause voice message' : 'Play voice message'} hitSlop={8}>
+        <Icon name={status.playing ? 'pause-circle' : 'play-circle'} size={34} color={fg} />
+      </Pressable>
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: mine ? 'rgba(255,255,255,0.35)' : colors.surfaceAlt }}>
+          <View style={{ width: `${progress * 100}%`, height: 4, borderRadius: 2, backgroundColor: fg }} />
+        </View>
+        <Text variant="caption" style={{ color: mine ? colors.onPrimary : colors.textSecondary }}>
+          {formatDuration(status.playing || status.currentTime > 0 ? status.currentTime * 1000 : total)}
+        </Text>
+      </View>
+    </View>
+  );
+}

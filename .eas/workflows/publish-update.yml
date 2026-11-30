@@ -1,0 +1,15 @@
+name: Publish update
+
+# Publishes the app's JavaScript to Expo Update. Open it in Expo Go on a
+# phone (free) or deliver it over the air to installed builds.
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  publish_update:
+    name: Publish update
+    type: update
+    params:
+      branch: main
+      message: ${{ github.commit_message || 'OneHome update' }}

@@ -1,36 +1,60 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar, EmptyState, ErrorState, Icon, SkeletonList, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import {
   isGroupedWithNext,
-  MAX_MESSAGE_LENGTH,
+  messagePreview,
+  readBy,
+  useChatChannel,
   useConversation,
   useMessageMutations,
   useMessages,
-  useMessagesRealtime,
 } from '@/features/chat/api';
+import { Composer } from '@/features/chat/composer';
+import { ChatAudio, ChatImage } from '@/features/chat/media';
 import { useCurrentHousehold } from '@/features/household/household-provider';
+import { setActiveConversation } from '@/features/reminders/local-notifications';
 import { formatTime, relativeDay } from '@/lib/dates';
 import { toUserMessage } from '@/lib/errors';
 import type { Message } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
 
+type Meta = { width?: number; height?: number; durationMs?: number } | null;
+
 export default function ChatThread() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, spacing, radius } = useTheme();
-  const insets = useSafeAreaInsets();
   const household = useCurrentHousehold();
   const userId = useUserId();
   const toast = useToast();
   const conversation = useConversation(id);
   const messages = useMessages(id);
   const { send, remove, markRead } = useMessageMutations(id, userId);
-  const [draft, setDraft] = useState('');
-  useMessagesRealtime(id);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [typing, setTyping] = useState<Record<string, number>>({});
+
+  const { sendTyping } = useChatChannel(id, userId, (from) => setTyping((t) => ({ ...t, [from]: Date.now() + 4000 })));
+
+  // Expire typing indicators.
+  useEffect(() => {
+    if (!Object.keys(typing).length) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setTyping((t) => Object.fromEntries(Object.entries(t).filter(([, until]) => until > now)));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [typing]);
+
+  // Keep pushes for this chat quiet while it's on screen.
+  useFocusEffect(
+    useCallback(() => {
+      setActiveConversation(id);
+      return () => setActiveConversation(null);
+    }, [id]),
+  );
 
   // Mark read whenever the newest message changes while the chat is open.
   const newestId = messages.data?.[0]?.id;
@@ -40,28 +64,26 @@ export default function ChatThread() {
   }, [newestId]);
 
   const nameOf = (uid?: string | null) => (uid ? household.membersById.get(uid)?.profile?.display_name : undefined) ?? 'Former member';
-  const title =
-    conversation.data?.kind === 'direct'
-      ? nameOf(conversation.data.conversation_members.find((m) => m.user_id !== userId)?.user_id)
-      : `${household.name} chat`;
+  const isDirect = conversation.data?.kind === 'direct';
+  const members = conversation.data?.conversation_members ?? [];
+  const otherCount = isDirect ? 1 : Math.max(1, household.members.length - 1);
+  const title = isDirect ? nameOf(members.find((m) => m.user_id !== userId)?.user_id) : `${household.name} chat`;
+  const typers = Object.keys(typing).map((u) => nameOf(u).split(' ')[0]);
+  const lastMineId = messages.data?.find((m) => m.sender_id === userId && !m.id.startsWith('temp-'))?.id;
 
-  const submit = () => {
-    const body = draft.trim();
-    if (!body) return;
-    setDraft('');
-    send.mutate(body, {
-      onError: (e) => {
-        setDraft(body);
-        toast.error(e);
-      },
-    });
+  const actions = (m: Message) => {
+    const mine = m.sender_id === userId;
+    const buttons: Parameters<typeof Alert.alert>[2] = [{ text: 'Reply', onPress: () => setReplyTo(m) }];
+    if (mine) {
+      buttons.push({
+        text: 'Delete for everyone',
+        style: 'destructive',
+        onPress: () => remove.mutate(m, { onError: (e) => toast.error(e) }),
+      });
+    }
+    buttons.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert(mine ? 'Your message' : nameOf(m.sender_id), messagePreview(m).slice(0, 120), buttons);
   };
-
-  const confirmDelete = (m: Message) =>
-    Alert.alert('Delete message?', 'It will be removed for everyone.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(m.id, { onError: (e) => toast.error(e) }) },
-    ]);
 
   const renderItem = ({ item, index }: { item: Message; index: number }) => {
     const data = messages.data ?? [];
@@ -72,6 +94,12 @@ export default function ChatThread() {
     const newDay = !older || relativeDay(new Date(older.created_at)) !== relativeDay(created);
     const sender = item.sender_id ? household.membersById.get(item.sender_id) : undefined;
     const pending = item.id.startsWith('temp-');
+    const quoted = item.reply_to ? data.find((m) => m.id === item.reply_to) : undefined;
+    const readers = mine && !pending ? readBy(item, members) : [];
+    const allRead = readers.length >= otherCount;
+    const fg = mine ? colors.onPrimary : colors.text;
+    const meta = item.attachment_meta as Meta;
+
     return (
       <View>
         {newDay ? (
@@ -86,31 +114,62 @@ export default function ChatThread() {
             </View>
           ) : null}
           <Pressable
-            onLongPress={mine && !pending ? () => confirmDelete(item) : undefined}
-            accessibilityLabel={`${mine ? 'You' : nameOf(item.sender_id)} at ${formatTime(created)}: ${item.body}`}
+            onLongPress={pending ? undefined : () => actions(item)}
+            delayLongPress={300}
+            accessibilityLabel={`${mine ? 'You' : nameOf(item.sender_id)} at ${formatTime(created)}: ${messagePreview(item)}`}
+            accessibilityHint="Long press to reply or delete"
             style={{
-              maxWidth: '78%',
+              maxWidth: '80%',
               backgroundColor: mine ? colors.primary : colors.surface,
               borderRadius: radius.lg,
               borderWidth: mine ? 0 : StyleSheet.hairlineWidth,
               borderColor: colors.border,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
+              padding: item.attachment_kind === 'image' ? 4 : 0,
+              paddingHorizontal: item.attachment_kind === 'image' ? 4 : 12,
+              paddingVertical: item.attachment_kind === 'image' ? 4 : 8,
               opacity: pending ? 0.6 : 1,
+              gap: 4,
             }}>
-            {!mine && !grouped && conversation.data?.kind === 'household' ? (
-              <Text variant="caption" style={{ color: colors.primary, fontWeight: '700', marginBottom: 2 }}>
+            {!mine && !grouped && !isDirect ? (
+              <Text variant="caption" style={{ color: colors.primary, fontWeight: '700', paddingHorizontal: item.attachment_kind === 'image' ? 6 : 0 }}>
                 {nameOf(item.sender_id)}
               </Text>
             ) : null}
-            <Text style={{ color: mine ? colors.onPrimary : colors.text }} selectable>
-              {item.body}
-            </Text>
-            <Text variant="caption" style={{ color: mine ? colors.onPrimary : colors.textMuted, opacity: 0.75, alignSelf: 'flex-end', marginTop: 2 }}>
-              {pending ? 'Sending…' : formatTime(created)}
-            </Text>
+            {item.reply_to ? (
+              <View style={{ borderLeftWidth: 3, borderLeftColor: mine ? colors.onPrimary : colors.primary, backgroundColor: mine ? 'rgba(255,255,255,0.18)' : colors.surfaceAlt, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>
+                <Text variant="caption" style={{ color: fg, fontWeight: '700' }}>{quoted ? (quoted.sender_id === userId ? 'You' : nameOf(quoted.sender_id)) : 'Message'}</Text>
+                <Text variant="caption" style={{ color: fg, opacity: 0.85 }} numberOfLines={2}>{quoted ? messagePreview(quoted) : 'Original message not loaded'}</Text>
+              </View>
+            ) : null}
+            {item.attachment_kind === 'image' && item.attachment_path ? <ChatImage path={item.attachment_path} meta={meta} /> : null}
+            {item.attachment_kind === 'audio' && item.attachment_path ? <ChatAudio path={item.attachment_path} meta={meta} mine={mine} /> : null}
+            {item.body ? (
+              <Text style={{ color: fg, paddingHorizontal: item.attachment_kind === 'image' ? 6 : 0 }} selectable>
+                {item.body}
+              </Text>
+            ) : null}
+            <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 3, paddingHorizontal: item.attachment_kind === 'image' ? 6 : 0 }}>
+              <Text variant="caption" style={{ color: mine ? colors.onPrimary : colors.textMuted, opacity: 0.8 }}>
+                {pending ? 'Sending…' : formatTime(created)}
+              </Text>
+              {mine && !pending ? (
+                <Icon
+                  name={readers.length ? 'checkmark-done' : 'checkmark'}
+                  size={15}
+                  color={allRead ? colors.onPrimary : 'rgba(255,255,255,0.65)'}
+                />
+              ) : null}
+            </View>
           </Pressable>
         </View>
+        {item.id === lastMineId && readers.length && !isDirect ? (
+          <Text variant="caption" tone="textMuted" style={{ alignSelf: 'flex-end', marginTop: 2 }}>
+            Seen by {readers.length === otherCount ? 'everyone' : readers.map((r) => nameOf(r).split(' ')[0]).join(', ')}
+          </Text>
+        ) : null}
+        {item.id === lastMineId && isDirect && allRead ? (
+          <Text variant="caption" tone="textMuted" style={{ alignSelf: 'flex-end', marginTop: 2 }}>Seen</Text>
+        ) : null}
       </View>
     );
   };
@@ -137,6 +196,13 @@ export default function ChatThread() {
           renderItem={renderItem}
           contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            typers.length ? (
+              <Text variant="caption" tone="textSecondary" style={{ marginTop: spacing.sm, fontStyle: 'italic' }} accessibilityLiveRegion="polite">
+                {typers.length === 1 ? `${typers[0]} is typing…` : `${typers.join(', ')} are typing…`}
+              </Text>
+            ) : undefined
+          }
           ListEmptyComponent={
             // Inverted lists render the empty component upside down without this flip.
             <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
@@ -145,59 +211,17 @@ export default function ChatThread() {
           }
         />
       )}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-end',
-          gap: spacing.sm,
-          paddingHorizontal: spacing.lg,
-          paddingTop: spacing.sm,
-          paddingBottom: insets.bottom + spacing.sm,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-          backgroundColor: colors.background,
-        }}>
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="Message"
-          placeholderTextColor={colors.textMuted}
-          multiline
-          maxLength={MAX_MESSAGE_LENGTH}
-          accessibilityLabel="Message"
-          testID="chat-input"
-          style={{
-            flex: 1,
-            maxHeight: 120,
-            minHeight: 42,
-            color: colors.text,
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-            borderWidth: 1,
-            borderRadius: radius.lg,
-            paddingHorizontal: 14,
-            paddingTop: 11,
-            paddingBottom: 11,
-            fontSize: 16,
-          }}
-        />
-        <Pressable
-          onPress={submit}
-          disabled={!draft.trim()}
-          accessibilityRole="button"
-          accessibilityLabel="Send"
-          testID="chat-send"
-          style={{
-            width: 42,
-            height: 42,
-            borderRadius: 21,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: draft.trim() ? colors.primary : colors.surfaceAlt,
-          }}>
-          <Icon name="arrow-up" size={20} color={draft.trim() ? colors.onPrimary : colors.textMuted} />
-        </Pressable>
-      </View>
+      <Composer
+        onSend={(input) => {
+          send.mutate(input, { onError: (e) => toast.error(e) });
+          setReplyTo(null);
+        }}
+        onTyping={sendTyping}
+        replyTo={replyTo}
+        replyName={replyTo ? (replyTo.sender_id === userId ? 'yourself' : nameOf(replyTo.sender_id)) : undefined}
+        onCancelReply={() => setReplyTo(null)}
+        onError={(m) => toast.error(m)}
+      />
     </KeyboardAvoidingView>
   );
 }

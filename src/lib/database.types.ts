@@ -251,14 +251,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string,"conversation_id": string,"created_at": string,"edited_at": string | null,"id": string,"sender_id": string | null
+                    "attachment_kind": string | null,"attachment_meta": Json | null,"attachment_path": string | null,"body": string | null,"conversation_id": string,"created_at": string,"edited_at": string | null,"id": string,"reply_to": string | null,"sender_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"conversation_id": string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null
+                    "attachment_kind"?: string | null,"attachment_meta"?: Json | null,"attachment_path"?: string | null,"body"?: string | null,"conversation_id": string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"reply_to"?: string | null,"sender_id"?: string | null
                   }
                   Update: {
-                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null
+                    "attachment_kind"?: string | null,"attachment_meta"?: Json | null,"attachment_path"?: string | null,"body"?: string | null,"conversation_id"?: string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"reply_to"?: string | null,"sender_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -267,18 +267,24 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "conversations"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_reply_to_fkey"
+      columns: ["reply_to"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
     }
                   ]
                 },"notification_preferences": {
                   Row: {
-                    "announcements": boolean,"events": boolean,"reminders": boolean,"tasks": boolean,"updated_at": string,"user_id": string
+                    "announcements": boolean,"chat": boolean,"events": boolean,"message_previews": boolean,"reminders": boolean,"tasks": boolean,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "announcements"?: boolean,"events"?: boolean,"reminders"?: boolean,"tasks"?: boolean,"updated_at"?: string,"user_id": string
+                    "announcements"?: boolean,"chat"?: boolean,"events"?: boolean,"message_previews"?: boolean,"reminders"?: boolean,"tasks"?: boolean,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "announcements"?: boolean,"events"?: boolean,"reminders"?: boolean,"tasks"?: boolean,"updated_at"?: string,"user_id"?: string
+                    "announcements"?: boolean,"chat"?: boolean,"events"?: boolean,"message_previews"?: boolean,"reminders"?: boolean,"tasks"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -313,6 +319,20 @@ isOneToOne: false
                   }
                   Update: {
                     "avatar_color"?: string,"created_at"?: string,"display_name"?: string,"id"?: string,"onboarded_at"?: string | null,"timezone"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"push_tokens": {
+                  Row: {
+                    "platform": string | null,"token": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "platform"?: string | null,"token": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "platform"?: string | null,"token"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -453,10 +473,16 @@ isOneToOne: false
 "mark_conversation_read":
 { Args: { "p_conversation": string }; Returns: undefined
                            },
+"my_chat_media_paths":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "preview_invitation":
 { Args: { "p_code": string }; Returns: {
               "expires_at": string,"household_name": string,"role": Database["public"]['Enums']["household_role"]
             }[]
+                           },
+"register_push_token":
+{ Args: { "p_platform": string,"p_token": string }; Returns: undefined
                            },
 "remove_member":
 { Args: { "p_household": string,"p_user": string }; Returns: undefined

@@ -13,20 +13,30 @@ import type { Reminder } from '@/lib/models';
 const PREFIX = 'reminder:';
 
 let configured = false;
+let activeConversation: string | null = null;
+/** The chat screen reports which conversation is open so its pushes stay quiet. */
+export function setActiveConversation(id: string | null) {
+  activeConversation = id;
+}
 export function configureNotifications() {
   if (configured || Platform.OS === 'web') return;
   configured = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (n) => {
+      // Don't banner a chat message while that chat is already open.
+      const conv = (n.request.content.data as { conversation?: string } | undefined)?.conversation;
+      const quiet = !!conv && conv === activeConversation;
+      return { shouldShowBanner: !quiet, shouldShowList: !quiet, shouldPlaySound: !quiet, shouldSetBadge: false };
+    },
   });
   if (Platform.OS === 'android') {
     Notifications.setNotificationChannelAsync('reminders', {
       name: 'Reminders',
+      importance: AndroidImportance.HIGH,
+      lightColor: '#10B981',
+    }).catch(() => undefined);
+    Notifications.setNotificationChannelAsync('messages', {
+      name: 'Messages',
       importance: AndroidImportance.HIGH,
       lightColor: '#10B981',
     }).catch(() => undefined);

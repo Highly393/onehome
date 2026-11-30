@@ -4,8 +4,10 @@ import { Card, Divider, Screen, SkeletonList, SwitchRow, Text, useToast } from '
 import { useUserId } from '@/features/auth/auth-provider';
 import { usePreferences, usePreferencesMutation } from '@/features/home/api';
 
-type Key = 'tasks' | 'events' | 'announcements' | 'reminders';
+type Key = 'chat' | 'message_previews' | 'tasks' | 'events' | 'announcements' | 'reminders';
 const ROWS: { key: Key; title: string; subtitle: string }[] = [
+  { key: 'chat', title: 'Chat messages', subtitle: 'New messages in your family and private chats' },
+  { key: 'message_previews', title: 'Show message text', subtitle: 'Off shows only “New message” on your lock screen' },
   { key: 'tasks', title: 'Tasks', subtitle: 'When a task is assigned to you or one you created is completed' },
   { key: 'events', title: 'Events', subtitle: 'When you’re added to an event' },
   { key: 'announcements', title: 'Announcements', subtitle: 'When someone posts to the household' },
@@ -37,7 +39,7 @@ export default function Preferences() {
         ))}
       </Card>
       <Text variant="caption" tone="textMuted">
-        These control in-app notifications. Reminder alerts on this phone are controlled by your device’s notification settings.
+        These control what OneHome sends to your phone and your in-app inbox. You can also turn notifications off in your phone’s settings.
       </Text>
     </Screen>
   );

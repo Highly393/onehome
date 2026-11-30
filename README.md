@@ -45,6 +45,10 @@ npm run db:types            # regenerate src/lib/database.types.ts
 
 In the Supabase dashboard, under Authentication > URL configuration, add `onehome://**` to the redirect URLs so password reset and email confirmation links open the app.
 
+## Try it on a phone (free)
+
+Every push to `main` publishes an update with the EAS workflow in `.eas/workflows/publish-update.yml`. Install **Expo Go** from the App Store or Play Store, sign in with the Expo account, and open the OneHome update from the project page on expo.dev.
+
 ## Builds
 
 `eas.json` defines `development`, `preview` (internal APK) and `production` profiles. EAS free tier is sufficient for occasional builds. Nothing is published automatically.

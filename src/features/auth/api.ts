@@ -1,5 +1,6 @@
 import * as Linking from 'expo-linking';
 
+import { unregisterPush } from '@/features/notifications/push';
 import { clearDeviceData } from '@/features/security/api';
 import { supabase } from '@/lib/supabase';
 
@@ -20,6 +21,7 @@ export async function signUp(displayName: string, email: string, password: strin
 }
 
 export async function signOut() {
+  await unregisterPush().catch(() => undefined);
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
   // Reminder notifications contain household details; don't leave them behind.

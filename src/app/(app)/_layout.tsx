@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useHousehold } from '@/features/household/household-provider';
 import { useReminders } from '@/features/home/api';
+import { usePushNotifications } from '@/features/notifications/push';
 import { syncReminderNotifications } from '@/features/reminders/local-notifications';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -19,6 +20,7 @@ export default function AppLayout() {
   const { colors } = useTheme();
   const { current } = useHousehold();
   const { session } = useAuth();
+  usePushNotifications(session?.user.id ?? null);
 
   return (
     <>

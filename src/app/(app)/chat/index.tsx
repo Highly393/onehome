@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Avatar, AvatarStack, Card, Divider, ListRow, QueryState, Screen, SectionHeader, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
-import { type ConversationSummary, useChatMutations, useConversations } from '@/features/chat/api';
+import { type ConversationSummary, messagePreview, useChatMutations, useConversations } from '@/features/chat/api';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { timeAgo } from '@/lib/dates';
 import { useTheme } from '@/theme/theme-provider';
@@ -25,7 +25,7 @@ export default function ChatList() {
   const preview = (c: ConversationSummary) => {
     if (!c.lastMessage) return 'No messages yet';
     const who = c.lastMessage.sender_id === userId ? 'You' : nameOf(c.lastMessage.sender_id);
-    return `${who}: ${c.lastMessage.body}`;
+    return `${who}: ${messagePreview(c.lastMessage)}`;
   };
 
   return (

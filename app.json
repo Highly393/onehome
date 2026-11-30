@@ -56,6 +56,20 @@
         {
           "color": "#10B981"
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "OneHome uses the microphone to record voice messages for your family chat."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "OneHome lets you choose photos to share in your family chat.",
+          "cameraPermission": "OneHome uses the camera to take photos for your family chat.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {
@@ -65,7 +79,15 @@
     "extra": {
       "eas": {
         "projectId": "aee99eb6-f4a4-4faa-a5f8-a0af27e20ca6"
-      }
+      },
+      "supabaseUrl": "https://rdzxjiodeevqrmqdiblr.supabase.co",
+      "supabasePublishableKey": "sb_publishable_cVyzC2tsvav4bNEn5QSwxw_RUEjoLdM"
+    },
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/aee99eb6-f4a4-4faa-a5f8-a0af27e20ca6"
     }
   }
 }

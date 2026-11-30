@@ -160,6 +160,79 @@ describe('chat and library journey', () => {
   });
 });
 
+describe('WhatsApp-style chat', () => {
+  it('shares a private photo, replies to it, and keeps it from outsiders', async () => {
+    const conv = (await parent.client.rpc('household_conversation', { p_household: householdId })).data!;
+    const path = `${conv}/test-${run}.png`;
+    const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
+    const up = await parent.client.storage.from('chat-media').upload(path, png, { contentType: 'image/png' });
+    expect(up.error).toBeNull();
+    const photo = await parent.client.from('messages')
+      .insert({ conversation_id: conv, attachment_path: path, attachment_kind: 'image', attachment_meta: { width: 1, height: 1 } })
+      .select('id').single();
+    expect(photo.error).toBeNull();
+
+    const kidUrl = await kid.client.storage.from('chat-media').createSignedUrl(path, 60);
+    expect(kidUrl.error).toBeNull();
+    const fetched = await fetch(kidUrl.data!.signedUrl);
+    expect(fetched.status).toBe(200);
+
+    const strangerUrl = await stranger.client.storage.from('chat-media').createSignedUrl(path, 60);
+    expect(strangerUrl.data).toBeNull();
+    const strangerUpload = await stranger.client.storage.from('chat-media').upload(`${conv}/spam-${run}.png`, png, { contentType: 'image/png' });
+    expect(strangerUpload.error).not.toBeNull();
+
+    const reply = await kid.client.from('messages').insert({ conversation_id: conv, body: 'Nice photo!', reply_to: photo.data!.id }).select('reply_to').single();
+    expect(reply.data?.reply_to).toBe(photo.data!.id);
+
+    const reg = await kid.client.rpc('register_push_token', { p_token: `ExponentPushToken[kid${run}device]`, p_platform: 'android' });
+    expect(reg.error).toBeNull();
+    const peek = await parent.client.from('push_tokens').select('token');
+    expect(peek.data).toEqual([]);
+
+    // Deleting a photo message: file first (Storage API), then the message.
+    const rm = await parent.client.storage.from('chat-media').remove([path]);
+    expect(rm.error).toBeNull();
+    const del = await parent.client.from('messages').delete().eq('id', photo.data!.id).select('id');
+    expect(del.data).toHaveLength(1);
+  });
+});
+
+describe('realtime', () => {
+  it('delivers new messages live and typing signals, but not to outsiders', async () => {
+    const conv = (await parent.client.rpc('household_conversation', { p_household: householdId })).data!;
+    const got: string[] = [];
+    let typingFrom: string | null = null;
+    let strangerGot = 0;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const subscribed = (ch: ReturnType<Client['channel']>) =>
+      new Promise<void>((resolve) => ch.subscribe((st) => st === 'SUBSCRIBED' && resolve()));
+
+    const kidChannel = kid.client
+      .channel(`chat:${conv}`, { config: { broadcast: { self: false } } })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conv}` },
+        (p) => got.push((p.new as { body: string }).body))
+      .on('broadcast', { event: 'typing' }, ({ payload }) => { typingFrom = (payload as { userId: string }).userId; });
+    const strangerChannel = stranger.client
+      .channel(`spy:${conv}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => { strangerGot++; });
+    const parentChannel = parent.client.channel(`chat:${conv}`, { config: { broadcast: { self: false } } });
+    kid.client.realtime.setAuth((await kid.client.auth.getSession()).data.session!.access_token);
+    stranger.client.realtime.setAuth((await stranger.client.auth.getSession()).data.session!.access_token);
+    await Promise.all([subscribed(kidChannel), subscribed(strangerChannel), subscribed(parentChannel)]);
+    await wait(1000);
+
+    await parentChannel.send({ type: 'broadcast', event: 'typing', payload: { userId: parent.id } });
+    await parent.client.from('messages').insert({ conversation_id: conv, body: `live ${run}` });
+    for (let i = 0; i < 20 && !got.includes(`live ${run}`); i++) await wait(250);
+
+    expect(got).toContain(`live ${run}`);
+    expect(typingFrom).toBe(parent.id);
+    expect(strangerGot).toBe(0);
+    await Promise.all([kid.client.removeAllChannels(), stranger.client.removeAllChannels(), parent.client.removeAllChannels()]);
+  }, 20000);
+});
+
 describe('security', () => {
   it('hides everything from a stranger', async () => {
     const households = await stranger.client.from('households').select('id').eq('id', householdId);

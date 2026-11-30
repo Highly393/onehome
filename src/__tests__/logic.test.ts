@@ -183,3 +183,41 @@ describe('security helpers', () => {
     expect(text).toMatch(/not end-to-end encrypted/);
   });
 });
+
+describe('chat upgrade helpers', () => {
+  const chat = jest.requireActual<typeof import('@/features/chat/api')>('@/features/chat/api');
+
+  it('works out who has read my message', () => {
+    const msg = { created_at: '2026-11-30T10:00:00Z', sender_id: 'me' };
+    const members = [
+      { user_id: 'me', last_read_at: '2026-11-30T11:00:00Z' },
+      { user_id: 'a', last_read_at: '2026-11-30T10:00:01Z' },
+      { user_id: 'b', last_read_at: '2026-11-30T09:59:00Z' },
+      { user_id: 'c', last_read_at: null },
+    ];
+    expect(chat.readBy(msg, members)).toEqual(['a']);
+  });
+
+  it('previews attachments in lists and replies', () => {
+    expect(chat.messagePreview({ body: null, attachment_kind: 'image' })).toBe('📷 Photo');
+    expect(chat.messagePreview({ body: 'Look', attachment_kind: 'image' })).toBe('📷 Look');
+    expect(chat.messagePreview({ body: null, attachment_kind: 'audio' })).toBe('🎤 Voice message');
+    expect(chat.messagePreview({ body: 'hi', attachment_kind: null })).toBe('hi');
+  });
+
+  it('keeps uploads inside the conversation folder and rejects unknown types', () => {
+    expect(chat.attachmentPath('conv-1', 'image/jpeg', 'abc')).toBe('conv-1/abc.jpg');
+    expect(chat.attachmentPath('conv-1', 'audio/mp4', 'abc')).toBe('conv-1/abc.m4a');
+    expect(() => chat.attachmentPath('conv-1', 'application/x-sh', 'abc')).toThrow();
+  });
+
+  it('formats voice note durations', () => {
+    expect(chat.formatDuration(0)).toBe('0:00');
+    expect(chat.formatDuration(65_400)).toBe('1:05');
+  });
+
+  it('allows push links into chats only for real ids', () => {
+    expect(safeLink('/chat/3f1c2a9e-1111-4222-8333-944455556666')).toBe('/chat/3f1c2a9e-1111-4222-8333-944455556666');
+    expect(safeLink('/chat/../../evil')).toBeNull();
+  });
+});

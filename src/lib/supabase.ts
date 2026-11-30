@@ -1,11 +1,16 @@
+import Constants from 'expo-constants';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import type { Database } from './database.types';
 import { secureStorage } from './secure-storage';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+// Public values only. EXPO_PUBLIC_* wins (local dev, tests); otherwise the
+// hosted project's URL and publishable key from app.json `extra` are used,
+// so cloud builds and over-the-air updates need no .env file.
+const extra = (Constants.expoConfig?.extra ?? {}) as { supabaseUrl?: string; supabasePublishableKey?: string };
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL || extra.supabaseUrl;
+const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || extra.supabasePublishableKey;
 
 if (!url || !key) {
   throw new Error(
