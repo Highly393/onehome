@@ -178,3 +178,38 @@ export function rulesSummary(rules: FoodRules): string {
   for (const h of rules.health) if (healthNames[h]) parts.push(healthNames[h]!);
   return parts.join(' · ');
 }
+
+/** The fields of a personal food profile the rules come from. */
+export interface ProfileForRules {
+  diet: string;
+  halal: boolean;
+  allergies: string[];
+  health: string[];
+  cuisines: string[];
+  goal: string | null;
+}
+
+/** The part of a profile the family planner needs: no weight, no name. */
+export function rulesFromProfile(p: ProfileForRules): Omit<FoodRules, 'members' | 'profiles'> {
+  return {
+    diets: p.diet === 'any' ? [] : [p.diet as FoodRules['diets'][number]],
+    halal: p.halal,
+    allergies: p.allergies as FoodRules['allergies'],
+    health: [...new Set([...(p.health as FoodRules['health']), ...(p.goal === 'lose' ? (['light_meals'] as const) : [])])],
+    cuisines: p.cuisines as FoodRules['cuisines'],
+  };
+}
+
+/** Combine everyone's anonymous rules. */
+export function combineRules(shares: Omit<FoodRules, 'members' | 'profiles'>[], members: number): FoodRules {
+  const u = <T,>(xs: T[][]) => [...new Set(xs.flat())];
+  return {
+    members,
+    profiles: shares.length,
+    diets: u(shares.map((s) => s.diets ?? [])),
+    halal: shares.some((s) => s.halal),
+    allergies: u(shares.map((s) => s.allergies ?? [])),
+    health: u(shares.map((s) => s.health ?? [])),
+    cuisines: u(shares.map((s) => s.cuisines ?? [])),
+  };
+}

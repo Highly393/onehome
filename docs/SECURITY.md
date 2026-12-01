@@ -24,7 +24,34 @@
 | At rest, device | Session tokens in iOS Keychain / Android Keystore via SecureStore (chunked); no household data cached to disk; scheduled reminder notifications removed on sign-out and account deletion |
 | App access | Optional biometric / passcode app lock (expo-local-authentication), relocks after 30 s in the background; content hidden in the app switcher |
 
-**Not end-to-end encrypted.** Chat and library content can be read by the database operator. Adding E2E encryption would need per-device keys and key backup, and the database could no longer enforce who sees what, so it hasn't been done. The privacy policy says this plainly.
+| End-to-end | Family content is encrypted on the phone before upload (below). The server, its operator and the project owner see only ciphertext |
+
+## End-to-end encryption
+
+Since migration 11, what families write is end-to-end encrypted. Primitives come from the audited, pure-JavaScript @noble libraries (`src/lib/e2ee/crypto.ts`), so they run the same in Expo Go, on Android and in tests.
+
+| Piece | Design |
+| --- | --- |
+| Content cipher | XChaCha20-Poly1305, 32-byte key, random 24-byte nonce. The column name (`tasks.title`) is authenticated data, so ciphertext can't be moved to another column |
+| Stored format | `oh1.<key version>.<base64>` in the same text columns as before |
+| Personal key pair | X25519, made on the phone. Private key in Keychain/Keystore (SecureStore); public key in `user_keys` |
+| Family key | Random 32 bytes per household and version. Each member gets a copy wrapped to their public key (ephemeral X25519 + HKDF-SHA256 + XChaCha20-Poly1305) in `household_keys`. Members only ever see their own copies |
+| Personal data | Food profiles are sealed with a key derived from your private key (HKDF), so not even family can read them. The planner gets anonymous, family-sealed rules (`food_rule_shares`, whose contributor column isn't selectable) |
+| Files | Chat photos and voice notes are encrypted before upload and decrypted into the app's cache folder |
+| Recovery | A 20-character recovery key (about 99 bits) seals a backup of the private key (`user_keys.backup`, readable only by its owner through `my_key_backup()`). "Start fresh" makes a new key pair; family phones re-share automatically |
+| Sharing | `members_missing_key()` lists members without a copy; any phone holding the key wraps one for them. A waiting phone pings a broadcast channel (no data) so an online family phone shares at once |
+| Removal | Leaving deletes your wrapped copies (foreign key cascade) and sets `households.key_rotation_needed`; the next family phone makes version n+1, so later content is unreadable to the person who left |
+| Enforcement | `private.require_sealed()` triggers reject new or changed content that isn't in the `oh1.` format, so an outdated or buggy app can't write plaintext. Locations and food profiles must arrive sealed; their old readable columns are forced empty |
+| Older data | Each phone re-encrypts the readable rows it is allowed to edit on first open (`lock-existing.ts`). Messages can only be re-encrypted by their sender |
+
+Readable to the server, because routing, scheduling and access rules need it: names of people and households, membership and roles, dates and times, assignee, done flags, fixed enum categories, whether a message has an attachment (and its duration/size metadata), row ids, and who created what. Activity and notification text is generic ("added a task") and pushes never contain message text.
+
+Limits worth knowing:
+
+- Every member of a household, including helpers, holds the family key. Who sees what within a household (private chats, adults-only library items, helpers not seeing the map) is enforced by row-level security, not by separate keys.
+- The server could swap whole ciphertexts between rows of the same column, or withhold rows; it can't read or forge content.
+- The offline cache on the phone holds decrypted content (protected by the OS sandbox, device encryption and the optional app lock).
+- Web previews keep the private key in browser storage; the phone apps use the keychain/keystore.
 
 ## Roles
 

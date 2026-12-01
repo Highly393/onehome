@@ -63,3 +63,27 @@ export function regionFor(points: { latitude: number; longitude: number }[]) {
     longitudeDelta: Math.max(0.02, (maxLng - minLng) * 1.6),
   };
 }
+
+/** What a location share contains; sealed with the family key before upload. */
+export interface SealedPosition {
+  latitude: number;
+  longitude: number;
+  accuracy_m: number | null;
+  place: string | null;
+}
+
+/** Approximate sharing rounds to about 1 km on the phone, before encryption. */
+export function shareablePosition(
+  coords: { latitude: number; longitude: number; accuracy: number | null },
+  precise: boolean,
+  place: string | null,
+): SealedPosition {
+  if (precise) return { latitude: coords.latitude, longitude: coords.longitude, accuracy_m: coords.accuracy ?? null, place };
+  return {
+    latitude: Math.round(coords.latitude * 100) / 100,
+    longitude: Math.round(coords.longitude * 100) / 100,
+    accuracy_m: Math.max(coords.accuracy ?? 0, 1000),
+    // An approximate share keeps the street-level name on the phone too.
+    place: place?.split(', ').slice(-1)[0] ?? null,
+  };
+}

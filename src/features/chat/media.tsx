@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, Text } from '@/components/ui';
 import { useTheme } from '@/theme/theme-provider';
 
-import { formatDuration, useAttachmentUrl } from './api';
+import { attachmentKeyVersion, formatDuration, useAttachmentUrl } from './api';
 
 interface Meta {
   width?: number;
@@ -19,7 +19,7 @@ interface Meta {
 export function ChatImage({ path, meta }: { path: string; meta: Meta | null }) {
   const { colors, radius } = useTheme();
   const local = path.startsWith('local:') ? path.slice(6) : null;
-  const signed = useAttachmentUrl(local ? null : path);
+  const signed = useAttachmentUrl(local ? null : path, attachmentKeyVersion(meta));
   const uri = local ?? signed.data;
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
@@ -59,7 +59,7 @@ export function ChatImage({ path, meta }: { path: string; meta: Meta | null }) {
 export function ChatAudio({ path, meta, mine }: { path: string; meta: Meta | null; mine: boolean }) {
   const { colors } = useTheme();
   const local = path.startsWith('local:') ? path.slice(6) : null;
-  const signed = useAttachmentUrl(local ? null : path);
+  const signed = useAttachmentUrl(local ? null : path, attachmentKeyVersion(meta));
   const uri = local ?? signed.data ?? null;
   return uri ? <AudioPlayerRow uri={uri} meta={meta} mine={mine} /> : (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180, paddingVertical: 4 }}>

@@ -1,6 +1,17 @@
 -- Calendar, tasks, lists, reminders, announcements, notifications:
 -- cross-household isolation, role restrictions and connected triggers.
 begin;
+-- These tests cover access rules, not encryption (see 009), so they write
+-- readable fixtures; the ciphertext checks are switched off for this transaction.
+alter table public.events disable trigger events_sealed;
+alter table public.tasks disable trigger tasks_sealed;
+alter table public.shopping_lists disable trigger shopping_lists_sealed;
+alter table public.shopping_items disable trigger shopping_items_sealed;
+alter table public.reminders disable trigger reminders_sealed;
+alter table public.announcements disable trigger announcements_sealed;
+alter table public.messages disable trigger messages_sealed;
+alter table public.library_items disable trigger library_items_sealed;
+alter table public.meal_plans disable trigger meal_plans_sealed;
 create extension if not exists pgtap with schema extensions;
 select plan(38);
 
@@ -127,7 +138,7 @@ select pg_temp.login('10000000-0000-0000-0000-00000000000a');
 insert into public.announcements (household_id, title, body, is_important)
 values (pg_temp.v('A'), 'Trip on Friday', 'Pack bags tonight', true);
 select pg_temp.login('10000000-0000-0000-0000-00000000000b');
-select is((select title from public.notifications where kind = 'announcement'), 'Important: Trip on Friday',
+select is((select title from public.notifications where kind = 'announcement'), 'Important announcement',
   'members notified of important announcement');
 select is((public.household_dashboard(pg_temp.v('A')) ->> 'unread_announcements')::int, 1, 'unread announcement counted');
 insert into public.announcement_reads (announcement_id) select id from public.announcements;

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { IconName } from '@/components/ui';
+import { keysReady, openRow, openRows, sealFields } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { LibraryItem, LibraryKind } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -17,14 +18,19 @@ export const libraryKinds: LibraryKind[] = ['note', 'link', 'contact', 'document
 export function useLibrary(householdId: string) {
   return useQuery({
     queryKey: ['library', householdId],
-    queryFn: async () =>
-      unwrap(
-        await supabase
-          .from('library_items')
-          .select('*')
-          .eq('household_id', householdId)
-          .order('updated_at', { ascending: false }),
-      ),
+    queryFn: async () => {
+      await keysReady(householdId);
+      return openRows(
+        'library_items',
+        unwrap(
+          await supabase
+            .from('library_items')
+            .select('*')
+            .eq('household_id', householdId)
+            .order('updated_at', { ascending: false }),
+        ),
+      );
+    },
   });
 }
 
@@ -32,7 +38,10 @@ export function useLibraryItem(id: string | null) {
   return useQuery({
     queryKey: ['library', 'one', id],
     enabled: !!id,
-    queryFn: async () => unwrap(await supabase.from('library_items').select('*').eq('id', id!).single()),
+    queryFn: async () => {
+      await keysReady();
+      return openRow('library_items', unwrap(await supabase.from('library_items').select('*').eq('id', id!).single()));
+    },
   });
 }
 
@@ -44,12 +53,12 @@ export function useLibraryMutations(householdId: string) {
   return {
     create: useMutation({
       mutationFn: async (v: LibraryInput) =>
-        unwrap(await supabase.from('library_items').insert({ ...v, household_id: householdId }).select('id').single()).id,
+        unwrap(await supabase.from('library_items').insert(sealFields('library_items', { ...v, household_id: householdId })).select('id').single()).id,
       onSuccess: invalidate,
     }),
     update: useMutation({
       mutationFn: async ({ id, ...v }: LibraryInput & { id: string }) =>
-        unwrap(await supabase.from('library_items').update(v).eq('id', id).select('id').single()),
+        unwrap(await supabase.from('library_items').update(sealFields('library_items', v, householdId)).eq('id', id).select('id').single()),
       onSuccess: invalidate,
     }),
     remove: useMutation({

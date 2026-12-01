@@ -12,6 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, AvatarStack, Card, Divider, Icon, LiveDot, PressableScale, SectionHeader, Skeleton, Text, type IconName } from '@/components/ui';
+import { KeyWaitingBanner } from '@/features/security/key-keeper';
 import { useAuth, useUserId } from '@/features/auth/auth-provider';
 import { categoryMeta, useEvents } from '@/features/calendar/api';
 import { EventItem } from '@/features/calendar/event-item';
@@ -156,6 +157,7 @@ export default function Home() {
           </PressableScale>
         </Animated.View>
 
+        <KeyWaitingBanner />
         <SkyCard now={now} openTasks={counts.data?.my_open_tasks} overdue={counts.data?.overdue_tasks} toBuy={counts.data?.open_items} />
 
         {/* Up next, with a live countdown */}

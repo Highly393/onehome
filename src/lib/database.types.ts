@@ -171,17 +171,37 @@ isOneToOne: false
                   ]
                 },"food_profiles": {
                   Row: {
-                    "allergies": (string)[],"cuisines": (string)[],"diet": string,"goal": string | null,"halal": boolean,"health": (string)[],"updated_at": string,"user_id": string,"weight_kg": number | null
+                    "allergies": (string)[],"cuisines": (string)[],"diet": string,"goal": string | null,"halal": boolean,"health": (string)[],"sealed": string | null,"updated_at": string,"user_id": string,"weight_kg": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allergies"?: (string)[],"cuisines"?: (string)[],"diet"?: string,"goal"?: string | null,"halal"?: boolean,"health"?: (string)[],"updated_at"?: string,"user_id": string,"weight_kg"?: number | null
+                    "allergies"?: (string)[],"cuisines"?: (string)[],"diet"?: string,"goal"?: string | null,"halal"?: boolean,"health"?: (string)[],"sealed"?: string | null,"updated_at"?: string,"user_id": string,"weight_kg"?: number | null
                   }
                   Update: {
-                    "allergies"?: (string)[],"cuisines"?: (string)[],"diet"?: string,"goal"?: string | null,"halal"?: boolean,"health"?: (string)[],"updated_at"?: string,"user_id"?: string,"weight_kg"?: number | null
+                    "allergies"?: (string)[],"cuisines"?: (string)[],"diet"?: string,"goal"?: string | null,"halal"?: boolean,"health"?: (string)[],"sealed"?: string | null,"updated_at"?: string,"user_id"?: string,"weight_kg"?: number | null
                   }
                   Relationships: [
                     
+                  ]
+                },"food_rule_shares": {
+                  Row: {
+                    "household_id": string,"sealed": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "household_id": string,"sealed": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "household_id"?: string,"sealed"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "food_rule_shares_household_id_user_id_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: true
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    }
                   ]
                 },"household_invitations": {
                   Row: {
@@ -201,6 +221,52 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "households"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"household_key_versions": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"household_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"household_id": string,"version": number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"household_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "household_key_versions_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"household_keys": {
+                  Row: {
+                    "created_at": string,"household_id": string,"user_id": string,"version": number,"wrapped": string,"wrapped_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"household_id": string,"user_id": string,"version": number,"wrapped": string,"wrapped_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"household_id"?: string,"user_id"?: string,"version"?: number,"wrapped"?: string,"wrapped_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "household_keys_household_id_user_id_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    },{
+      foreignKeyName: "household_keys_household_id_version_fkey"
+      columns: ["household_id","version"]
+isOneToOne: false
+      referencedRelation: "household_key_versions"
+      referencedColumns: ["household_id","version"]
     }
                   ]
                 },"household_members": {
@@ -231,14 +297,14 @@ isOneToOne: false
                   ]
                 },"households": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"kind": Database["public"]['Enums']["household_kind"],"name": string,"timezone": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"id": string,"key_rotation_needed": boolean,"kind": Database["public"]['Enums']["household_kind"],"name": string,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["household_kind"],"name": string,"timezone"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"key_rotation_needed"?: boolean,"kind"?: Database["public"]['Enums']["household_kind"],"name": string,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["household_kind"],"name"?: string,"timezone"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"key_rotation_needed"?: boolean,"kind"?: Database["public"]['Enums']["household_kind"],"name"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -285,14 +351,14 @@ isOneToOne: false
                   ]
                 },"member_locations": {
                   Row: {
-                    "accuracy_m": number | null,"household_id": string,"latitude": number,"longitude": number,"place": string | null,"precise": boolean,"updated_at": string,"user_id": string
+                    "accuracy_m": number | null,"household_id": string,"latitude": number,"longitude": number,"place": string | null,"precise": boolean,"sealed": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy_m"?: number | null,"household_id": string,"latitude": number,"longitude": number,"place"?: string | null,"precise"?: boolean,"updated_at"?: string,"user_id": string
+                    "accuracy_m"?: number | null,"household_id": string,"latitude": number,"longitude": number,"place"?: string | null,"precise"?: boolean,"sealed"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "accuracy_m"?: number | null,"household_id"?: string,"latitude"?: number,"longitude"?: number,"place"?: string | null,"precise"?: boolean,"updated_at"?: string,"user_id"?: string
+                    "accuracy_m"?: number | null,"household_id"?: string,"latitude"?: number,"longitude"?: number,"place"?: string | null,"precise"?: boolean,"sealed"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -495,6 +561,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"user_keys": {
+                  Row: {
+                    "backup": string | null,"public_key": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "backup"?: string | null,"public_key": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "backup"?: string | null,"public_key"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -524,14 +604,19 @@ isOneToOne: false
 "household_dashboard":
 { Args: { "p_household": string }; Returns: Json
                            },
-"household_food_rules":
-{ Args: { "p_household": string }; Returns: Json
-                           },
 "mark_conversation_read":
 { Args: { "p_conversation": string }; Returns: undefined
                            },
+"members_missing_key":
+{ Args: { "p_household": string }; Returns: {
+              "public_key": string,"user_id": string,"version": number
+            }[]
+                           },
 "my_chat_media_paths":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"my_key_backup":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "preview_invitation":
 { Args: { "p_code": string }; Returns: {
@@ -543,6 +628,9 @@ isOneToOne: false
                            },
 "remove_member":
 { Args: { "p_household": string,"p_user": string }; Returns: undefined
+                           },
+"set_food_rules":
+{ Args: { "p_household": string,"p_sealed": string }; Returns: undefined
                            },
 "start_direct_conversation":
 { Args: { "p_household": string,"p_other": string }; Returns: string

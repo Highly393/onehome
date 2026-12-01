@@ -21,10 +21,11 @@ const PG_MESSAGES: Record<string, string> = {
   '23514': 'Some of the details aren’t valid. Please check and try again.',
   '23505': 'That already exists.',
   P0002: 'We couldn’t find that. It may have expired or been removed.',
+  '22023': 'This version of OneHome can’t save that securely. Please update the app and try again.',
 };
 
 /** Messages raised deliberately by our RPCs are already user-facing. */
-const PASSTHROUGH_CODES = new Set(['42501', 'P0001', 'P0002', '23505', '23514', '28000', 'P0429']);
+const PASSTHROUGH_CODES = new Set(['E2EE_NOT_READY', '42501', 'P0001', 'P0002', '23505', '23514', '28000', 'P0429']);
 
 export function toUserMessage(error: unknown): string {
   if (!error) return 'Something went wrong.';
