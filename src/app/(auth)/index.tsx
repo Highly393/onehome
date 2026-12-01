@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,8 +20,12 @@ export default function Welcome() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.flex, { backgroundColor: colors.background }]}>
-      <View style={[styles.flex, { paddingTop: insets.top + spacing.xxxl, paddingHorizontal: spacing.xxl, gap: spacing.xxl }]}>
+    <ScrollView
+      style={[styles.flex, { backgroundColor: colors.background }]}
+      contentContainerStyle={{ flexGrow: 1 }}
+      contentInsetAdjustmentBehavior="never"
+      showsVerticalScrollIndicator={false}>
+      <View style={{ paddingTop: insets.top + spacing.xxl, paddingHorizontal: spacing.xxl, gap: spacing.xxl }}>
         <Animated.View entering={FadeInDown.duration(500)}>
           <BrandMark />
         </Animated.View>
@@ -49,6 +53,7 @@ export default function Welcome() {
           ))}
         </View>
       </View>
+      <View style={{ flex: 1, minHeight: spacing.xxl }} />
       <View style={{ padding: spacing.xxl, paddingBottom: insets.bottom + spacing.xl, gap: spacing.md }}>
         <SocialSignIn />
         <Button label="Create an account" onPress={() => router.push('/sign-up')} testID="welcome-sign-up" />
@@ -59,7 +64,7 @@ export default function Welcome() {
           testID="welcome-sign-in"
         />
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
