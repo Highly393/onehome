@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "ONEHOME_WEB_PREVIEW=1 EXPO_PUBLIC_SUPABASE_URL=https://rdzxjiodeevqrmqdiblr.supabase.co EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_cVyzC2tsvav4bNEn5QSwxw_RUEjoLdM npx expo export -p web --output-dir dist",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
