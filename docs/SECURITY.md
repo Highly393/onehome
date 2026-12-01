@@ -39,6 +39,14 @@
 
 The UI mirrors these in `src/features/household/permissions.ts`, but the database is the source of truth.
 
+## Device cache
+
+React Query results are persisted to AsyncStorage so the app works offline and survives app updates. Sensitive queries (food profiles, invitations, signed attachment URLs, data exports) are excluded from disk. The cache is cleared on sign-out, on "Sign out of all devices" and on account deletion. Signed-in sessions stay in SecureStore (Keychain/Keystore), never in AsyncStorage.
+
+## Social sign-in
+
+Apple uses the native sheet with a SHA-256 nonce that Supabase verifies, so a stolen Apple token can't be replayed. Google runs in the system auth browser (not a web view) with PKCE, so the code is useless without the verifier held on the phone. No provider secret is stored in the app; the Google client secret lives only in Supabase.
+
 ## Review checklist
 
 - [x] RLS on every public table (pgTAP asserts)

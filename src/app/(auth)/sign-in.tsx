@@ -6,6 +6,7 @@ import { ScreenTitle } from '@/components/brand';
 import { Button, Screen, Text, TextField, type TextFieldHandle } from '@/components/ui';
 import { BackButton } from '@/components/back-button';
 import { signIn } from '@/features/auth/api';
+import { SocialSignIn } from '@/features/auth/social-buttons';
 import { toUserMessage } from '@/lib/errors';
 import { signInSchema, validate } from '@/lib/validation';
 
@@ -35,6 +36,7 @@ export default function SignIn() {
     <Screen edgeTop>
       <BackButton />
       <ScreenTitle title="Welcome back" subtitle="Sign in to your household." />
+      <SocialSignIn />
       <TextField
         label="Email"
         value={email}

@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 
 import { unwrap } from '@/lib/errors';
+import { clearQueryCache } from '@/lib/query-cache';
 import { supabase } from '@/lib/supabase';
 
 /** Everything the server stores about the signed-in person, as formatted JSON. */
@@ -15,6 +16,7 @@ export async function clearDeviceData(): Promise<void> {
   await Promise.allSettled([
     Notifications.cancelAllScheduledNotificationsAsync(),
     SecureStore.deleteItemAsync('onehome.currentHousehold'),
+    clearQueryCache(),
   ]);
 }
 

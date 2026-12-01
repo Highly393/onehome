@@ -18,6 +18,9 @@ Last updated: 1 December 2026
 - **Meal planner (1 Dec, free, no AI):** private food profile per person (cuisines incl. North/South Indian, Gujarati, Bengali, Arabic; diet incl. vegetarian, eggetarian, vegan, Jain, pescatarian; halal; allergies; health needs such as low sugar, low salt, PCOS-friendly; optional weight and goal for adults only). Profiles are readable only by their owner (RLS); the planner gets anonymised household rules from `household_food_rules`. 45 hand-tagged recipes; weekly plan with swap, lock and refresh; one tap sends merged ingredients to a shopping list. 16 pgTAP tests and 14 unit tests. Applied to the hosted database 1 Dec.
 - **Family digest (1 Dec):** "Today in brief" headline on Home and a full screen with who's doing what, shareable as text. Built on the phone from household data.
 - **Apple-style redesign (1 Dec):** native tab bar (Liquid Glass on iOS 26), large titles that collapse into a blurred bar, iOS type scale, continuous corners, Settings-style coloured icon tiles, press-in scale feedback, sliding segmented control, animated checkboxes, haptics through one helper. Home now has a time-of-day "sky" card (dawn, day, dusk, night with stars), a live "Up next" countdown, a birthday countdown, today's task progress bar, an activity timeline and an end-of-feed line. Lists show a "4 of 9 in the basket" trip bar. Pure helpers in `src/features/home/day-context.ts` are unit tested. Feel (springs, haptics) still needs checking on a real iPhone.
+- **Offline cache (1 Dec):** households, calendar, tasks, lists, chat and the rest are saved on the phone, so the app opens instantly and works without signal. App updates keep the cache; only a deliberate cache-version bump (`CACHE_VERSION` in `src/lib/query-cache.ts`) resets it, and even then data reloads from the server. Food profiles, invitations, attachment links and data exports are never written to disk. Everything is wiped on sign-out. 3 unit tests.
+- **Google and Apple sign-in (1 Dec, needs owner setup):** "Continue with Apple" (native, iPhone only, nonce-protected) and "Continue with Google" (secure browser, PKCE) on the Welcome and Sign in screens. New profiles take the name Google/Apple shares (migration 9, 4 pgTAP tests, applied to hosted). Until the providers are switched on in Supabase the buttons say "This sign-in option isn't switched on yet."
+- **Security pass (1 Dec):** every public table has RLS; no function is executable by anonymous users; SECURITY DEFINER functions check membership and role themselves; no service-role key or secret in the app; sessions in the Keychain/Keystore; new "Sign out of all devices" in Security. Leaked-password protection needs Supabase Pro (paid) so it is off.
 - **Chat (WhatsApp-style):** family chat and private one-to-one chats; photos (camera or library) and voice messages in a private storage bucket; replies; read ticks and "Seen by"; "typing…" indicator; live updates; unread markers; delete for everyone.
 - **Push notifications:** new chat messages and household updates via Expo's free push service, with per-person on/off and message-preview settings. Works in Expo Go on iPhone; Android builds need Firebase credentials (free) added to EAS.
 - **Security & privacy:** optional Face ID / fingerprint app lock, app-switcher privacy cover, write rate limits, download-my-data, delete account, in-app privacy policy (also linked from sign-up), sign-out clears reminders and cached data.
@@ -27,8 +30,8 @@ Last updated: 1 December 2026
 
 | Suite | Result |
 | --- | --- |
-| pgTAP database/RLS tests | 117 / 117 pass |
-| Jest unit and component tests | 49 / 49 pass |
+| pgTAP database/RLS tests (1 Dec) | 137 / 137 pass |
+| Jest unit and component tests (1 Dec) | 75 / 75 pass |
 | Integration journeys (separate accounts via supabase-js, incl. Storage and Realtime) | 15 / 15 pass |
 | Stress test, local (see docs/STRESS_TEST.md) | 10 / 10 checks; 0 errors, 0 leaks over 31,725 requests at 150 users |
 | TypeScript (`tsc --noEmit`) | clean |
@@ -44,7 +47,8 @@ Last updated: 1 December 2026
 
 - Migration 4 applied via the SQL editor on 30 Nov 2026.
 - Migrations 5 and 6 applied via the SQL editor on 30 Nov 2026.
-- Migration 7 (chat media, replies, push) must be run in the SQL editor.
+- Migration 7 (chat media, replies, push) applied.
+- Migrations 8 (meal planner) and 9 (social sign-in names) applied via the Supabase connector on 1 Dec 2026.
 
 ## Partial
 
@@ -59,7 +63,8 @@ Last updated: 1 December 2026
 
 ## Blocked or needs the owner
 
-- Hosted Supabase: add `onehome://**` to Auth redirect URLs; check email confirmation and leaked-password protection settings.
+- Google/Apple sign-in: enable the Apple provider (client IDs `host.exp.Exponent`, `app.onehome.family`) and the Google provider (free Google Cloud OAuth web client) in Supabase Auth.
+- Hosted Supabase: add `onehome://**` and `exp://**` to Auth redirect URLs; check email confirmation and leaked-password protection settings.
 - An Expo account is needed for EAS builds.
 
 ## Next priorities

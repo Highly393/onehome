@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider, focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
@@ -14,6 +15,7 @@ import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
 import { HouseholdProvider, useHousehold } from '@/features/household/household-provider';
 import { configureNotifications } from '@/features/reminders/local-notifications';
 import { AppLockProvider } from '@/features/security/app-lock';
+import { CACHE_MAX_AGE, CACHE_VERSION, queryPersister, shouldPersist } from '@/lib/query-cache';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -31,7 +33,8 @@ export default function RootLayout() {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 30_000, gcTime: 10 * 60_000, retry: 1 },
+          // Cached data shows straight away (even offline) while fresh data loads.
+          queries: { staleTime: 30_000, gcTime: CACHE_MAX_AGE, retry: 1, networkMode: 'offlineFirst' },
           mutations: { retry: 0 },
         },
       }),
@@ -41,7 +44,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <QueryClientProvider client={queryClient}>
+          <PersistQueryClientProvider
+            client={queryClient}
+            persistOptions={{ persister: queryPersister, maxAge: CACHE_MAX_AGE, buster: CACHE_VERSION, dehydrateOptions: { shouldDehydrateQuery: shouldPersist } }}>
             <AuthProvider>
               <HouseholdProvider>
                 <ToastProvider>
@@ -51,7 +56,7 @@ export default function RootLayout() {
                 </ToastProvider>
               </HouseholdProvider>
             </AuthProvider>
-          </QueryClientProvider>
+          </PersistQueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -66,10 +71,11 @@ function RootNavigator() {
   const queryClient = useQueryClient();
 
   // Drop every cached household record as soon as the session ends.
+  // Wait until the session check finishes so the offline cache isn't wiped on launch.
   const userId = session?.user.id;
   useEffect(() => {
-    if (!userId) queryClient.clear();
-  }, [userId, queryClient]);
+    if (!initializing && !userId) queryClient.clear();
+  }, [initializing, userId, queryClient]);
 
   // Email confirmation / password recovery links carry a PKCE code.
   useEffect(() => {

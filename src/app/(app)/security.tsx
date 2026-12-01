@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, Share } from 'react-native';
 
 import { Card, Divider, ListRow, Screen, SectionHeader, SwitchRow, Text, useToast } from '@/components/ui';
+import { signOutEverywhere } from '@/features/auth/api';
 import { deleteAccount, exportMyData } from '@/features/security/api';
 import { useAppLock } from '@/features/security/app-lock';
 import { useTheme } from '@/theme/theme-provider';
@@ -69,6 +70,19 @@ export default function SecurityScreen() {
           onChange={(v) => {
             if (busy !== 'lock') toggleLock(v);
           }}
+        />
+      </Card>
+      <Card style={{ paddingVertical: spacing.xs }}>
+        <ListRow
+          icon="phone-portrait-outline"
+          title="Sign out of all devices"
+          subtitle="Use this if you lose a phone or shared your password"
+          onPress={() =>
+            Alert.alert('Sign out everywhere?', 'Every phone signed in to your account, including this one, will need to sign in again.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Sign out everywhere', style: 'destructive', onPress: () => signOutEverywhere().catch((e) => toast.error(e)) },
+            ])
+          }
         />
       </Card>
       <Text variant="caption" tone="textMuted">

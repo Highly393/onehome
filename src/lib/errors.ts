@@ -34,6 +34,9 @@ export function toUserMessage(error: unknown): string {
   const message = typeof e.message === 'string' ? e.message : undefined;
 
   if (code && AUTH_MESSAGES[code]) return AUTH_MESSAGES[code];
+  if (message && /provider is not enabled|unsupported provider/i.test(message)) {
+    return 'This sign-in option isn’t switched on yet. Please use email for now.';
+  }
   if (message && /network request failed|fetch failed/i.test(message)) {
     return 'You appear to be offline. Check your connection and try again.';
   }

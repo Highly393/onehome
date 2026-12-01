@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/components/brand';
 import { Button, Icon, Text, type IconName } from '@/components/ui';
+import { SocialSignIn } from '@/features/auth/social-buttons';
 import { useTheme } from '@/theme/theme-provider';
 
 const PILLARS: { icon: IconName; title: string; body: string; tile: string }[] = [
@@ -49,6 +50,7 @@ export default function Welcome() {
         </View>
       </View>
       <View style={{ padding: spacing.xxl, paddingBottom: insets.bottom + spacing.xl, gap: spacing.md }}>
+        <SocialSignIn />
         <Button label="Create an account" onPress={() => router.push('/sign-up')} testID="welcome-sign-up" />
         <Button
           label="I already have an account"

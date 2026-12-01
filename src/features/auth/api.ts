@@ -28,6 +28,14 @@ export async function signOut() {
   await clearDeviceData();
 }
 
+/** Ends every session on every device, e.g. after losing a phone. */
+export async function signOutEverywhere() {
+  await unregisterPush().catch(() => undefined);
+  const { error } = await supabase.auth.signOut({ scope: 'global' });
+  if (error) throw error;
+  await clearDeviceData();
+}
+
 export async function requestPasswordReset(email: string) {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: Linking.createURL('/reset-password'),
