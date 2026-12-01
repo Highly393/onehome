@@ -22,7 +22,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{ id: number; message: string; kind: Kind } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { colors, radius, spacing } = useTheme();
+  const { radius, spacing } = useTheme();
   const insets = useSafeAreaInsets();
 
   const show = useCallback((message: string, kind: Kind = 'info') => {
@@ -46,7 +46,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   const icon = toast?.kind === 'error' ? 'alert-circle' : toast?.kind === 'success' ? 'checkmark-circle' : 'information-circle';
-  const tint = toast?.kind === 'error' ? colors.danger : colors.primary;
+  const tint = toast?.kind === 'error' ? '#FF453A' : toast?.kind === 'success' ? '#30D158' : '#FFFFFF';
 
   return (
     <ToastContext.Provider value={api}>
@@ -54,16 +54,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toast ? (
         <Animated.View
           key={toast.id}
-          entering={FadeInUp.duration(220)}
+          entering={FadeInUp.duration(260)}
           exiting={FadeOutUp.duration(180)}
           pointerEvents="none"
           style={[styles.wrap, { top: insets.top + spacing.sm }]}>
           <View
             accessibilityRole="alert"
             accessibilityLiveRegion="assertive"
-            style={[styles.toast, { backgroundColor: colors.hero, borderRadius: radius.lg, padding: spacing.md }]}>
+            style={[styles.toast, { backgroundColor: '#1C1C1E', borderRadius: radius.pill, paddingVertical: 11, paddingLeft: 14, paddingRight: 18 }]}>
             <Icon name={icon} size={20} color={tint} />
-            <Text tone="onHero" style={{ flex: 1 }}>
+            <Text variant="bodyStrong" style={{ color: '#FFFFFF', flexShrink: 1, fontSize: 15 }}>
               {toast.message}
             </Text>
           </View>
@@ -85,12 +85,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    maxWidth: 520,
-    width: '100%',
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    maxWidth: 460,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
   },
 });

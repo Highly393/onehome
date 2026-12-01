@@ -10,13 +10,14 @@ import { can } from '@/features/household/permissions';
 import { parseQuickAdd } from '@/features/lists/quick-add';
 import { groupItems, useItemMutations, useItems, useList, useListMutations } from '@/features/lists/api';
 import type { ShoppingItem } from '@/lib/models';
+import { EASE_OUT } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 
 const CATEGORIES = ['Produce', 'Dairy', 'Bakery', 'Meat & fish', 'Pantry', 'Frozen', 'Drinks', 'Household', 'Personal care'];
 
 export default function ListDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors, spacing, radius } = useTheme();
+  const { colors, spacing } = useTheme();
   const toast = useToast();
   const household = useCurrentHousehold();
   const userId = useUserId();
@@ -74,7 +75,7 @@ export default function ListDetail() {
               onPress={submit}
               disabled={!text.trim() || add.isPending}
               testID="item-add"
-              style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: text.trim() ? colors.primary : colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: text.trim() ? colors.primary : colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="arrow-up" size={22} color={text.trim() ? colors.onPrimary : colors.textMuted} />
             </Pressable>
           </View>
@@ -107,6 +108,7 @@ export default function ListDetail() {
         empty={<EmptyState icon="basket-outline" title="This list is empty" message="Add items below. Try “2 x Milk”, and everyone in the house sees it instantly." />}>
         {(data) => (
           <View style={{ gap: spacing.lg }}>
+            <TripProgress done={doneCount} total={data.length} />
             {groupItems(data).map((section) => (
               <View key={section.title} style={{ gap: spacing.xs }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -185,3 +187,35 @@ function ItemEditor({ item, onSave, onRemove }: { item: ShoppingItem; onSave: (v
 const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
 });
+
+/** "4 of 9 in the basket", turning green with a little note when the trip is done. */
+function TripProgress({ done, total }: { done: number; total: number }) {
+  const { colors } = useTheme();
+  const complete = total > 0 && done === total;
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <Text variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
+          {complete ? 'Everything’s in the basket' : `${done} of ${total} in the basket`}
+        </Text>
+        {complete ? <Icon name="checkmark-circle" size={20} color="#34C759" /> : null}
+      </View>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            borderRadius: 3,
+            width: `${total ? Math.round((done / total) * 100) : 0}%`,
+            backgroundColor: complete ? '#34C759' : colors.primary,
+            transitionProperty: ['width', 'backgroundColor'],
+            transitionDuration: 400,
+            transitionTimingFunction: EASE_OUT,
+          }}
+        />
+      </View>
+    </View>
+  );
+}

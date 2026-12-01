@@ -114,12 +114,12 @@ export function useEventMutations(householdId: string) {
 }
 
 export const categoryMeta: Record<EventCategory, { label: string; color: string; icon: 'calendar' | 'gift' | 'medkit' | 'school' | 'briefcase' | 'people' | 'airplane' | 'sunny' }> = {
-  general: { label: 'General', color: '#10B981', icon: 'calendar' },
-  birthday: { label: 'Birthday', color: '#EC4899', icon: 'gift' },
-  appointment: { label: 'Appointment', color: '#0EA5E9', icon: 'medkit' },
-  school: { label: 'School', color: '#F59E0B', icon: 'school' },
-  work: { label: 'Work', color: '#6366F1', icon: 'briefcase' },
-  social: { label: 'Social', color: '#8B5CF6', icon: 'people' },
-  travel: { label: 'Travel', color: '#14B8A6', icon: 'airplane' },
-  holiday: { label: 'Holiday', color: '#F43F5E', icon: 'sunny' },
+  general: { label: 'General', color: '#E8613C', icon: 'calendar' },
+  birthday: { label: 'Birthday', color: '#FF2D55', icon: 'gift' },
+  appointment: { label: 'Appointment', color: '#007AFF', icon: 'medkit' },
+  school: { label: 'School', color: '#FF9500', icon: 'school' },
+  work: { label: 'Work', color: '#5856D6', icon: 'briefcase' },
+  social: { label: 'Social', color: '#AF52DE', icon: 'people' },
+  travel: { label: 'Travel', color: '#30B0C7', icon: 'airplane' },
+  holiday: { label: 'Holiday', color: '#34C759', icon: 'sunny' },
 };

@@ -102,10 +102,10 @@ export function useTaskMutations(householdId: string) {
 }
 
 export const priorityMeta: Record<TaskPriority, { label: string; color: string; rank: number }> = {
-  urgent: { label: 'Urgent', color: '#EF4444', rank: 0 },
-  high: { label: 'High', color: '#F59E0B', rank: 1 },
-  normal: { label: 'Normal', color: '#10B981', rank: 2 },
-  low: { label: 'Low', color: '#98A1B0', rank: 3 },
+  urgent: { label: 'Urgent', color: '#FF3B30', rank: 0 },
+  high: { label: 'High', color: '#FF9500', rank: 1 },
+  normal: { label: 'Normal', color: '#8E8E93', rank: 2 },
+  low: { label: 'Low', color: '#C7C7CC', rank: 3 },
 };
 
 export function isOverdue(task: Pick<Task, 'status' | 'due_at'>, now: Date = new Date()): boolean {

@@ -21,6 +21,12 @@ jest.mock('react-native-reanimated', () => {
     FadeInDown: builder(),
     FadeInUp: builder(),
     FadeOutUp: builder(),
+    FadeOut: builder(),
     LinearTransition: builder(),
+    cubicBezier: () => 'ease-out',
+    useReducedMotion: () => false,
+    useAnimatedRef: () => ({ current: null }),
+    useScrollViewOffset: () => ({ value: 0 }),
+    interpolate: (v) => v,
   };
 });

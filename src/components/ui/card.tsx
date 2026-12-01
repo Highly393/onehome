@@ -1,17 +1,21 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
+
+import { PressableScale } from './pressable-scale';
 
 export function Card({
   children,
   onPress,
+  onLongPress,
   style,
   padded = true,
   accessibilityLabel,
 }: {
   children: ReactNode;
   onPress?: () => void;
+  onLongPress?: () => void;
   style?: ViewStyle | ViewStyle[];
   padded?: boolean;
   accessibilityLabel?: string;
@@ -20,29 +24,16 @@ export function Card({
   const base: ViewStyle = {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     padding: padded ? spacing.lg : 0,
     borderColor: colors.border,
     borderWidth: scheme === 'dark' ? StyleSheet.hairlineWidth : 0,
-    ...(scheme === 'light' ? styles.shadow : null),
+    boxShadow: scheme === 'light' ? '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px rgba(0,0,0,0.04)' : undefined,
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
-      style={({ pressed }) => [base, style, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}>
+    <PressableScale accessibilityLabel={accessibilityLabel} onPress={onPress} onLongPress={onLongPress} style={[base, style]}>
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }
-
-const styles = StyleSheet.create({
-  shadow: {
-    shadowColor: '#0A1222',
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
-  },
-});

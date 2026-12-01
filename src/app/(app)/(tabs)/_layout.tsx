@@ -1,47 +1,43 @@
-import { Tabs } from 'expo-router/js-tabs';
-import { Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NativeTabs } from 'expo-router/unstable-native-tabs';
 
-import { Icon, type IconName } from '@/components/ui';
+import { useUserId } from '@/features/auth/auth-provider';
+import { useConversations } from '@/features/chat/api';
+import { useDashboardCounts } from '@/features/home/api';
+import { useCurrentHousehold } from '@/features/household/household-provider';
 import { useTheme } from '@/theme/theme-provider';
 
-const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
-  { name: 'index', title: 'Home', icon: 'home-outline', iconActive: 'home' },
-  { name: 'calendar', title: 'Calendar', icon: 'calendar-outline', iconActive: 'calendar' },
-  { name: 'tasks', title: 'Tasks', icon: 'checkmark-circle-outline', iconActive: 'checkmark-circle' },
-  { name: 'lists', title: 'Lists', icon: 'cart-outline', iconActive: 'cart' },
-  { name: 'more', title: 'More', icon: 'grid-outline', iconActive: 'grid' },
-];
-
+/** The platform's own tab bar: Liquid Glass on iOS 26, Material on Android. */
 export default function TabsLayout() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const household = useCurrentHousehold();
+  const userId = useUserId();
+  const counts = useDashboardCounts(household.id);
+  const conversations = useConversations(household.id, userId);
+  const unread = (conversations.data?.filter((c) => c.unread).length ?? 0) + (counts.data?.unread_announcements ?? 0);
+
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: (Platform.OS === 'ios' ? 52 : 60) + insets.bottom,
-          paddingTop: 6,
-        },
-        sceneStyle: { backgroundColor: colors.background },
-      }}>
-      {TABS.map((t) => (
-        <Tabs.Screen
-          key={t.name}
-          name={t.name}
-          options={{
-            title: t.title,
-            tabBarButtonTestID: `tab-${t.name}`,
-            tabBarIcon: ({ color, focused }) => <Icon name={focused ? t.iconActive : t.icon} size={23} color={color as string} />,
-          }}
-        />
-      ))}
-    </Tabs>
+    <NativeTabs tintColor={colors.primary} minimizeBehavior="onScrollDown">
+      <NativeTabs.Trigger name="(home)">
+        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="calendar">
+        <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
+        <NativeTabs.Trigger.Label>Calendar</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="tasks">
+        <NativeTabs.Trigger.Icon sf={{ default: 'checkmark.circle', selected: 'checkmark.circle.fill' }} md="task_alt" />
+        <NativeTabs.Trigger.Label>Tasks</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="lists">
+        <NativeTabs.Trigger.Icon sf={{ default: 'cart', selected: 'cart.fill' }} md="shopping_cart" />
+        <NativeTabs.Trigger.Label>Lists</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="more">
+        <NativeTabs.Trigger.Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} md="apps" />
+        <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
+        {unread ? <NativeTabs.Trigger.Badge>{String(Math.min(unread, 99))}</NativeTabs.Trigger.Badge> : null}
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }

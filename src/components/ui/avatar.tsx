@@ -19,9 +19,16 @@ export function Avatar({ name, color, size = 36 }: { name?: string | null; color
       accessibilityLabel={name ?? 'Member'}
       style={[
         styles.avatar,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? colors.primary },
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: color ?? colors.primary,
+          // A soft top light, like Contacts' monograms.
+          experimental_backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 100%)',
+        },
       ]}>
-      <Text style={{ color: '#FFFFFF', fontSize: size * 0.38, fontWeight: '700' }}>{initials(name)}</Text>
+      <Text style={{ color: '#FFFFFF', fontSize: size * 0.4, fontWeight: '600', letterSpacing: 0.2 }}>{initials(name)}</Text>
     </View>
   );
 }

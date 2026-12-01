@@ -1,9 +1,10 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
-import { RoundAction, TabHeader } from '@/components/tab-header';
-import { EmptyState, ErrorState, Icon, Screen, Segmented, SkeletonList, Text } from '@/components/ui';
+import { HeaderButton, TabScreen } from '@/components/tab-screen';
+import { EmptyState, ErrorState, Icon, PressableScale, Segmented, SkeletonList, Text } from '@/components/ui';
 import { categoryMeta, useEvents, type EventWithMembers } from '@/features/calendar/api';
 import { EventItem } from '@/features/calendar/event-item';
 import { expandOccurrences, type Occurrence } from '@/features/calendar/recurrence';
@@ -23,12 +24,14 @@ import {
 } from '@/lib/dates';
 import { toUserMessage } from '@/lib/errors';
 import { useTheme } from '@/theme/theme-provider';
+import { haptics } from '@/lib/haptics';
 
 type View_ = 'month' | 'week' | 'agenda';
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 export default function CalendarScreen() {
-  const { colors, spacing, radius } = useTheme();
+  const { colors, spacing, radius, scheme } = useTheme();
+  const reduced = useReducedMotion();
   const household = useCurrentHousehold();
   const [mode, setMode] = useState<View_>('month');
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
@@ -91,11 +94,14 @@ export default function CalendarScreen() {
   };
 
   return (
-    <Screen edgeTop onRefresh={() => events.refetch()} refreshing={events.isRefetching}>
-      <TabHeader
-        title="Calendar"
-        subtitle={household.name}
-        action={can.createEvent(household.role) ? <RoundAction icon="add" label="New event" onPress={newEvent} testID="calendar-add" /> : undefined}
+    <TabScreen onRefresh={() => events.refetch()} refreshing={events.isRefetching}>
+      <Stack.Screen
+        options={{
+          headerRight: can.createEvent(household.role)
+            ? () => <HeaderButton icon="add" label="New event" onPress={newEvent} testID="calendar-add" />
+            : undefined,
+          headerLeft: process.env.EXPO_OS === 'web' ? undefined : () => <TodayButton onPress={goToday} />,
+        }}
       />
       <Segmented
         value={mode}
@@ -107,21 +113,24 @@ export default function CalendarScreen() {
         ]}
       />
       <View style={styles.nav}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous" onPress={() => shift(-1)} hitSlop={10}>
-          <Icon name="chevron-back" size={22} color={colors.text} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={goToday}>
-          <Text variant="heading">{title}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next" onPress={() => shift(1)} hitSlop={10}>
-          <Icon name="chevron-forward" size={22} color={colors.text} />
-        </Pressable>
+        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
+          {title}
+        </Text>
+        <PressableScale accessibilityLabel="Previous" onPress={() => shift(-1)} hitSlop={10} haptic style={[styles.navBtn, { backgroundColor: colors.surfaceAlt }]}>
+          <Icon name="chevron-back" size={18} color={colors.primary} />
+        </PressableScale>
+        <PressableScale accessibilityLabel="Next" onPress={() => shift(1)} hitSlop={10} haptic style={[styles.navBtn, { backgroundColor: colors.surfaceAlt }]}>
+          <Icon name="chevron-forward" size={18} color={colors.primary} />
+        </PressableScale>
       </View>
 
       {events.error ? <ErrorState message={toUserMessage(events.error)} onRetry={() => events.refetch()} /> : null}
 
       {mode === 'month' ? (
-        <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.sm, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }}>
+        <Animated.View
+          key={dayKey(startOfMonth(cursor))}
+          entering={reduced ? undefined : FadeIn.duration(220)}
+          style={{ backgroundColor: colors.surface, borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.sm, borderColor: colors.border, borderWidth: scheme === 'dark' ? StyleSheet.hairlineWidth : 0 }}>
           <View style={styles.week}>
             {WEEKDAYS.map((d, i) => (
               <Text key={i} variant="caption" tone="textMuted" align="center" style={styles.cell}>
@@ -144,19 +153,31 @@ export default function CalendarScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`${d.toDateString()}, ${dayEvents.length} events`}
                       accessibilityState={{ selected: isSel }}
-                      onPress={() => setSelected(d)}
-                      style={[styles.cell, styles.day, { borderRadius: radius.sm, backgroundColor: isSel ? colors.primary : 'transparent' }]}>
-                      <Text
-                        variant="bodyStrong"
-                        style={{
-                          color: isSel ? colors.onPrimary : isToday ? colors.primary : inMonth ? colors.text : colors.textMuted,
-                          opacity: inMonth ? 1 : 0.5,
-                        }}>
-                        {d.getDate()}
-                      </Text>
+                      onPress={() => {
+                        if (!isSel) haptics.select();
+                        setSelected(d);
+                      }}
+                      style={[styles.cell, styles.day]}>
+                      {/* Like Calendar.app: today is the accent, the selected day is a filled circle. */}
+                      <View
+                        style={[
+                          styles.dayCircle,
+                          { backgroundColor: isSel ? (isToday ? colors.primary : colors.text) : 'transparent' },
+                        ]}>
+                        <Text
+                          style={{
+                            fontSize: 17,
+                            fontWeight: isSel || isToday ? '600' : '400',
+                            fontVariant: ['tabular-nums'],
+                            color: isSel ? colors.background : isToday ? colors.primary : colors.text,
+                            opacity: inMonth ? 1 : 0.3,
+                          }}>
+                          {d.getDate()}
+                        </Text>
+                      </View>
                       <View style={styles.dots}>
                         {dayEvents.slice(0, 3).map((o) => (
-                          <View key={o.key} style={[styles.dot, { backgroundColor: isSel ? colors.onPrimary : categoryMeta[o.event.category].color }]} />
+                          <View key={o.key} style={[styles.dot, { backgroundColor: categoryMeta[o.event.category].color, opacity: inMonth ? 1 : 0.4 }]} />
                         ))}
                       </View>
                     </Pressable>
@@ -164,7 +185,7 @@ export default function CalendarScreen() {
                 })}
             </View>
           ))}
-        </View>
+        </Animated.View>
       ) : null}
 
       {mode === 'week' ? (
@@ -179,7 +200,7 @@ export default function CalendarScreen() {
                 accessibilityState={{ selected: isSel }}
                 accessibilityLabel={`${d.toDateString()}, ${count} events`}
                 onPress={() => setSelected(d)}
-                style={[styles.cell, styles.weekDay, { borderRadius: radius.md, backgroundColor: isSel ? colors.primary : colors.surface, borderColor: colors.border }]}>
+                style={[styles.cell, styles.weekDay, { borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: isSel ? colors.primary : colors.surface, borderColor: colors.border }]}>
                 <Text variant="caption" style={{ color: isSel ? colors.onPrimary : colors.textMuted }}>
                   {d.toLocaleDateString(undefined, { weekday: 'narrow' })}
                 </Text>
@@ -228,15 +249,27 @@ export default function CalendarScreen() {
           )}
         </View>
       )}
-    </Screen>
+    </TabScreen>
+  );
+}
+
+function TodayButton({ onPress }: { onPress: () => void }) {
+  return (
+    <PressableScale onPress={onPress} accessibilityLabel="Go to today" hitSlop={8} haptic>
+      <Text tone="primary" style={{ fontSize: 17 }}>
+        Today
+      </Text>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  nav: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  navBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  dayCircle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row', gap: 4 },
   cell: { flex: 1 },
-  day: { alignItems: 'center', paddingVertical: 6, gap: 3, minHeight: 46 },
+  day: { alignItems: 'center', paddingVertical: 2, gap: 2, minHeight: 48 },
   weekDay: { alignItems: 'center', paddingVertical: 10, gap: 4, borderWidth: StyleSheet.hairlineWidth },
   dots: { flexDirection: 'row', gap: 2, height: 5 },
   dot: { width: 5, height: 5, borderRadius: 3 },

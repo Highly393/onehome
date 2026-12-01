@@ -30,7 +30,7 @@ export function TextField({ ref, label, error, hint, secure, style, multiline, .
       <View
         style={[
           styles.field,
-          { borderColor, borderRadius: radius.md, backgroundColor: colors.surface, minHeight: multiline ? 104 : 52 },
+          { borderColor, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface, minHeight: multiline ? 104 : 52 },
         ]}>
         <TextInput
           ref={ref}
@@ -81,7 +81,7 @@ export function TextField({ ref, label, error, hint, secure, style, multiline, .
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  field: { borderWidth: 1.5, flexDirection: 'row', alignItems: 'stretch' },
+  field: { borderWidth: 1, flexDirection: 'row', alignItems: 'stretch' },
   input: { flex: 1, paddingHorizontal: 14 },
   eye: { justifyContent: 'center', paddingHorizontal: 14 },
 });

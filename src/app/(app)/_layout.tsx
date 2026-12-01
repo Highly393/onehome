@@ -29,8 +29,8 @@ export default function AppLayout() {
         screenOptions={{
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: '700' },
+          headerTintColor: colors.primary,
+          headerTitleStyle: { fontWeight: '600', color: colors.text },
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: colors.background },
         }}>

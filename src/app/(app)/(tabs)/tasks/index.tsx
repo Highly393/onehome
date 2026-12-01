@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { RoundAction, TabHeader } from '@/components/tab-header';
-import { EmptyState, QueryState, Screen, Segmented, Text } from '@/components/ui';
+import { HeaderButton, TabScreen } from '@/components/tab-screen';
+import { EmptyState, QueryState, Segmented, Text } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
@@ -44,15 +44,13 @@ export default function TasksScreen() {
   const groups = useMemo(() => (filter === 'done' ? null : groupOpen(tasks.data ?? [])), [tasks.data, filter]);
 
   return (
-    <Screen edgeTop onRefresh={() => tasks.refetch()} refreshing={tasks.isRefetching}>
-      <TabHeader
-        title="Tasks"
-        subtitle={household.name}
-        action={
-          can.createTask(household.role) ? (
-            <RoundAction icon="add" label="New task" onPress={() => router.push('/task/edit')} testID="tasks-add" />
-          ) : undefined
-        }
+    <TabScreen onRefresh={() => tasks.refetch()} refreshing={tasks.isRefetching}>
+      <Stack.Screen
+        options={{
+          headerRight: can.createTask(household.role)
+            ? () => <HeaderButton icon="add" label="New task" onPress={() => router.push('/task/edit')} testID="tasks-add" />
+            : undefined,
+        }}
       />
       <Segmented
         value={filter}
@@ -98,6 +96,6 @@ export default function TasksScreen() {
           )
         }
       </QueryState>
-    </Screen>
+    </TabScreen>
   );
 }

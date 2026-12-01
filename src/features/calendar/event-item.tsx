@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AvatarStack, Icon, Text } from '@/components/ui';
+import { AvatarStack, Icon, LiveDot, PressableScale, Text } from '@/components/ui';
 import { useHousehold } from '@/features/household/household-provider';
 import { formatTime } from '@/lib/dates';
 import { useTheme } from '@/theme/theme-provider';
@@ -11,7 +11,7 @@ import { categoryMeta } from './api';
 import type { Occurrence } from './recurrence';
 
 export function EventItem({ occurrence, showDate }: { occurrence: Occurrence<EventWithMembers>; showDate?: boolean }) {
-  const { colors, radius, spacing } = useTheme();
+  const { colors, radius, spacing, scheme } = useTheme();
   const { membersById } = useHousehold();
   const { event, start, end } = occurrence;
   const meta = categoryMeta[event.category];
@@ -19,47 +19,76 @@ export function EventItem({ occurrence, showDate }: { occurrence: Occurrence<Eve
     const member = membersById.get(m.user_id);
     return member ? [{ id: m.user_id, name: member.profile?.display_name, color: member.profile?.avatar_color }] : [];
   });
+  const now = new Date();
+  const live = !event.all_day && start <= now && end > now;
   const when = event.all_day ? 'All day' : `${formatTime(start)} – ${formatTime(end)}`;
   const date = start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${event.title}, ${showDate ? date + ', ' : ''}${when}`}
+    <PressableScale
+      accessibilityLabel={`${event.title}, ${showDate ? date + ', ' : ''}${when}${live ? ', happening now' : ''}`}
       onPress={() => router.push({ pathname: '/event/[id]', params: { id: event.id, at: start.toISOString() } })}
-      style={({ pressed }) => [
+      style={[
         styles.row,
-        { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, opacity: pressed ? 0.75 : 1, borderColor: colors.border },
+        {
+          backgroundColor: colors.surface,
+          borderRadius: radius.md,
+          borderCurve: 'continuous',
+          padding: spacing.md,
+          borderColor: colors.border,
+          borderWidth: scheme === 'dark' ? StyleSheet.hairlineWidth : 0,
+        },
       ]}>
-      <View style={[styles.bar, { backgroundColor: meta.color }]} />
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text variant="bodyStrong" numberOfLines={1}>
-          {event.title}
-        </Text>
-        <View style={styles.meta}>
-          <Icon name="time-outline" size={13} color={colors.textMuted} />
-          <Text variant="caption" tone="textSecondary">
-            {showDate ? `${date} · ` : ''}
-            {when}
-          </Text>
-          {event.recurrence !== 'none' ? <Icon name="repeat" size={13} color={colors.textMuted} /> : null}
-        </View>
-        {event.location ? (
-          <View style={styles.meta}>
-            <Icon name="location-outline" size={13} color={colors.textMuted} />
-            <Text variant="caption" tone="textSecondary" numberOfLines={1}>
-              {event.location}
+      {/* Time column, like Calendar.app's day view. */}
+      <View style={styles.time}>
+        {showDate ? (
+          <>
+            <Text variant="caption" tone="primary" style={{ fontWeight: '600' }}>
+              {start.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}
             </Text>
-          </View>
-        ) : null}
+            <Text variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
+              {start.getDate()}
+            </Text>
+          </>
+        ) : event.all_day ? (
+          <Text variant="caption" tone="textSecondary" style={{ fontWeight: '600' }}>
+            all-day
+          </Text>
+        ) : (
+          <>
+            <Text variant="caption" style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+              {formatTime(start)}
+            </Text>
+            <Text variant="caption" tone="textMuted" style={{ fontVariant: ['tabular-nums'] }}>
+              {formatTime(end)}
+            </Text>
+          </>
+        )}
+      </View>
+      <View style={[styles.bar, { backgroundColor: meta.color }]} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={styles.meta}>
+          {live ? <LiveDot color={meta.color} size={7} /> : null}
+          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {event.title}
+          </Text>
+        </View>
+        <View style={styles.meta}>
+          <Text variant="caption" tone="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {live ? 'Now' : showDate ? when : meta.label}
+            {event.location ? ` · ${event.location}` : ''}
+          </Text>
+          {event.recurrence !== 'none' ? <Icon name="repeat" size={12} color={colors.textMuted} /> : null}
+        </View>
       </View>
       {people.length ? <AvatarStack people={people} size={24} max={3} ringColor={colors.surface} /> : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: StyleSheet.hairlineWidth },
-  bar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  time: { width: 58, alignItems: 'flex-start', gap: 1 },
+  bar: { width: 3.5, alignSelf: 'stretch', borderRadius: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

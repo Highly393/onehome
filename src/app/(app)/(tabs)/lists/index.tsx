@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { RoundAction, TabHeader } from '@/components/tab-header';
-import { Button, Card, Chip, EmptyState, Icon, QueryState, Screen, Text, TextField, useToast } from '@/components/ui';
+import { HeaderButton, TabScreen } from '@/components/tab-screen';
+import { Button, Card, Chip, EmptyState, Icon, QueryState, Text, TextField, useToast } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { useListMutations, useLists } from '@/features/lists/api';
@@ -38,11 +38,13 @@ export default function ListsScreen() {
   };
 
   return (
-    <Screen edgeTop onRefresh={() => lists.refetch()} refreshing={lists.isRefetching}>
-      <TabHeader
-        title="Lists"
-        subtitle={household.name}
-        action={can.createList(household.role) ? <RoundAction icon="add" label="New list" onPress={() => setAdding((a) => !a)} testID="lists-add" /> : undefined}
+    <TabScreen onRefresh={() => lists.refetch()} refreshing={lists.isRefetching}>
+      <Stack.Screen
+        options={{
+          headerRight: can.createList(household.role)
+            ? () => <HeaderButton icon="add" label="New list" onPress={() => setAdding((a) => !a)} testID="lists-add" />
+            : undefined,
+        }}
       />
       {adding ? (
         <Card style={{ gap: spacing.md }}>
@@ -80,22 +82,26 @@ export default function ListsScreen() {
               return (
                 <Card key={l.id} onPress={() => router.push({ pathname: '/list/[id]', params: { id: l.id } })} accessibilityLabel={`${l.name}, ${l.open} items to get`} style={{ gap: spacing.md }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <View style={{ backgroundColor: colors.primarySoft, borderRadius: radius.md, padding: 10 }}>
-                      <Icon name={meta.icon} size={20} color={colors.primary} />
+                    <View style={{ backgroundColor: meta.tile, borderRadius: radius.sm + 2, borderCurve: 'continuous', width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={meta.filled} size={20} color="#FFFFFF" />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text variant="heading" numberOfLines={1}>
                         {l.name}
                       </Text>
                       <Text variant="caption" tone="textSecondary">
-                        {l.open ? `${l.open} to get` : l.total ? 'All done' : 'Empty'} · updated {timeAgo(new Date(l.updated_at))}
+                        {l.open ? `${l.open} to get` : l.total ? 'All done' : 'Nothing on it yet'} · {timeAgo(new Date(l.updated_at))}
                       </Text>
                     </View>
-                    <Icon name="chevron-forward" size={18} color={colors.textMuted} />
+                    {l.total && !l.open ? (
+                      <Icon name="checkmark-circle" size={22} color="#34C759" />
+                    ) : (
+                      <Icon name="chevron-forward" size={16} color={colors.textMuted} />
+                    )}
                   </View>
                   {l.total ? (
-                    <View style={{ height: 4, backgroundColor: colors.surfaceAlt, borderRadius: 2, overflow: 'hidden' }}>
-                      <View style={{ width: `${Math.round(progress * 100)}%`, height: 4, backgroundColor: colors.primary }} />
+                    <View style={{ height: 5, backgroundColor: colors.surfaceAlt, borderRadius: 3, overflow: 'hidden' }}>
+                      <View style={{ width: `${Math.round(progress * 100)}%`, height: 5, borderRadius: 3, backgroundColor: progress === 1 ? '#34C759' : meta.tile }} />
                     </View>
                   ) : null}
                 </Card>
@@ -104,6 +110,6 @@ export default function ListsScreen() {
           </View>
         )}
       </QueryState>
-    </Screen>
+    </TabScreen>
   );
 }

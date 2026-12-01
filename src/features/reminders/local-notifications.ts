@@ -33,12 +33,12 @@ export function configureNotifications() {
     Notifications.setNotificationChannelAsync('reminders', {
       name: 'Reminders',
       importance: AndroidImportance.HIGH,
-      lightColor: '#10B981',
+      lightColor: '#E8613C',
     }).catch(() => undefined);
     Notifications.setNotificationChannelAsync('messages', {
       name: 'Messages',
       importance: AndroidImportance.HIGH,
-      lightColor: '#10B981',
+      lightColor: '#E8613C',
     }).catch(() => undefined);
   }
 }
