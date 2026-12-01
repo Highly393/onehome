@@ -1,0 +1,19 @@
+name: Deploy web preview
+
+# Builds the web version and puts it on EAS Hosting (free tier) so the app
+# can be tried in a browser. Pushes to the web-preview branch only.
+on:
+  push:
+    branches: ['web-preview']
+
+jobs:
+  deploy_web:
+    name: Deploy web preview
+    type: deploy
+    env:
+      ONEHOME_WEB_PREVIEW: '1'
+      # Public client values (the same ones shipped inside the app).
+      EXPO_PUBLIC_SUPABASE_URL: 'https://rdzxjiodeevqrmqdiblr.supabase.co'
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_cVyzC2tsvav4bNEn5QSwxw_RUEjoLdM'
+    params:
+      prod: false
