@@ -20,14 +20,16 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://rdzxjiodeevqrmqdiblr.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_cVyzC2tsvav4bNEn5QSwxw_RUEjoLdM"
-      }
+      },
+      "channel": "main"
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://rdzxjiodeevqrmqdiblr.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_cVyzC2tsvav4bNEn5QSwxw_RUEjoLdM"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {
