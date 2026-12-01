@@ -25,6 +25,9 @@ export const can = {
   addLibraryItem: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
   seeAdultsOnly: (r?: Role | null) => !!r && ADULT.includes(r),
   editTaskDetails: (r?: Role | null) => !!r && ADULT.includes(r),
+  planMeals: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
+  /** Weight is never collected from children or teens. */
+  recordWeight: (r?: Role | null) => !!r && r !== 'child' && r !== 'teen',
 };
 
 export const roleLabels: Record<Role, string> = {

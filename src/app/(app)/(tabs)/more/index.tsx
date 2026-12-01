@@ -55,7 +55,11 @@ export default function MoreScreen() {
 
       <GroupLabel>Family</GroupLabel>
       <Card style={{ paddingVertical: 0 }}>
-        <ListRow icon="chatbubbles" tile={tileColors.green} title="Chat" subtitle="Family and private messages" onPress={() => router.push('/chat')} right={badge(unreadChats)} />
+        <ListRow icon="chatbubbles" tile={tileColors.teal} title="Chat" subtitle="Family and private messages" onPress={() => router.push('/chat')} right={badge(unreadChats)} />
+        <Divider inset={INSET} />
+        <ListRow icon="newspaper" tile={tileColors.indigo} title="Today in brief" subtitle="The family’s day in a few lines, ready to share" onPress={() => router.push('/digest')} />
+        <Divider inset={INSET} />
+        <ListRow icon="restaurant" tile={tileColors.green} title="Meal planner" subtitle="Indian, healthy and more, fitted to your family" onPress={() => router.push('/meals')} />
         <Divider inset={INSET} />
         <ListRow icon="book" tile={tileColors.orange} title="Family library" subtitle="Notes, links and contacts" onPress={() => router.push('/library')} />
         <Divider inset={INSET} />

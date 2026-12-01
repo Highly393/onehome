@@ -21,9 +21,12 @@ import { countdown, dayNote, daysUntil, greetingFor, skyGradients, skyPhase } fr
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { useLists } from '@/features/lists/api';
+import { useDigest } from '@/features/digest/use-digest';
+import { useMealsToday } from '@/features/meals/api';
+import { RECIPES_BY_ID } from '@/features/meals/recipes';
 import { useTasks } from '@/features/tasks/api';
 import { TaskItem } from '@/features/tasks/task-item';
-import { addDays, endOfDay, formatDateTime, formatTime, isSameDay, startOfDay, timeAgo } from '@/lib/dates';
+import { addDays, dayKey, endOfDay, formatDateTime, formatTime, isSameDay, startOfDay, timeAgo } from '@/lib/dates';
 import { EASE_OUT } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 import { haptics } from '@/lib/haptics';
@@ -61,6 +64,8 @@ export default function Home() {
   const announcements = useAnnouncements(household.id, userId, 3);
   const reminders = useReminders(household.id);
   const activity = useActivity(household.id, 6);
+  const meals = useMealsToday(household.id, dayKey(now));
+  const { digest, ready: digestReady } = useDigest();
 
   const occurrences = useMemo(() => (events.data ? expandOccurrences(events.data, from, to) : []), [events.data, from, to]);
   const today = occurrences.filter((o) => isSameDay(o.start, now) || (o.start < now && o.end > now));
@@ -93,6 +98,7 @@ export default function Home() {
     announcements.refetch();
     reminders.refetch();
     activity.refetch();
+    meals.refetch();
   };
 
   const firstName = profile?.display_name.split(' ')[0] ?? '';
@@ -136,11 +142,14 @@ export default function Home() {
             {greetingFor(now)}
             {firstName ? `,\n${firstName}` : ''}
           </Text>
-          {note ? (
-            <Text tone="textSecondary" style={{ marginTop: 2 }}>
-              {note}
+          {/* The day's digest in one line; tap for the full brief. */}
+          <PressableScale onPress={() => router.push('/digest')} accessibilityLabel={`${digestReady ? digest.headline : 'Today in brief'}. Open the full brief`} scaleTo={0.98} style={styles.digestLine}>
+            <Text tone="textSecondary" style={{ flexShrink: 1 }}>
+              {digestReady ? digest.headline : (note ?? 'Today in brief')}
+              {digestReady && note ? ` ${note}` : ''}
             </Text>
-          ) : null}
+            <Icon name="chevron-forward" size={14} color={colors.textMuted} />
+          </PressableScale>
         </Animated.View>
 
         <SkyCard now={now} openTasks={counts.data?.my_open_tasks} overdue={counts.data?.overdue_tasks} toBuy={counts.data?.open_items} />
@@ -191,16 +200,15 @@ export default function Home() {
           </PressableScale>
         ) : null}
 
+        <MealCard rows={meals.data} hour={now.getHours()} loading={meals.isPending} />
+
         {/* Quick actions */}
         <View style={styles.actions}>
           {can.createEvent(household.role) ? <QuickAction icon="calendar" label="Event" href="/event/edit" /> : null}
           {can.createTask(household.role) ? <QuickAction icon="checkmark-circle" label="Task" href="/task/edit" /> : null}
+          <QuickAction icon="restaurant" label="Meals" href="/meals" />
           <QuickAction icon="chatbubbles" label="Chat" href="/chat" />
-          {can.postAnnouncement(household.role) ? (
-            <QuickAction icon="megaphone" label="Announce" href="/announcement/edit" />
-          ) : (
-            <QuickAction icon="alarm" label="Reminder" href="/reminder/edit" />
-          )}
+          {can.createTask(household.role) ? null : <QuickAction icon="alarm" label="Reminder" href="/reminder/edit" />}
         </View>
 
         {/* Unread announcement */}
@@ -344,6 +352,38 @@ export default function Home() {
         <Text variant="heading">{household.name}</Text>
       </Animated.View>
     </View>
+  );
+}
+
+/** What's cooking next, or a gentle nudge to plan the week. */
+function MealCard({ rows, hour, loading }: { rows?: { slot: string; recipe_id: string }[]; hour: number; loading: boolean }) {
+  const { colors, spacing } = useTheme();
+  if (loading) return null;
+  const next = hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : 'dinner';
+  const row = rows?.find((r) => r.slot === next) ?? rows?.find((r) => r.slot === 'dinner');
+  const recipe = row ? RECIPES_BY_ID.get(row.recipe_id) : undefined;
+  const label = row?.slot === 'breakfast' ? 'Breakfast' : row?.slot === 'lunch' ? 'Lunch' : hour >= 15 ? 'Tonight' : 'Dinner';
+  return (
+    <Card
+      onPress={() => (recipe ? router.push({ pathname: '/meals/recipe/[id]', params: { id: recipe.id } }) : router.push('/meals'))}
+      accessibilityLabel={recipe ? `${label}: ${recipe.name}` : 'Plan this week’s meals'}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <View style={[styles.upNextIcon, { backgroundColor: '#34C759' }]}>
+        <Icon name="restaurant" size={19} color="#FFFFFF" />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="overline" style={{ color: '#34C759' }}>
+          {recipe ? label : 'Meal planner'}
+        </Text>
+        <Text variant="heading" numberOfLines={1}>
+          {recipe?.name ?? 'Plan this week’s meals'}
+        </Text>
+        <Text variant="caption" tone="textSecondary" numberOfLines={1}>
+          {recipe ? `${recipe.minutes} min · ~${recipe.kcal} kcal` : 'Fitted to everyone’s diet in one tap'}
+        </Text>
+      </View>
+      <Icon name="chevron-forward" size={16} color={colors.textMuted} />
+    </Card>
   );
 }
 
@@ -533,6 +573,7 @@ function QuietLine({ icon, text }: { icon: IconName; text: string }) {
 }
 
 const styles = StyleSheet.create({
+  digestLine: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
   bell: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   badge: {

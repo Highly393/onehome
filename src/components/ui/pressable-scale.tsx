@@ -10,6 +10,8 @@ export interface PressableScaleProps {
   onPress?: () => void;
   onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
+  /** Style for the outer touch target, e.g. `{ flex: 1 }` in a row. */
+  containerStyle?: StyleProp<ViewStyle>;
   /** How far the element sinks while pressed. Apple uses ~0.97 for cards. */
   scaleTo?: number;
   haptic?: boolean;
@@ -31,6 +33,7 @@ export function PressableScale({
   onPress,
   onLongPress,
   style,
+  containerStyle,
   scaleTo = 0.97,
   haptic = false,
   disabled,
@@ -50,6 +53,7 @@ export function PressableScale({
       {...a11y}
       disabled={disabled}
       hitSlop={hitSlop}
+      style={containerStyle}
       pressRetentionOffset={12}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}

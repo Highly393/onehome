@@ -4,7 +4,7 @@ The text shown in the app lives in `src/features/legal/privacy-policy.ts`. This 
 
 Before publishing, add the publisher's name and a contact email to the "Changes and contact" section. App stores need a public URL for this policy, which you can host on any free static page.
 
-Last updated 30 November 2026
+Last updated 1 December 2026
 
 ## Who we are
 
@@ -20,6 +20,8 @@ Household content you and your family add: households, member roles and titles, 
 
 A push notification token for your phone, if you allow notifications.
 
+If you fill in a food profile (optional): cuisines you like, how you eat, allergies, health needs you choose to share such as low sugar or low salt, and, for adults only, your weight and goal. This is health information, so it gets extra protection (see below). We never collect weight from teens or children.
+
 We do not collect birthdates, phone numbers, home addresses, location, contacts, your photo library, advertising identifiers or analytics. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.
 
 ## How we use it
@@ -33,6 +35,16 @@ We do not sell your data, show ads, build profiles of you, or use your content t
 Only members of the household it belongs to, according to their role. Private chats are visible only to the two people in them. Library items marked adults only are hidden from teens, children and helpers.
 
 These rules are enforced by the database itself, not just the app. There are no public profiles and no directory of households.
+
+## Food profiles and health information
+
+Your food profile is visible only to you. Not your family, not household admins.
+
+The meal planner only receives your household’s combined needs, for example “someone avoids nuts” or “someone needs low sugar”, without names, so nobody can tell who has which condition. Your weight is never shared and is only used to ask for lighter meals if your goal is to lose weight.
+
+Meal plans are made on your phone from OneHome’s own recipe library. No AI service or third party receives this information.
+
+Meal suggestions are general guidance and not medical advice. You can edit or delete your food profile at any time; it is included in “Download my data” and removed when you delete your account.
 
 ## Where it is stored and how it is protected
 
@@ -71,4 +83,3 @@ Children join a household only through an invitation from an adult who manages i
 ## Changes and contact
 
 If this policy changes we will update the date above and show the new version in the app. For questions or requests, contact the household app’s publisher using the support details on the app store listing.
-

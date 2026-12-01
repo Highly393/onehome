@@ -169,6 +169,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"food_profiles": {
+                  Row: {
+                    "allergies": (string)[],"cuisines": (string)[],"diet": string,"goal": string | null,"halal": boolean,"health": (string)[],"updated_at": string,"user_id": string,"weight_kg": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allergies"?: (string)[],"cuisines"?: (string)[],"diet"?: string,"goal"?: string | null,"halal"?: boolean,"health"?: (string)[],"updated_at"?: string,"user_id": string,"weight_kg"?: number | null
+                  }
+                  Update: {
+                    "allergies"?: (string)[],"cuisines"?: (string)[],"diet"?: string,"goal"?: string | null,"halal"?: boolean,"health"?: (string)[],"updated_at"?: string,"user_id"?: string,"weight_kg"?: number | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"household_invitations": {
                   Row: {
                     "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"created_by": string | null,"email": string | null,"expires_at": string,"household_id": string,"id": string,"revoked_at": string | null,"role": Database["public"]['Enums']["household_role"],"token_hash": string
@@ -243,6 +257,26 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "library_items_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"meal_plans": {
+                  Row: {
+                    "created_by": string | null,"day": string,"household_id": string,"id": string,"locked": boolean,"recipe_id": string,"servings": number,"slot": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_by"?: string | null,"day": string,"household_id": string,"id"?: string,"locked"?: boolean,"recipe_id": string,"servings"?: number,"slot": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_by"?: string | null,"day"?: string,"household_id"?: string,"id"?: string,"locked"?: boolean,"recipe_id"?: string,"servings"?: number,"slot"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "meal_plans_household_id_fkey"
       columns: ["household_id"]
 isOneToOne: false
       referencedRelation: "households"
@@ -468,6 +502,9 @@ isOneToOne: false
 { Args: { "p_household": string }; Returns: string
                            },
 "household_dashboard":
+{ Args: { "p_household": string }; Returns: Json
+                           },
+"household_food_rules":
 { Args: { "p_household": string }; Returns: Json
                            },
 "mark_conversation_read":

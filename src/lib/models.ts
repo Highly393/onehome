@@ -22,6 +22,8 @@ export type Conversation = Tables['conversations']['Row'];
 export type ConversationMember = Tables['conversation_members']['Row'];
 export type Message = Tables['messages']['Row'];
 export type LibraryItem = Tables['library_items']['Row'];
+export type FoodProfile = Tables['food_profiles']['Row'];
+export type MealPlanRow = Tables['meal_plans']['Row'];
 
 export type Role = Enums['household_role'];
 export type HouseholdKind = Enums['household_kind'];
