@@ -7,6 +7,7 @@ import { useReminders } from '@/features/home/api';
 import { useLocationHeartbeat } from '@/features/location/api';
 import { usePushNotifications } from '@/features/notifications/push';
 import { syncReminderNotifications } from '@/features/reminders/local-notifications';
+import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
 
 function ReminderSync({ householdId }: { householdId: string }) {
@@ -37,7 +38,7 @@ export default function AppLayout() {
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.primary,
-          headerTitleStyle: { fontWeight: '600', color: colors.text },
+          headerTitleStyle: { fontFamily: fonts.semibold, color: colors.text },
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: colors.background },
         }}>

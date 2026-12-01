@@ -1,61 +1,89 @@
-import { Stack } from 'expo-router';
-import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView } from 'react-native';
+import { Stack, useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useCallback, type ReactNode } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, PressableScale, type IconName } from '@/components/ui';
-import { useTheme } from '@/theme/theme-provider';
+import { Icon, PressableScale, Text, type IconName } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
+import { useTheme } from '@/theme/theme-provider';
+import { softInk } from '@/theme/tokens';
 
-/** Native stack for a tab: iOS large title that collapses into a blurred bar as you scroll. */
+/** Stack for a tab. The tab root draws its own colour hero, so the native header is hidden there. */
 export function TabStack({ title }: { title: string }) {
   const { colors } = useTheme();
-  const ios = process.env.EXPO_OS === 'ios';
   return (
     <Stack
       screenOptions={{
-        headerLargeTitleEnabled: true,
-        headerTransparent: ios,
-        headerBlurEffect: ios ? 'systemChromeMaterial' : undefined,
         headerShadowVisible: false,
-        headerLargeTitleShadowVisible: false,
-        headerLargeStyle: { backgroundColor: 'transparent' },
-        headerStyle: ios ? undefined : { backgroundColor: colors.background },
-        headerTitleStyle: { color: colors.text },
-        headerLargeTitleStyle: { color: colors.text },
+        headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.primary,
         contentStyle: { backgroundColor: colors.background },
       }}>
-      <Stack.Screen name="index" options={{ title }} />
+      <Stack.Screen name="index" options={{ title, headerShown: false }} />
     </Stack>
   );
 }
 
-/**
- * Scroll container for tab roots. It must be the first view in the screen so the
- * native large title can track it.
- */
+export interface TabHero {
+  /** The huge white word, e.g. "Tasks". */
+  word: string;
+  /** Flat pastel flood behind it. */
+  color: string;
+  /** A short line above the word. */
+  sub?: string;
+  /** A big faded icon that drifts in the corner. */
+  icon: IconName;
+  /** Round white buttons on the right (use HeroButton). */
+  actions?: ReactNode;
+  /** A small control on the left of the top row. */
+  left?: ReactNode;
+}
+
+const drift = {
+  from: { transform: [{ translateY: -6 }, { rotate: '10deg' }] },
+  to: { transform: [{ translateY: 6 }, { rotate: '16deg' }] },
+};
+
+/** Scroll container for tab roots: a flat colour hero with a huge word, then a rounded sheet of content. */
 export function TabScreen({
   children,
   onRefresh,
   refreshing = false,
+  hero,
 }: {
   children: ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
+  hero: TabHero;
 }) {
   const { colors, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const size = Math.min(80, (width * 0.9) / (hero.word.length * 0.6));
+
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle('auto');
+    }, []),
+  );
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
-      contentInsetAdjustmentBehavior="automatic"
+      contentInsetAdjustmentBehavior="never"
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.huge, gap: spacing.lg }}
+      contentContainerStyle={{ paddingBottom: spacing.huge + insets.bottom }}
       refreshControl={
         onRefresh ? (
           <RefreshControl
             refreshing={refreshing}
-            tintColor={colors.textMuted}
+            tintColor="#FFFFFF"
+            progressViewOffset={insets.top}
             onRefresh={() => {
               haptics.light();
               onRefresh();
@@ -63,8 +91,55 @@ export function TabScreen({
           />
         ) : undefined
       }>
-      {children}
+      {/* Colour above the hero, so pulling down never shows a gap. */}
+      <View style={[styles.bounce, { backgroundColor: hero.color }]} />
+      <View style={{ backgroundColor: hero.color, paddingTop: insets.top + 8, paddingHorizontal: spacing.xl, paddingBottom: 40, overflow: 'hidden' }}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.cornerIcon,
+            reduced ? null : { animationName: drift, animationDuration: 4200, animationIterationCount: 'infinite', animationDirection: 'alternate', animationTimingFunction: 'ease-in-out' },
+          ]}>
+          <Icon name={hero.icon} size={150} color="rgba(255,255,255,0.28)" />
+        </Animated.View>
+        <View style={styles.topRow}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            {hero.left}
+            {hero.sub ? (
+              <Text variant="overline" style={[{ color: '#FFFFFF' }, softInk]} numberOfLines={1}>
+                {hero.sub}
+              </Text>
+            ) : null}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{hero.actions}</View>
+        </View>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={[{ color: '#FFFFFF', fontWeight: '700', fontSize: size, lineHeight: size * 1.08, letterSpacing: -size * 0.03, marginTop: 14, marginLeft: -2 }, softInk]}>
+          {hero.word}
+        </Text>
+      </View>
+      <View style={[styles.sheet, { backgroundColor: colors.background, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
     </ScrollView>
+  );
+}
+
+/** A round white button that sits on a colour hero. */
+export function HeroButton({ icon, label, onPress, testID, color }: { icon: IconName; label: string; onPress: () => void; testID?: string; color: string }) {
+  return (
+    <PressableScale testID={testID} accessibilityLabel={label} onPress={onPress} hitSlop={8} scaleTo={0.9} haptic style={styles.heroButton}>
+      <Icon name={icon} size={24} color={color} />
+    </PressableScale>
+  );
+}
+
+/** A pill-shaped white text button for a colour hero (e.g. "Today"). */
+export function HeroPill({ label, onPress, color }: { label: string; onPress: () => void; color: string }) {
+  return (
+    <PressableScale accessibilityLabel={label} onPress={onPress} hitSlop={8} scaleTo={0.94} haptic style={styles.heroPill}>
+      <Text style={{ color, fontWeight: '600', fontSize: 14 }}>{label}</Text>
+    </PressableScale>
   );
 }
 
@@ -77,3 +152,12 @@ export function HeaderButton({ icon, label, onPress, testID }: { icon: IconName;
     </PressableScale>
   );
 }
+
+const styles = StyleSheet.create({
+  bounce: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000 },
+  cornerIcon: { position: 'absolute', right: -24, bottom: -6 },
+  topRow: { flexDirection: 'row', alignItems: 'center', minHeight: 42 },
+  sheet: { marginTop: -26, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: 'continuous' },
+  heroButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(60,40,80,0.16)' },
+  heroPill: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+});

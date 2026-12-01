@@ -1,5 +1,6 @@
-import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
+import { StyleSheet, Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
 
+import { familyFor } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
 import type { ThemeColors, TypographyVariant } from '@/theme/tokens';
 
@@ -14,10 +15,9 @@ export interface TextProps extends RNTextProps {
 
 export function Text({ variant = 'body', tone = 'text', align, style, ...rest }: TextProps) {
   const { colors, typography } = useTheme();
-  return (
-    <RNText
-      {...rest}
-      style={[typography[variant] as TextStyle, { color: colors[tone], textAlign: align }, style]}
-    />
-  );
+  const flat = (StyleSheet.flatten([typography[variant] as TextStyle, { color: colors[tone], textAlign: align }, style]) ?? {}) as TextStyle;
+  // An explicit family (e.g. the logo font) wins; otherwise the weight picks the Poppins file.
+  const { fontWeight, ...restStyle } = flat;
+  const fontFamily = flat.fontFamily ?? familyFor(fontWeight);
+  return <RNText {...rest} style={{ ...restStyle, fontFamily }} />;
 }

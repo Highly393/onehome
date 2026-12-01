@@ -107,16 +107,37 @@ export const colors: Record<ColorScheme, ThemeColors> = {
 export const spacing = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, huge: 48 } as const;
 export const radius = { sm: 9, md: 13, lg: 20, xl: 28, pill: 999 } as const;
 
-/** Type scale modelled on iOS Dynamic Type (Large Title, Title 2, Headline, Body, Footnote). */
+/** Poppins type scale: friendly, round and a little bold. */
 export const typography = {
-  display: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: 0.37 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: 0.35 },
-  heading: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.43 },
-  body: { fontSize: 16, lineHeight: 21, fontWeight: '400', letterSpacing: -0.31 },
-  bodyStrong: { fontSize: 16, lineHeight: 21, fontWeight: '600', letterSpacing: -0.31 },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: '400', letterSpacing: -0.08 },
-  overline: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.4, textTransform: 'uppercase' },
+  display: { fontSize: 32, lineHeight: 40, fontWeight: '700', letterSpacing: -0.6 },
+  title: { fontSize: 21, lineHeight: 28, fontWeight: '700', letterSpacing: -0.2 },
+  heading: { fontSize: 16, lineHeight: 22, fontWeight: '600', letterSpacing: -0.1 },
+  body: { fontSize: 15, lineHeight: 21, fontWeight: '400', letterSpacing: 0 },
+  bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: '600', letterSpacing: 0 },
+  caption: { fontSize: 12.5, lineHeight: 18, fontWeight: '400', letterSpacing: 0 },
+  overline: { fontSize: 11, lineHeight: 15, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' },
 } as const;
+
+/** Flat pastel floods with white type. One per area of the app. */
+export const pastel = {
+  lilac: '#C2B0DC',
+  mint: '#A9D18E',
+  butter: '#F1D27E',
+  pink: '#F2AFC0',
+  sky: '#A9CBEB',
+  peach: '#F5BE98',
+} as const;
+
+/** Deeper partners of the pastels, for icons and text on white buttons. */
+export const pastelInk = {
+  lilac: '#7A5BAE',
+  mint: '#4D8A30',
+  butter: '#A8801A',
+  pink: '#BF4D6C',
+} as const;
+
+/** Keeps white type readable on the lighter pastels. */
+export const softInk = { textShadowColor: 'rgba(90,70,40,0.18)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 } as const;
 
 /** Apple-style curves and springs, shared so every motion in the app feels related. */
 export const motion = {

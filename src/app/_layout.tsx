@@ -2,6 +2,7 @@ import { QueryClient, focusManager, onlineManager, useQueryClient } from '@tanst
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import * as Linking from 'expo-linking';
+import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -16,6 +17,7 @@ import { HouseholdProvider, useHousehold } from '@/features/household/household-
 import { configureNotifications } from '@/features/reminders/local-notifications';
 import { AppLockProvider } from '@/features/security/app-lock';
 import { CACHE_MAX_AGE, CACHE_VERSION, queryPersister, shouldPersist } from '@/lib/query-cache';
+import { FONT_FILES } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -82,7 +84,8 @@ function RootNavigator() {
     if (url && /[?&]code=/.test(url)) exchangeCodeFromUrl(url).catch(() => undefined);
   }, [url]);
 
-  const ready = !initializing && (!session || (!profileLoading && !householdsLoading));
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
+  const ready = (fontsLoaded || !!fontError) && !initializing && (!session || (!profileLoading && !householdsLoading));
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);

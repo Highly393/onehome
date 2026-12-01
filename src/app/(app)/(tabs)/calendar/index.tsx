@@ -1,9 +1,9 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
-import { HeaderButton, TabScreen } from '@/components/tab-screen';
+import { HeroButton, HeroPill, TabScreen } from '@/components/tab-screen';
 import { EmptyState, ErrorState, Icon, PressableScale, Segmented, SkeletonList, Text } from '@/components/ui';
 import { categoryMeta, useEvents, type EventWithMembers } from '@/features/calendar/api';
 import { EventItem } from '@/features/calendar/event-item';
@@ -24,6 +24,7 @@ import {
 } from '@/lib/dates';
 import { toUserMessage } from '@/lib/errors';
 import { useTheme } from '@/theme/theme-provider';
+import { pastel, pastelInk } from '@/theme/tokens';
 import { haptics } from '@/lib/haptics';
 
 type View_ = 'month' | 'week' | 'agenda';
@@ -94,15 +95,21 @@ export default function CalendarScreen() {
   };
 
   return (
-    <TabScreen onRefresh={() => events.refetch()} refreshing={events.isRefetching}>
-      <Stack.Screen
-        options={{
-          headerRight: can.createEvent(household.role)
-            ? () => <HeaderButton icon="add" label="New event" onPress={newEvent} testID="calendar-add" />
-            : undefined,
-          headerLeft: process.env.EXPO_OS === 'web' ? undefined : () => <TodayButton onPress={goToday} />,
-        }}
-      />
+    <TabScreen
+      onRefresh={() => events.refetch()}
+      refreshing={events.isRefetching}
+      hero={{
+        word: 'Calendar',
+        color: pastel.lilac,
+        icon: 'calendar',
+        sub: new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
+        actions: (
+          <>
+            <HeroPill label="Today" onPress={goToday} color={pastelInk.lilac} />
+            {can.createEvent(household.role) ? <HeroButton icon="add" label="New event" onPress={newEvent} testID="calendar-add" color={pastelInk.lilac} /> : null}
+          </>
+        ),
+      }}>
       <Segmented
         value={mode}
         onChange={setMode}
@@ -253,15 +260,6 @@ export default function CalendarScreen() {
   );
 }
 
-function TodayButton({ onPress }: { onPress: () => void }) {
-  return (
-    <PressableScale onPress={onPress} accessibilityLabel="Go to today" hitSlop={8} haptic>
-      <Text tone="primary" style={{ fontSize: 17 }}>
-        Today
-      </Text>
-    </PressableScale>
-  );
-}
 
 const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center', gap: 10 },

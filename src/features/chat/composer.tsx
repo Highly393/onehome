@@ -1,3 +1,4 @@
+import { fonts } from '@/theme/fonts';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -146,7 +147,7 @@ export function Composer({ onSend, onTyping, replyTo, replyName, onCancelReply, 
             maxLength={MAX_MESSAGE_LENGTH}
             accessibilityLabel="Message"
             testID="chat-input"
-            style={{ flex: 1, maxHeight: 120, minHeight: 42, color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, fontSize: 16 }}
+            style={{ flex: 1, maxHeight: 120, minHeight: 42, color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, fontSize: 16, fontFamily: fonts.regular }}
           />
           {draft.trim()
             ? iconButton('arrow-up', 'Send', sendText, true, 'chat-send')

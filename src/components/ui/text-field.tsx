@@ -1,4 +1,5 @@
 import { useState, type ComponentRef, type Ref } from 'react';
+import { fonts } from '@/theme/fonts';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
@@ -51,7 +52,7 @@ export function TextField({ ref, label, error, hint, secure, style, multiline, .
           style={[
             typography.body,
             styles.input,
-            { color: colors.text, paddingTop: multiline ? 14 : 0 },
+            { color: colors.text, paddingTop: multiline ? 14 : 0, fontFamily: fonts.regular, fontWeight: undefined },
             style,
           ]}
         />

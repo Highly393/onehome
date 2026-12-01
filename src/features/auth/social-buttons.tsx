@@ -7,8 +7,11 @@ import { useTheme } from '@/theme/theme-provider';
 
 import { appleSignInAvailable, SignInCancelled, signInWithApple, signInWithGoogle } from './social';
 
-/** "Continue with Apple / Google", shown on the welcome and sign-in screens. */
-export function SocialSignIn() {
+/**
+ * "Continue with Apple / Google", shown on the welcome and sign-in screens.
+ * onColor: white Apple button and a glass Google button, side by side, for the pastel welcome.
+ */
+export function SocialSignIn({ onColor = false }: { onColor?: boolean }) {
   const { scheme, colors } = useTheme();
   const toast = useToast();
   const [apple, setApple] = useState(false);
@@ -33,13 +36,32 @@ export function SocialSignIn() {
     }
   };
 
+  if (onColor) {
+    return (
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {apple ? (
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+            cornerRadius={26}
+            style={{ flex: 1, height: 52, opacity: busy ? 0.6 : 1 }}
+            onPress={() => !busy && run('apple', signInWithApple)}
+          />
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <Button label={apple ? 'Google' : 'Continue with Google'} icon="logo-google" variant="glass" loading={busy === 'google'} disabled={!!busy} onPress={() => run('google', signInWithGoogle)} testID="google-sign-in" />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={{ gap: 10 }}>
       {apple ? (
         <AppleAuthentication.AppleAuthenticationButton
           buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
           buttonStyle={scheme === 'dark' ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-          cornerRadius={16}
+          cornerRadius={26}
           style={{ height: 52, opacity: busy ? 0.6 : 1 }}
           onPress={() => !busy && run('apple', signInWithApple)}
         />

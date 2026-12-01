@@ -11,7 +11,7 @@ import { useDashboardCounts } from '@/features/home/api';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
 import { can, roleLabels } from '@/features/household/permissions';
 import { useTheme } from '@/theme/theme-provider';
-import { tileColors } from '@/theme/tokens';
+import { pastel, tileColors } from '@/theme/tokens';
 
 const INSET = 42;
 
@@ -41,7 +41,7 @@ export default function MoreScreen() {
     ) : undefined;
 
   return (
-    <TabScreen>
+    <TabScreen hero={{ word: 'More', color: pastel.pink, icon: 'apps', sub: household.name }}>
       <Card onPress={() => router.push('/profile')} accessibilityLabel="Your profile" style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Avatar name={profile?.display_name} color={profile?.avatar_color} size={58} />
         <View style={{ flex: 1, gap: 2 }}>

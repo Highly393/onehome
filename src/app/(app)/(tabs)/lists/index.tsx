@@ -1,8 +1,8 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { HeaderButton, TabScreen } from '@/components/tab-screen';
+import { HeroButton, TabScreen } from '@/components/tab-screen';
 import { Button, Card, Chip, EmptyState, Icon, QueryState, Text, TextField, useToast } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
@@ -11,6 +11,7 @@ import { listKindMeta } from '@/features/lists/kinds';
 import { timeAgo } from '@/lib/dates';
 import type { ListKind } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
+import { pastel, pastelInk } from '@/theme/tokens';
 
 export default function ListsScreen() {
   const { colors, spacing, radius } = useTheme();
@@ -38,14 +39,18 @@ export default function ListsScreen() {
   };
 
   return (
-    <TabScreen onRefresh={() => lists.refetch()} refreshing={lists.isRefetching}>
-      <Stack.Screen
-        options={{
-          headerRight: can.createList(household.role)
-            ? () => <HeaderButton icon="add" label="New list" onPress={() => setAdding((a) => !a)} testID="lists-add" />
-            : undefined,
-        }}
-      />
+    <TabScreen
+      onRefresh={() => lists.refetch()}
+      refreshing={lists.isRefetching}
+      hero={{
+        word: 'Lists',
+        color: pastel.mint,
+        icon: 'cart',
+        sub: lists.data ? `${lists.data.length} ${lists.data.length === 1 ? 'list' : 'lists'} · shared` : 'Shared lists',
+        actions: can.createList(household.role) ? (
+          <HeroButton icon={adding ? 'close' : 'add'} label="New list" onPress={() => setAdding((a) => !a)} testID="lists-add" color={pastelInk.mint} />
+        ) : null,
+      }}>
       {adding ? (
         <Card style={{ gap: spacing.md }}>
           <TextField label="List name" placeholder="e.g. Weekly shop" value={name} onChangeText={setName} autoFocus maxLength={60} returnKeyType="done" onSubmitEditing={submit} testID="list-name" />

@@ -7,7 +7,8 @@ import { PressableScale } from './pressable-scale';
 import { Text } from './text';
 import { haptics } from '@/lib/haptics';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+/** onColor and glass sit on the pastel colour floods. */
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'onColor' | 'glass';
 
 export interface ButtonProps {
   label: string;
@@ -40,6 +41,8 @@ export function Button({
     secondary: { bg: colors.surfaceAlt, pressed: colors.surfaceAlt, fg: colors.text },
     ghost: { bg: 'transparent', pressed: colors.primarySoft, fg: colors.primary },
     danger: { bg: colors.dangerSoft, pressed: colors.dangerSoft, fg: colors.danger },
+    onColor: { bg: '#FFFFFF', pressed: '#FFFFFF', fg: '#1C1C1E' },
+    glass: { bg: 'rgba(255,255,255,0.26)', pressed: 'rgba(255,255,255,0.35)', fg: '#FFFFFF', border: 'rgba(255,255,255,0.5)' },
   };
   const p = palette[variant];
   const inactive = disabled || loading;
@@ -60,7 +63,7 @@ export function Button({
         styles.base,
         {
           backgroundColor: p.bg,
-          borderRadius: size === 'md' ? 16 : 12,
+          borderRadius: size === 'md' ? 26 : 19,
           borderCurve: 'continuous',
           borderColor: p.border ?? 'transparent',
           minHeight: size === 'md' ? 52 : 38,

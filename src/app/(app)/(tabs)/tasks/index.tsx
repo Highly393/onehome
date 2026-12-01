@@ -1,8 +1,8 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { HeaderButton, TabScreen } from '@/components/tab-screen';
+import { HeroButton, TabScreen } from '@/components/tab-screen';
 import { EmptyState, QueryState, Segmented, Text } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -12,6 +12,7 @@ import { TaskItem } from '@/features/tasks/task-item';
 import { endOfDay } from '@/lib/dates';
 import type { Task } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
+import { pastel, pastelInk } from '@/theme/tokens';
 
 function groupOpen(tasks: Task[]) {
   const now = new Date();
@@ -44,14 +45,18 @@ export default function TasksScreen() {
   const groups = useMemo(() => (filter === 'done' ? null : groupOpen(tasks.data ?? [])), [tasks.data, filter]);
 
   return (
-    <TabScreen onRefresh={() => tasks.refetch()} refreshing={tasks.isRefetching}>
-      <Stack.Screen
-        options={{
-          headerRight: can.createTask(household.role)
-            ? () => <HeaderButton icon="add" label="New task" onPress={() => router.push('/task/edit')} testID="tasks-add" />
-            : undefined,
-        }}
-      />
+    <TabScreen
+      onRefresh={() => tasks.refetch()}
+      refreshing={tasks.isRefetching}
+      hero={{
+        word: 'Tasks',
+        color: pastel.butter,
+        icon: 'checkmark-done',
+        sub: filter === 'done' ? 'Done and dusted' : tasks.data ? `${tasks.data.length} to do` : household.name,
+        actions: can.createTask(household.role) ? (
+          <HeroButton icon="add" label="New task" onPress={() => router.push('/task/edit')} testID="tasks-add" color={pastelInk.butter} />
+        ) : null,
+      }}>
       <Segmented
         value={filter}
         onChange={setFilter}
