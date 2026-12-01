@@ -21,6 +21,9 @@ Last updated: 1 December 2026
 - **Offline cache (1 Dec):** households, calendar, tasks, lists, chat and the rest are saved on the phone, so the app opens instantly and works without signal. App updates keep the cache; only a deliberate cache-version bump (`CACHE_VERSION` in `src/lib/query-cache.ts`) resets it, and even then data reloads from the server. Food profiles, invitations, attachment links and data exports are never written to disk. Everything is wiped on sign-out. 3 unit tests.
 - **Google and Apple sign-in (1 Dec, needs owner setup):** "Continue with Apple" (native, iPhone only, nonce-protected) and "Continue with Google" (secure browser, PKCE) on the Welcome and Sign in screens. New profiles take the name Google/Apple shares (migration 9, 4 pgTAP tests, applied to hosted). Until the providers are switched on in Supabase the buttons say "This sign-in option isn't switched on yet."
 - **Security pass (1 Dec):** every public table has RLS; no function is executable by anonymous users; SECURITY DEFINER functions check membership and role themselves; no service-role key or secret in the app; sessions in the Keychain/Keystore; new "Sign out of all devices" in Security. Leaked-password protection needs Supabase Pro (paid) so it is off.
+- **Family map (1 Dec):** Find My-style map (Apple Maps on iPhone) of family members who choose to share. Off by default; each person turns it on for themselves, Exact or Approximate (rounded to ~1 km in the database). Only the latest position is stored, updated while the app is open (no background tracking), deleted when sharing is turned off, hidden after 7 days. Helpers can share but not view. Distance, last seen, live dot and one-tap directions. Migration 10 with 12 pgTAP tests, applied to hosted. Location is never written to the phone's offline cache.
+- **Weather (1 Dec):** temperature in the Home sky card and a forecast screen (hourly, 7-day range bars, feels like, humidity, UV, wind) with family tips (umbrellas, sunscreen, heat). Free Open-Meteo API, no key; only coordinates rounded to ~1 km, or the household's city from its time zone, are sent. Open-Meteo's free tier is for non-commercial use, so a paid plan or another provider is needed if OneHome is ever sold.
+- **News (1 Dec):** headlines from free public RSS feeds (Gulf News, BBC, NDTV, Times of India, The Hindu, Al Jazeera, Guardian, topic feeds) chosen per phone, merged newest first, with duplicates removed; opens articles in an in-app browser; https links only. Three headlines on Home. Hidden for children. Gulf News, Al Jazeera and NDTV feeds were checked live; the others couldn't be reached from the build machine and show a "couldn't reach" note if they fail.
 - **Chat (WhatsApp-style):** family chat and private one-to-one chats; photos (camera or library) and voice messages in a private storage bucket; replies; read ticks and "Seen by"; "typing…" indicator; live updates; unread markers; delete for everyone.
 - **Push notifications:** new chat messages and household updates via Expo's free push service, with per-person on/off and message-preview settings. Works in Expo Go on iPhone; Android builds need Firebase credentials (free) added to EAS.
 - **Security & privacy:** optional Face ID / fingerprint app lock, app-switcher privacy cover, write rate limits, download-my-data, delete account, in-app privacy policy (also linked from sign-up), sign-out clears reminders and cached data.
@@ -30,8 +33,8 @@ Last updated: 1 December 2026
 
 | Suite | Result |
 | --- | --- |
-| pgTAP database/RLS tests (1 Dec) | 137 / 137 pass |
-| Jest unit and component tests (1 Dec) | 75 / 75 pass |
+| pgTAP database/RLS tests (1 Dec) | 149 / 149 pass |
+| Jest unit and component tests (1 Dec) | 91 / 91 pass |
 | Integration journeys (separate accounts via supabase-js, incl. Storage and Realtime) | 15 / 15 pass |
 | Stress test, local (see docs/STRESS_TEST.md) | 10 / 10 checks; 0 errors, 0 leaks over 31,725 requests at 150 users |
 | TypeScript (`tsc --noEmit`) | clean |
@@ -48,7 +51,7 @@ Last updated: 1 December 2026
 - Migration 4 applied via the SQL editor on 30 Nov 2026.
 - Migrations 5 and 6 applied via the SQL editor on 30 Nov 2026.
 - Migration 7 (chat media, replies, push) applied.
-- Migrations 8 (meal planner) and 9 (social sign-in names) applied via the Supabase connector on 1 Dec 2026.
+- Migrations 8 (meal planner), 9 (social sign-in names) and 10 (family map) applied via the Supabase connector on 1 Dec 2026.
 
 ## Partial
 

@@ -28,6 +28,8 @@ export const can = {
   planMeals: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
   /** Weight is never collected from children or teens. */
   recordWeight: (r?: Role | null) => !!r && r !== 'child' && r !== 'teen',
+  /** Children get a calmer app: no news feed. */
+  readNews: (r?: Role | null) => !!r && r !== 'child',
 };
 
 export const roleLabels: Record<Role, string> = {

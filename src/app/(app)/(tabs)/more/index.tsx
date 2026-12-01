@@ -9,7 +9,7 @@ import { useAuth, useUserId } from '@/features/auth/auth-provider';
 import { useConversations } from '@/features/chat/api';
 import { useDashboardCounts } from '@/features/home/api';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
-import { roleLabels } from '@/features/household/permissions';
+import { can, roleLabels } from '@/features/household/permissions';
 import { useTheme } from '@/theme/theme-provider';
 import { tileColors } from '@/theme/tokens';
 
@@ -57,6 +57,16 @@ export default function MoreScreen() {
       <Card style={{ paddingVertical: 0 }}>
         <ListRow icon="chatbubbles" tile={tileColors.teal} title="Chat" subtitle="Family and private messages" onPress={() => router.push('/chat')} right={badge(unreadChats)} />
         <Divider inset={INSET} />
+        <ListRow icon="location" tile={tileColors.blue} title="Family map" subtitle="See who’s where, only if they share" onPress={() => router.push('/family-map')} />
+        <Divider inset={INSET} />
+        <ListRow icon="partly-sunny" tile={tileColors.teal} title="Weather" subtitle="Today’s forecast with family tips" onPress={() => router.push('/weather')} />
+        <Divider inset={INSET} />
+        {can.readNews(household.role) ? (
+          <>
+            <ListRow icon="globe" tile={tileColors.red} title="News" subtitle="Headlines from sources you choose" onPress={() => router.push('/news')} />
+            <Divider inset={INSET} />
+          </>
+        ) : null}
         <ListRow icon="newspaper" tile={tileColors.indigo} title="Today in brief" subtitle="The family’s day in a few lines, ready to share" onPress={() => router.push('/digest')} />
         <Divider inset={INSET} />
         <ListRow icon="restaurant" tile={tileColors.green} title="Meal planner" subtitle="Indian, healthy and more, fitted to your family" onPress={() => router.push('/meals')} />

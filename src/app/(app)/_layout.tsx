@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useHousehold } from '@/features/household/household-provider';
 import { useReminders } from '@/features/home/api';
+import { useLocationHeartbeat } from '@/features/location/api';
 import { usePushNotifications } from '@/features/notifications/push';
 import { syncReminderNotifications } from '@/features/reminders/local-notifications';
 import { useTheme } from '@/theme/theme-provider';
@@ -16,6 +17,11 @@ function ReminderSync({ householdId }: { householdId: string }) {
   return null;
 }
 
+function LocationHeartbeat({ householdId, userId }: { householdId: string; userId: string }) {
+  useLocationHeartbeat(householdId, userId);
+  return null;
+}
+
 export default function AppLayout() {
   const { colors } = useTheme();
   const { current } = useHousehold();
@@ -25,6 +31,7 @@ export default function AppLayout() {
   return (
     <>
       {current && session ? <ReminderSync householdId={current.id} /> : null}
+      {current && session && process.env.EXPO_OS !== 'web' ? <LocationHeartbeat householdId={current.id} userId={session.user.id} /> : null}
       <Stack
         screenOptions={{
           headerShadowVisible: false,
@@ -64,6 +71,9 @@ export default function AppLayout() {
         <Stack.Screen name="meals/profile" options={{ title: 'Your food profile', presentation: 'modal' }} />
         <Stack.Screen name="meals/recipe/[id]" options={{ title: '' }} />
         <Stack.Screen name="meals/shop" options={{ title: 'Shopping', presentation: 'modal' }} />
+        <Stack.Screen name="news" options={{ title: 'News' }} />
+        <Stack.Screen name="weather" options={{ title: 'Weather' }} />
+        <Stack.Screen name="family-map" options={{ title: 'Family map' }} />
         <Stack.Screen name="assistant" options={{ title: 'OneHome AI' }} />
       </Stack>
     </>

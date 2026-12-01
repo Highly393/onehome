@@ -283,6 +283,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"member_locations": {
+                  Row: {
+                    "accuracy_m": number | null,"household_id": string,"latitude": number,"longitude": number,"place": string | null,"precise": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accuracy_m"?: number | null,"household_id": string,"latitude": number,"longitude": number,"place"?: string | null,"precise"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "accuracy_m"?: number | null,"household_id"?: string,"latitude"?: number,"longitude"?: number,"place"?: string | null,"precise"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_locations_member_fk"
+      columns: ["household_id","user_id"]
+isOneToOne: true
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    }
+                  ]
                 },"messages": {
                   Row: {
                     "attachment_kind": string | null,"attachment_meta": Json | null,"attachment_path": string | null,"body": string | null,"conversation_id": string,"created_at": string,"edited_at": string | null,"id": string,"reply_to": string | null,"sender_id": string | null

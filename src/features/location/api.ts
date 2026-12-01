@@ -1,0 +1,132 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Location from 'expo-location';
+import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
+
+import { unwrap } from '@/lib/errors';
+import type { MemberLocation } from '@/lib/models';
+import { supabase } from '@/lib/supabase';
+
+import { placeLabel } from './format';
+
+const key = (householdId: string) => ['locations', householdId];
+
+/** Everyone in the household who is sharing. RLS hides it from outsiders and helpers. */
+export function useFamilyLocations(householdId: string) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    const channel = supabase
+      .channel(`locations:${householdId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'member_locations', filter: `household_id=eq.${householdId}` }, () =>
+        qc.invalidateQueries({ queryKey: key(householdId) }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [householdId, qc]);
+
+  return useLocationsQuery(householdId, 60_000);
+}
+
+function useLocationsQuery(householdId: string, refetchInterval?: number) {
+  return useQuery({
+    queryKey: key(householdId),
+    queryFn: async () =>
+      unwrap(await supabase.from('member_locations').select('*').eq('household_id', householdId).order('updated_at', { ascending: false })) as MemberLocation[],
+    refetchInterval,
+  });
+}
+
+export class LocationPermissionDenied extends Error {
+  constructor() {
+    super('Location access is off for OneHome. You can turn it on in Settings.');
+  }
+}
+
+async function readPosition(ask: boolean) {
+  const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
+  if (perm.status !== 'granted') throw new LocationPermissionDenied();
+  return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+}
+
+async function upsertPosition(householdId: string, userId: string, precise: boolean, pos: Location.LocationObject) {
+  let place: string | null = null;
+  try {
+    const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+    place = placeLabel(g);
+  } catch {
+    // The place name is a nice-to-have.
+  }
+  unwrap(
+    await supabase
+      .from('member_locations')
+      .upsert({
+        household_id: householdId,
+        user_id: userId,
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy_m: pos.coords.accuracy ?? null,
+        precise,
+        // An approximate share keeps the street-level name on the phone too.
+        place: precise ? place : (place?.split(', ').slice(-1)[0] ?? null),
+      })
+      .select('user_id'),
+  );
+}
+
+export function useLocationSharing(householdId: string, userId: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: key(householdId) });
+  const share = useMutation({
+    mutationFn: async (precise: boolean) => upsertPosition(householdId, userId, precise, await readPosition(true)),
+    onSuccess: done,
+  });
+  const stop = useMutation({
+    mutationFn: async () => unwrap(await supabase.from('member_locations').delete().eq('household_id', householdId).eq('user_id', userId).select('user_id')),
+    onSuccess: done,
+  });
+  return { share, stop };
+}
+
+/**
+ * While sharing is on and the app is open, keep your dot fresh: on launch,
+ * when the app comes back to the front, and as you move. It never asks for
+ * permission by itself and never runs in the background.
+ */
+export function useLocationHeartbeat(householdId: string, userId: string) {
+  const locations = useLocationsQuery(householdId);
+  const mine = locations.data?.find((l) => l.user_id === userId);
+  const sharing = !!mine;
+  const precise = mine?.precise ?? true;
+  const last = useRef(0);
+
+  useEffect(() => {
+    if (!sharing) return;
+    let sub: Location.LocationSubscription | null = null;
+    let cancelled = false;
+    const send = async (pos?: Location.LocationObject) => {
+      if (Date.now() - last.current < 60_000) return;
+      last.current = Date.now();
+      try {
+        await upsertPosition(householdId, userId, precise, pos ?? (await readPosition(false)));
+      } catch {
+        // Permission was withdrawn or there is no signal; try again later.
+      }
+    };
+    const start = async () => {
+      const perm = await Location.getForegroundPermissionsAsync();
+      if (perm.status !== 'granted' || cancelled) return;
+      send();
+      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 150, timeInterval: 120_000 }, (pos) => send(pos));
+      if (cancelled) sub.remove();
+    };
+    start().catch(() => undefined);
+    const app = AppState.addEventListener('change', (s) => s === 'active' && send());
+    return () => {
+      cancelled = true;
+      sub?.remove();
+      app.remove();
+    };
+  }, [sharing, precise, householdId, userId]);
+}

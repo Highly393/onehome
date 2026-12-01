@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, AvatarStack, Card, Icon, LiveDot, PressableScale, SectionHeader, Skeleton, Text, type IconName } from '@/components/ui';
+import { Avatar, AvatarStack, Card, Divider, Icon, LiveDot, PressableScale, SectionHeader, Skeleton, Text, type IconName } from '@/components/ui';
 import { useAuth, useUserId } from '@/features/auth/auth-provider';
 import { categoryMeta, useEvents } from '@/features/calendar/api';
 import { EventItem } from '@/features/calendar/event-item';
@@ -19,6 +19,10 @@ import { expandOccurrences } from '@/features/calendar/recurrence';
 import { useActivity, useAnnouncements, useDashboardCounts, useReminders } from '@/features/home/api';
 import { countdown, dayNote, daysUntil, greetingFor, skyGradients, skyPhase } from '@/features/home/day-context';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
+import { useNews } from '@/features/news/api';
+import { NewsRow } from '@/features/news/news-row';
+import { useWeather } from '@/features/weather/api';
+import { describeWeather } from '@/features/weather/weather';
 import { can } from '@/features/household/permissions';
 import { useLists } from '@/features/lists/api';
 import { useDigest } from '@/features/digest/use-digest';
@@ -300,6 +304,8 @@ export default function Home() {
           </Card>
         </View>
 
+        {can.readNews(household.role) ? <Headlines /> : null}
+
         {/* Activity as a small timeline */}
         {activity.data?.length ? (
           <>
@@ -419,7 +425,7 @@ function SkyCard({ now, openTasks, overdue, toBuy }: { now: Date; openTasks?: nu
           </Text>
           <Icon name="chevron-forward" size={12} color="rgba(255,255,255,0.8)" />
         </PressableScale>
-        <Icon name={sky.icon} size={26} color={phase === 'night' ? '#F5E7B5' : '#FFFFFF'} />
+        <WeatherPill fallbackIcon={sky.icon} night={phase === 'night'} />
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
@@ -436,6 +442,43 @@ function SkyCard({ now, openTasks, overdue, toBuy }: { now: Date; openTasks?: nu
         </View>
       </View>
     </View>
+  );
+}
+
+/** Three fresh headlines from the sources you picked. */
+function Headlines() {
+  const news = useNews(3);
+  if (!news.items.length) return null;
+  return (
+    <>
+      <SectionHeader title="Headlines" action="More news" onAction={() => router.push('/news')} />
+      <Card style={{ paddingVertical: 4 }}>
+        {news.items.map((item, i) => (
+          <View key={item.id}>
+            {i > 0 ? <Divider /> : null}
+            <NewsRow item={item} compact />
+          </View>
+        ))}
+      </Card>
+    </>
+  );
+}
+
+/** Current temperature in the sky card; taps through to the full forecast. */
+function WeatherPill({ fallbackIcon, night }: { fallbackIcon: IconName; night: boolean }) {
+  const household = useCurrentHousehold();
+  const q = useWeather(household.timezone);
+  const w = q.data?.weather;
+  const tint = night ? '#F5E7B5' : '#FFFFFF';
+  if (!w) return <Icon name={fallbackIcon} size={26} color={tint} />;
+  const d = describeWeather(w.code, w.isDay);
+  return (
+    <PressableScale onPress={() => router.push('/weather')} accessibilityLabel={`Weather: ${w.temp} degrees, ${d.label}`} style={styles.householdPill}>
+      <Icon name={d.icon} size={16} color={tint} />
+      <Text variant="bodyStrong" style={{ color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>
+        {w.temp}°
+      </Text>
+    </PressableScale>
   );
 }
 

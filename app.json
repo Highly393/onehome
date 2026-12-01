@@ -72,7 +72,13 @@
           "microphonePermission": false
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "OneHome shows your location to your family on the family map, only when you turn sharing on."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

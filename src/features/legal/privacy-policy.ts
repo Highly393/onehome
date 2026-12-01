@@ -25,7 +25,9 @@ export const privacyPolicy: PolicySection[] = [
       'Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages (including photos and voice messages you send) and library items.',
       'A push notification token for your phone, if you allow notifications.',
       'If you fill in a food profile (optional): cuisines you like, how you eat, allergies, health needs you choose to share such as low sugar or low salt, and, for adults only, your weight and goal. This is health information, so it gets extra protection (see below). We never collect weight from teens or children.',
-      'We do not collect birthdates, phone numbers, home addresses, location, contacts, your photo library, advertising identifiers or analytics. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.',
+      'If you turn on location sharing on the family map (optional): your current position, how accurate it is, and a short place name. Only the latest position is kept, never a history, and it is deleted the moment you turn sharing off.',
+      'Sign-in with Google or Apple (optional): your name and email address from that account.',
+      'We do not collect birthdates, phone numbers, home addresses, location history, contacts, your photo library, advertising identifiers or analytics. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.',
     ],
   },
   {
@@ -49,6 +51,15 @@ export const privacyPolicy: PolicySection[] = [
       'The meal planner only receives your household’s combined needs, for example “someone avoids nuts” or “someone needs low sugar”, without names, so nobody can tell who has which condition. Your weight is never shared and is only used to ask for lighter meals if your goal is to lose weight.',
       'Meal plans are made on your phone from OneHome’s own recipe library. No AI service or third party receives this information.',
       'Meal suggestions are general guidance and not medical advice. You can edit or delete your food profile at any time; it is included in “Download my data” and removed when you delete your account.',
+    ],
+  },
+  {
+    heading: 'Family map, weather and news',
+    body: [
+      'Location sharing is off until you turn it on yourself, separately for each household. Nobody, including parents and household admins, can turn it on for you or see a location you haven’t shared. Helpers can share but can’t see the family map. Choose “Approximate” and the database stores only your area, to about 1 km.',
+      'Your location is updated only while OneHome is open on your phone. It is never tracked in the background, and locations older than 7 days are hidden and removed.',
+      'For weather, the phone sends only a rough position (rounded to about 1 km) or your household’s city to Open-Meteo, a free weather service. No name, account or household information is sent.',
+      'News headlines are fetched by your phone directly from the public feeds of the outlets you choose. Your choices stay on your phone and OneHome does not record what you read. Articles open in the outlet’s own web page. Children’s accounts don’t see the news feed.',
     ],
   },
   {
