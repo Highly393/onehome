@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/baloo-2": "^0.4.2",
+    "@expo-google-fonts/doto": "^0.4.1",
     "@expo-google-fonts/poppins": "^0.4.1",
     "@expo/ui": "~58.0.30",
     "@expo/vector-icons": "^15.0.2",

@@ -5,10 +5,11 @@ import { RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } fro
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Blob, DotField, DotMatrix, Icon, PressableScale, Text, type IconName } from '@/components/ui';
+import { Blob, DotField, Icon, PressableScale, Text, type IconName } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
-import { softInk } from '@/theme/tokens';
+import { fonts } from '@/theme/fonts';
+import { pageTint, softInk } from '@/theme/tokens';
 
 /** Stack for a tab. The tab root draws its own colour hero, so the native header is hidden there. */
 export function TabStack({ title }: { title: string }) {
@@ -60,11 +61,12 @@ export function TabScreen({
   refreshing?: boolean;
   hero: TabHero;
 }) {
-  const { colors, spacing } = useTheme();
+  const { spacing, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const size = Math.min(80, (width * 0.9) / (hero.word.length * 0.6));
+  const size = Math.min(78, (width * 0.9) / (hero.word.length * 0.66));
+  const page = pageTint(hero.color, scheme);
 
   useFocusEffect(
     useCallback(() => {
@@ -75,7 +77,7 @@ export function TabScreen({
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
+      style={{ flex: 1, backgroundColor: page }}
       contentInsetAdjustmentBehavior="never"
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
@@ -120,19 +122,19 @@ export function TabScreen({
         <Text
           accessibilityRole="header"
           numberOfLines={1}
-          style={[{ color: '#FFFFFF', fontWeight: '700', fontSize: size, lineHeight: size * 1.08, letterSpacing: -size * 0.03, marginTop: 14, marginLeft: -2 }, softInk]}>
+          style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: size, lineHeight: size * 1.1, marginTop: 14, marginLeft: -2 }, softInk]}>
           {hero.word}
         </Text>
         {hero.stat !== undefined ? (
           <View style={styles.statRow}>
-            <DotMatrix text={String(hero.stat.value)} dot={5} gap={1.6} color="#FFFFFF" dimColor="rgba(255,255,255,0.1)" label={`${hero.stat.value} ${hero.stat.label}`} />
+            <Text style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 34, lineHeight: 38 }, softInk]}>{hero.stat.value}</Text>
             <Text variant="overline" style={[{ color: '#FFFFFF', opacity: 0.9 }, softInk]}>
               {hero.stat.label}
             </Text>
           </View>
         ) : null}
       </View>
-      <View style={[styles.sheet, { backgroundColor: colors.background, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
+      <View style={[styles.sheet, { backgroundColor: page, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
     </ScrollView>
   );
 }

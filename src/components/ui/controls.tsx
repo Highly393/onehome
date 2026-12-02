@@ -248,7 +248,7 @@ export function SwitchRow({ title, subtitle, value, onChange }: { title: string;
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <View style={styles.sectionHeader}>
-      <Text variant="title" accessibilityRole="header" style={{ fontSize: 20, lineHeight: 25 }}>
+      <Text variant="title" accessibilityRole="header" style={{ fontSize: 23, lineHeight: 27, fontFamily: 'Doto_900Black' }}>
         {title}
       </Text>
       <DotRule style={{ flex: 1, marginHorizontal: 12, marginTop: 3 }} />
