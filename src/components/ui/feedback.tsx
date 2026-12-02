@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 import { toUserMessage } from '@/lib/errors';
 import { useTheme } from '@/theme/theme-provider';
 
+import { Blob } from './blob';
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
 import { Text } from './text';
@@ -22,11 +23,12 @@ export function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
-  const { colors, radius, spacing } = useTheme();
+  const { colors, spacing } = useTheme();
   return (
     <View style={[styles.center, { paddingVertical: spacing.xxxl, gap: spacing.md }]}>
-      <View style={{ backgroundColor: colors.primarySoft, borderRadius: radius.xl, padding: spacing.lg }}>
-        <Icon name={icon} size={28} color={colors.primary} />
+      <View style={styles.blobWrap}>
+        <Blob size={84} color={colors.primarySoft} secondColor={colors.primarySoft} style={StyleSheet.absoluteFill} />
+        <Icon name={icon} size={30} color={colors.primary} />
       </View>
       <Text variant="heading" align="center">
         {title}
@@ -105,4 +107,7 @@ export function QueryState<T>({
   return <>{children(query.data)}</>;
 }
 
-const styles = StyleSheet.create({ center: { alignItems: 'center', justifyContent: 'center' } });
+const styles = StyleSheet.create({
+  center: { alignItems: 'center', justifyContent: 'center' },
+  blobWrap: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
+});

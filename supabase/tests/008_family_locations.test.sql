@@ -28,30 +28,32 @@ select public.accept_invitation((select v from ctx where k = 'helper'));
 
 -- Parent shares precisely
 select pg_temp.login('80000000-0000-0000-0000-00000000000a');
-select lives_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude, accuracy_m, place)
-  values (%L, auth.uid(), 25.204849, 55.270783, 12, 'Downtown Dubai') $$, pg_temp.v('H')), 'parent turns on sharing');
-select throws_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude)
-  values (%L, '80000000-0000-0000-0000-00000000000b', 1, 1) $$, pg_temp.v('H')), '42501', null, 'cannot share someone else''s location');
+select lives_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude, accuracy_m, place, sealed)
+  values (%L, auth.uid(), 25.204849, 55.270783, 12, 'Downtown Dubai', 'oh1.1.TE9DQQ==') $$, pg_temp.v('H')), 'parent turns on sharing');
+select throws_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude, sealed)
+  values (%L, '80000000-0000-0000-0000-00000000000b', 0, 0, 'oh1.1.QUJD') $$, pg_temp.v('H')), '42501', null, 'cannot share someone else''s location');
 
 -- Teen shares approximately
 select pg_temp.login('80000000-0000-0000-0000-00000000000b');
-select lives_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude, accuracy_m, precise)
-  values (%L, auth.uid(), 25.118765, 55.200432, 8, false) $$, pg_temp.v('H')), 'teen shares approximately');
-select is((select latitude from public.member_locations where user_id = auth.uid()), 25.12::double precision, 'approximate latitude is rounded in the database');
-select is((select accuracy_m from public.member_locations where user_id = auth.uid()), 1000::real, 'approximate accuracy is at least 1 km');
+select throws_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude, precise)
+  values (%L, auth.uid(), 25.118765, 55.200432, false) $$, pg_temp.v('H')), '22023', null, 'a readable location is rejected');
+select lives_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude, precise, sealed)
+  values (%L, auth.uid(), 0, 0, false, 'oh1.1.QVBQUk9Y') $$, pg_temp.v('H')), 'teen shares approximately (sealed)');
+select is((select (latitude, longitude, accuracy_m, place)::text from public.member_locations where user_id = '80000000-0000-0000-0000-00000000000a'),
+  '(0,0,,)', 'coordinates and place are never stored readable');
 select is((select count(*)::int from public.member_locations), 2, 'a family member sees everyone who shares');
 
 -- Helper can share but not watch
 select pg_temp.login('80000000-0000-0000-0000-00000000000c');
-select lives_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude)
-  values (%L, auth.uid(), 25.1, 55.1) $$, pg_temp.v('H')), 'helper can share their own location');
+select lives_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude, sealed)
+  values (%L, auth.uid(), 0, 0, 'oh1.1.SEVMUA==') $$, pg_temp.v('H')), 'helper can share their own location');
 select is((select count(*)::int from public.member_locations), 1, 'helper sees only their own location');
 
 -- Stranger sees nothing and can't join in
 select pg_temp.login('80000000-0000-0000-0000-00000000000d');
 select is((select count(*)::int from public.member_locations), 0, 'outsiders see nothing');
-select throws_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude)
-  values (%L, auth.uid(), 1, 1) $$, pg_temp.v('H')), '42501', null, 'outsiders cannot add a location');
+select throws_ok(format($$ insert into public.member_locations (household_id, user_id, latitude, longitude, sealed)
+  values (%L, auth.uid(), 0, 0, 'oh1.1.QUJD') $$, pg_temp.v('H')), '42501', null, 'outsiders cannot add a location');
 
 -- Turning sharing off removes it; only the owner can
 select pg_temp.login('80000000-0000-0000-0000-00000000000a');

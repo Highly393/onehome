@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { keysReady, openRow, openRows, sealFields } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { ListKind, ShoppingItem } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -18,6 +19,7 @@ export function useLists(householdId: string) {
   return useQuery({
     queryKey: ['lists', householdId],
     queryFn: async (): Promise<ListWithCounts[]> => {
+      await keysReady(householdId);
       const rows = unwrap(
         await supabase
           .from('shopping_lists')
@@ -27,7 +29,7 @@ export function useLists(householdId: string) {
           .order('created_at'),
       );
       return rows.map(({ shopping_items, ...l }) => ({
-        ...l,
+        ...openRow('shopping_lists', l, householdId),
         total: shopping_items.length,
         open: shopping_items.filter((i) => !i.is_done).length,
       }));
@@ -38,23 +40,24 @@ export function useLists(householdId: string) {
 export function useList(id: string) {
   return useQuery({
     queryKey: ['lists', 'one', id],
-    queryFn: async () => unwrap(await supabase.from('shopping_lists').select('*').eq('id', id).single()),
+    queryFn: async () => {
+      await keysReady();
+      return openRow('shopping_lists', unwrap(await supabase.from('shopping_lists').select('*').eq('id', id).single()));
+    },
   });
 }
 
 export function useItems(listId: string) {
   return useQuery({
     queryKey: ['items', listId],
-    queryFn: async () =>
-      unwrap(
-        await supabase
-          .from('shopping_items')
-          .select('*')
-          .eq('list_id', listId)
-          .order('is_done')
-          .order('category', { nullsFirst: false })
-          .order('created_at'),
-      ),
+    queryFn: async () => {
+      await keysReady();
+      // Categories are encrypted, so grouping happens on the phone (groupItems).
+      return openRows(
+        'shopping_items',
+        unwrap(await supabase.from('shopping_items').select('*').eq('list_id', listId).order('is_done').order('created_at')),
+      );
+    },
   });
 }
 
@@ -67,12 +70,12 @@ export function useListMutations(householdId: string) {
   return {
     create: useMutation({
       mutationFn: async (v: { name: string; kind: ListKind }) =>
-        unwrap(await supabase.from('shopping_lists').insert({ ...v, household_id: householdId }).select('id').single()).id,
+        unwrap(await supabase.from('shopping_lists').insert(sealFields('shopping_lists', { ...v, household_id: householdId })).select('id').single()).id,
       onSuccess: done,
     }),
     rename: useMutation({
       mutationFn: async (v: { id: string; name: string }) =>
-        unwrap(await supabase.from('shopping_lists').update({ name: v.name }).eq('id', v.id).select('id').single()),
+        unwrap(await supabase.from('shopping_lists').update(sealFields('shopping_lists', { name: v.name }, householdId)).eq('id', v.id).select('id').single()),
       onSuccess: done,
     }),
     remove: useMutation({
@@ -106,7 +109,7 @@ export function useItemMutations(listId: string, householdId: string) {
         unwrap(
           await supabase
             .from('shopping_items')
-            .insert({ ...input, list_id: listId, household_id: householdId })
+            .insert(sealFields('shopping_items', { ...input, list_id: listId, household_id: householdId }))
             .select('id')
             .single(),
         ),
@@ -114,7 +117,7 @@ export function useItemMutations(listId: string, householdId: string) {
     }),
     update: useMutation({
       mutationFn: async ({ id, input }: { id: string; input: Partial<ItemInput> }) =>
-        unwrap(await supabase.from('shopping_items').update(input).eq('id', id).select('id').single()),
+        unwrap(await supabase.from('shopping_items').update(sealFields('shopping_items', input, householdId)).eq('id', id).select('id').single()),
       onSuccess: done,
     }),
     toggle: useMutation({

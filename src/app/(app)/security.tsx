@@ -6,13 +6,37 @@ import { Card, Divider, ListRow, Screen, SectionHeader, SwitchRow, Text, useToas
 import { signOutEverywhere } from '@/features/auth/api';
 import { deleteAccount, exportMyData } from '@/features/security/api';
 import { useAppLock } from '@/features/security/app-lock';
+import { RecoveryCodeScreen, useKeys } from '@/features/security/key-keeper';
+import { fingerprint } from '@/lib/e2ee/crypto';
+import { newRecoveryKey } from '@/lib/e2ee/keeper';
 import { useTheme } from '@/theme/theme-provider';
 
 export default function SecurityScreen() {
   const { spacing } = useTheme();
   const toast = useToast();
   const lock = useAppLock();
-  const [busy, setBusy] = useState<'lock' | 'export' | 'delete' | null>(null);
+  const [busy, setBusy] = useState<'lock' | 'export' | 'delete' | 'recovery' | null>(null);
+  const keys = useKeys();
+  const [newCode, setNewCode] = useState<string | null>(null);
+
+  const replaceRecoveryKey = () =>
+    Alert.alert('Make a new recovery key?', 'Your old recovery key will stop working. Save the new one somewhere safe.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Make new key',
+        onPress: async () => {
+          if (!keys.userId) return;
+          setBusy('recovery');
+          try {
+            setNewCode(await newRecoveryKey(keys.userId));
+          } catch (e) {
+            toast.error(e);
+          } finally {
+            setBusy(null);
+          }
+        },
+      },
+    ]);
 
   const toggleLock = async (on: boolean) => {
     setBusy('lock');
@@ -59,8 +83,35 @@ export default function SecurityScreen() {
       ],
     );
 
+  if (newCode) return <RecoveryCodeScreen code={newCode} onDone={() => setNewCode(null)} />;
+
+  const familyKey = keys.activeHousehold ? keys.households.get(keys.activeHousehold) : undefined;
+
   return (
     <Screen>
+      <SectionHeader title="End-to-end encryption" />
+      <Card style={{ gap: 6 }}>
+        <Text variant="bodyStrong">{familyKey ? 'On for this household' : keys.status === 'ready' ? 'Waiting for your family key' : 'Starting…'}</Text>
+        <Text tone="textSecondary">
+          Plans, tasks, lists, chats, photos, voice notes, notes, meal plans and locations are encrypted on your phone. Only your
+          family’s phones hold the key, so nobody running OneHome can read them.
+        </Text>
+        {keys.me ? (
+          <Text variant="caption" tone="textMuted" selectable>
+            Your key fingerprint: {fingerprint(keys.me.publicKey)}
+            {familyKey ? ` · family key version ${familyKey.current}` : ''}
+          </Text>
+        ) : null}
+      </Card>
+      <Card style={{ paddingVertical: spacing.xs }}>
+        <ListRow
+          icon="key-outline"
+          title={busy === 'recovery' ? 'Making a new key…' : 'New recovery key'}
+          subtitle="Lost the one you saved? Make a new one while you have this phone"
+          onPress={replaceRecoveryKey}
+        />
+      </Card>
+
       <SectionHeader title="On this device" />
       <Card style={{ paddingVertical: spacing.xs }}>
         <SwitchRow

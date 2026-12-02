@@ -6,8 +6,7 @@ import { Button, Card, Chip, Icon, Screen, Segmented, SkeletonList, SwitchRow, T
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
-import { useDeleteFoodProfile, useFoodProfile, useSaveFoodProfile } from '@/features/meals/api';
-import type { FoodProfile } from '@/lib/models';
+import { useDeleteFoodProfile, useFoodProfile, useSaveFoodProfile, type FoodProfileInput } from '@/features/meals/api';
 import type { Diet } from '@/features/meals/planner';
 import { cuisineLabels, type Allergen, type Cuisine, type HealthTag } from '@/features/meals/recipes';
 import { useTheme } from '@/theme/theme-provider';
@@ -58,7 +57,7 @@ export default function FoodProfileScreen() {
   return <FoodProfileForm userId={userId} initial={existing.data ?? null} />;
 }
 
-function FoodProfileForm({ userId, initial: p }: { userId: string; initial: FoodProfile | null }) {
+function FoodProfileForm({ userId, initial: p }: { userId: string; initial: FoodProfileInput | null }) {
   const { colors, spacing } = useTheme();
   const toast = useToast();
   const household = useCurrentHousehold();

@@ -1,5 +1,16 @@
 -- Chat attachments, replies, storage access and push notifications.
 begin;
+-- These tests cover access rules, not encryption (see 009), so they write
+-- readable fixtures; the ciphertext checks are switched off for this transaction.
+alter table public.events disable trigger events_sealed;
+alter table public.tasks disable trigger tasks_sealed;
+alter table public.shopping_lists disable trigger shopping_lists_sealed;
+alter table public.shopping_items disable trigger shopping_items_sealed;
+alter table public.reminders disable trigger reminders_sealed;
+alter table public.announcements disable trigger announcements_sealed;
+alter table public.messages disable trigger messages_sealed;
+alter table public.library_items disable trigger library_items_sealed;
+alter table public.meal_plans disable trigger meal_plans_sealed;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
 
@@ -48,7 +59,7 @@ select lives_ok($$ insert into public.messages (conversation_id, attachment_path
   'photo without text is allowed');
 select throws_ok($$ insert into public.messages (conversation_id, attachment_path, attachment_kind) values (pg_temp.v('C'), pg_temp.v('D') || '/x.jpg', 'image') $$,
   '42501', null, 'attachment must be in this conversation''s folder');
-select throws_ok($$ insert into public.messages (conversation_id, body) values (pg_temp.v('C'), '   ') $$, '23514', null, 'empty message rejected');
+select throws_ok($$ insert into public.messages (conversation_id, body) values (pg_temp.v('C'), '') $$, '23514', null, 'empty message rejected');
 insert into public.messages (conversation_id, body) values (pg_temp.v('D'), 'secret plan');
 select throws_ok($$ insert into public.messages (conversation_id, body, reply_to) values (pg_temp.v('C'), 'hi',
   (select id from public.messages where body = 'secret plan')) $$, '23514', null, 'cannot reply across conversations');
@@ -56,10 +67,10 @@ select throws_ok($$ insert into public.messages (conversation_id, body, reply_to
 -- Push fan-out
 select ok(exists (select 1 from pg_temp.pushes() p where p ->> 'to' = 'ExponentPushToken[teen-device-token-1]' and p ->> 'body' = '📷 Photo'),
   'household photo pushed to teen');
-select ok(not exists (select 1 from pg_temp.pushes() p where p ->> 'to' = 'ExponentPushToken[teen-device-token-1]' and p ->> 'body' = 'secret plan'),
+select ok(not exists (select 1 from pg_temp.pushes() p where p ->> 'to' = 'ExponentPushToken[teen-device-token-1]' and p -> 'data' ->> 'conversation' = pg_temp.v('D')::text),
   'private message never pushed to a non-participant');
-select ok(exists (select 1 from pg_temp.pushes() p where p ->> 'to' = 'ExponentPushToken[dad-device-token-123]' and p ->> 'body' = 'secret plan'),
-  'private message pushed to the other participant');
+select ok(exists (select 1 from pg_temp.pushes() p where p ->> 'to' = 'ExponentPushToken[dad-device-token-123]' and p ->> 'body' = 'New message' and p -> 'data' ->> 'conversation' = pg_temp.v('D')::text),
+  'private message pushed to the other participant, without its text');
 
 select pg_temp.login('40000000-0000-0000-0000-00000000000c');
 insert into public.notification_preferences (user_id) values ('40000000-0000-0000-0000-00000000000c') on conflict do nothing;

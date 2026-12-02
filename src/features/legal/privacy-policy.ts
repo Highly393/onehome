@@ -47,8 +47,8 @@ export const privacyPolicy: PolicySection[] = [
   {
     heading: 'Food profiles and health information',
     body: [
-      'Your food profile is visible only to you. Not your family, not household admins.',
-      'The meal planner only receives your household’s combined needs, for example “someone avoids nuts” or “someone needs low sugar”, without names, so nobody can tell who has which condition. Your weight is never shared and is only used to ask for lighter meals if your goal is to lose weight.',
+      'Your food profile is encrypted on your phone with your own personal key, so only you can read it. Not your family, not household admins, not us.',
+      'The meal planner only receives your household’s combined needs, for example “someone avoids nuts” or “someone needs low sugar”, without names, so nobody can tell who has which condition. These are encrypted with your family’s key, so only family phones can read them. Your weight is never shared and is only used to ask for lighter meals if your goal is to lose weight.',
       'Meal plans are made on your phone from OneHome’s own recipe library. No AI service or third party receives this information.',
       'Meal suggestions are general guidance and not medical advice. You can edit or delete your food profile at any time; it is included in “Download my data” and removed when you delete your account.',
     ],
@@ -56,26 +56,35 @@ export const privacyPolicy: PolicySection[] = [
   {
     heading: 'Family map, weather and news',
     body: [
-      'Location sharing is off until you turn it on yourself, separately for each household. Nobody, including parents and household admins, can turn it on for you or see a location you haven’t shared. Helpers can share but can’t see the family map. Choose “Approximate” and the database stores only your area, to about 1 km.',
+      'Location sharing is off until you turn it on yourself, separately for each household. Nobody, including parents and household admins, can turn it on for you or see a location you haven’t shared. Helpers can share but can’t see the family map. Your position is end-to-end encrypted on your phone, so only your family’s phones can see it. Choose “Approximate” and your phone rounds it to about 1 km before it is encrypted.',
       'Your location is updated only while OneHome is open on your phone. It is never tracked in the background, and locations older than 7 days are hidden and removed.',
       'For weather, the phone sends only a rough position (rounded to about 1 km) or your household’s city to Open-Meteo, a free weather service. No name, account or household information is sent.',
       'News headlines are fetched by your phone directly from the public feeds of the outlets you choose. Your choices stay on your phone and OneHome does not record what you read. Articles open in the outlet’s own web page. Children’s accounts don’t see the news feed.',
     ],
   },
   {
+    heading: 'End-to-end encryption',
+    body: [
+      'What your family writes in OneHome is end-to-end encrypted: event, task, list and reminder details, announcements, chat messages, photos and voice messages, library notes and links, meal plans, food rules and shared locations. It is encrypted on your phone before it is sent, and only your family’s phones hold the key to read it. We, our hosting provider and anyone with access to the database see only scrambled text.',
+      'To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo or voice note, and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.',
+      'Each person gets a recovery key when encryption is set up. It is the only way to unlock your data on a new phone without help, and we can’t reset it for you. If you lose it, a family member’s phone can share the family’s data with you again, but anything only you could read (your food profile) can’t be recovered.',
+      'When someone leaves a household, the family’s key is replaced so they can’t read anything written after they left.',
+    ],
+  },
+  {
     heading: 'Where it is stored and how it is protected',
     body: [
-      'Data is stored with Supabase (our database and sign-in provider). Connections are encrypted in transit with TLS, and the database is encrypted at rest by the hosting provider.',
-      'Photos and voice messages are stored in a private storage area that only the people in that chat can open, using links that expire after an hour.',
+      'Data is stored with Supabase (our database and sign-in provider). Connections are encrypted in transit with TLS, and the database is encrypted at rest by the hosting provider, on top of the end-to-end encryption above.',
+      'Photos and voice messages are encrypted on your phone and stored in a private storage area that only the people in that chat can open.',
       'On your phone, your sign-in session is kept in the device’s secure keystore (iOS Keychain or Android Keystore), not in plain storage. You can turn on app lock to require Face ID, Touch ID, a fingerprint or your device passcode, and the app hides its content in the app switcher.',
-      'Chat messages are not end-to-end encrypted. They are protected by encryption in transit and at rest and by strict access rules, but our service provider could technically access them. Don’t use OneHome for information like bank passwords or full ID numbers.',
+      'To work offline, the app keeps a copy of your household’s information on your phone, readable to the app. Use a phone passcode and, if you like, OneHome’s app lock.',
     ],
   },
   {
     heading: 'Reminders and notifications',
     body: [
       'Reminders are scheduled as notifications on your own device. Signing out removes them.',
-      'Push notifications for new messages and household updates are delivered through Expo’s push service and Apple or Google. By default they show the sender and a preview of the message; you can turn previews or chat notifications off in Settings › Notification preferences. Signing out stops pushes to that phone.',
+      'Push notifications for new messages and household updates are delivered through Expo’s push service and Apple or Google. Because messages are end-to-end encrypted, a push shows who sent it but never the message itself; you can turn chat notifications off in Settings › Notification preferences. Signing out stops pushes to that phone.',
     ],
   },
   {

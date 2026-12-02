@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { File, Paths } from 'expo-file-system';
+
+import { getKeyState, keysReady, openFile, openRow, openRows, sealFields, sealFile } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { Json } from '@/lib/database.types';
 import type { Conversation, Message } from '@/lib/models';
@@ -34,28 +37,53 @@ export function attachmentPath(conversationId: string, mimeType: string, id: str
   return `${conversationId}/${id}.${ext}`;
 }
 
-async function uploadAttachment(conversationId: string, a: Attachment): Promise<string> {
-  const bytes = await (await fetch(a.uri)).arrayBuffer();
-  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('That file is too large to send (10 MB limit).');
+/** Encrypts the file on the phone and uploads only ciphertext. Returns the path and key version. */
+async function uploadAttachment(conversationId: string, a: Attachment): Promise<{ path: string; version: number }> {
+  const plain = new Uint8Array(await (await fetch(a.uri)).arrayBuffer());
+  if (plain.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('That file is too large to send (10 MB limit).');
+  const sealed = sealFile(plain);
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const path = attachmentPath(conversationId, a.mimeType, id);
-  const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, bytes, { contentType: a.mimeType, upsert: false });
+  const { error } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(path, sealed.bytes, { contentType: 'application/octet-stream', upsert: false });
   if (error) throw error;
-  return path;
+  return { path, version: sealed.version };
 }
 
-/** Short-lived signed URL for a private attachment; cached by React Query. */
-export function useAttachmentUrl(path: string | null) {
+/**
+ * Local file URI for an attachment. Encrypted attachments are downloaded,
+ * decrypted on the phone and kept in the app's cache folder; older ones
+ * (sent before encryption) use a short-lived signed URL.
+ */
+export function useAttachmentUrl(path: string | null, keyVersion?: number | null) {
   return useQuery({
-    queryKey: ['attachment', path],
+    queryKey: ['attachment', path, keyVersion ?? null],
     enabled: !!path && !path.startsWith('local:'),
     staleTime: 50 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(path!, 60 * 60);
+      if (!keyVersion) {
+        const { data, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(path!, 60 * 60);
+        if (error) throw error;
+        return data.signedUrl;
+      }
+      const file = new File(Paths.cache, `m-${path!.replace(/[^A-Za-z0-9.-]/g, '_')}`);
+      if (file.exists) return file.uri;
+      await keysReady();
+      const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path!);
       if (error) throw error;
-      return data.signedUrl;
+      const plain = openFile(new Uint8Array(await data.arrayBuffer()), keyVersion);
+      file.create({ overwrite: true });
+      file.write(plain);
+      return file.uri;
     },
   });
+}
+
+/** Key version an attachment was encrypted with (stored with its metadata), if any. */
+export function attachmentKeyVersion(meta: unknown): number | null {
+  const v = (meta as { e2ee?: unknown } | null)?.e2ee;
+  return typeof v === 'number' ? v : null;
 }
 
 /** Read state for one of my messages: who else has read up to it. */
@@ -94,6 +122,7 @@ export function useConversations(householdId: string, userId: string) {
   return useQuery({
     queryKey: ['conversations', householdId],
     queryFn: async () => {
+      await keysReady(householdId);
       const rows = unwrap(
         await supabase
           .from('conversations')
@@ -115,7 +144,7 @@ export function useConversations(householdId: string, userId: string) {
                 .order('created_at', { ascending: false })
                 .limit(1),
             );
-            latest.set(id, m[0] ?? null);
+            latest.set(id, m[0] ? openRow('messages', m[0], householdId) : null);
           }),
         );
       }
@@ -151,15 +180,20 @@ export function useConversation(id: string | null) {
 export function useMessages(conversationId: string) {
   return useQuery({
     queryKey: ['messages', conversationId],
-    queryFn: async () =>
-      unwrap(
-        await supabase
-          .from('messages')
-          .select('*')
-          .eq('conversation_id', conversationId)
-          .order('created_at', { ascending: false })
-          .limit(MESSAGE_PAGE),
-      ),
+    queryFn: async () => {
+      await keysReady();
+      return openRows(
+        'messages',
+        unwrap(
+          await supabase
+            .from('messages')
+            .select('*')
+            .eq('conversation_id', conversationId)
+            .order('created_at', { ascending: false })
+            .limit(MESSAGE_PAGE),
+        ),
+      );
+    },
   });
 }
 
@@ -187,25 +221,30 @@ export function useMessageMutations(conversationId: string, userId: string) {
   return {
     send: useMutation({
       mutationFn: async (input: SendInput) => {
+        if (!getKeyState().activeHousehold) throw new Error('No household selected');
         let attachment_path: string | null = null;
+        let keyVersion: number | null = null;
         if (input.attachment) {
-          attachment_path = await uploadAttachment(conversationId, input.attachment);
+          ({ path: attachment_path, version: keyVersion } = await uploadAttachment(conversationId, input.attachment));
         }
         try {
-          return unwrap(
+          const row = unwrap(
             await supabase
               .from('messages')
-              .insert({
-                conversation_id: conversationId,
-                body: input.body?.trim() || null,
-                reply_to: input.replyTo ?? null,
-                attachment_path,
-                attachment_kind: input.attachment?.kind ?? null,
-                attachment_meta: (input.attachment?.meta ?? null) as Json,
-              })
+              .insert(
+                sealFields('messages', {
+                  conversation_id: conversationId,
+                  body: input.body?.trim() || null,
+                  reply_to: input.replyTo ?? null,
+                  attachment_path,
+                  attachment_kind: input.attachment?.kind ?? null,
+                  attachment_meta: (input.attachment ? { ...input.attachment.meta, e2ee: keyVersion } : null) as Json,
+                }),
+              )
               .select('*')
               .single(),
           );
+          return openRow('messages', row);
         } catch (e) {
           // Don't leave an orphaned upload behind if the message failed.
           if (attachment_path) await supabase.storage.from(MEDIA_BUCKET).remove([attachment_path]);

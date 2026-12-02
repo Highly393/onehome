@@ -3,11 +3,12 @@ import * as Location from 'expo-location';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
+import { keysReady, openJson, sealJson } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { MemberLocation } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
-import { placeLabel } from './format';
+import { placeLabel, shareablePosition, type SealedPosition } from './format';
 
 const key = (householdId: string) => ['locations', householdId];
 
@@ -32,8 +33,17 @@ export function useFamilyLocations(householdId: string) {
 function useLocationsQuery(householdId: string, refetchInterval?: number) {
   return useQuery({
     queryKey: key(householdId),
-    queryFn: async () =>
-      unwrap(await supabase.from('member_locations').select('*').eq('household_id', householdId).order('updated_at', { ascending: false })) as MemberLocation[],
+    queryFn: async () => {
+      await keysReady(householdId);
+      const rows = unwrap(
+        await supabase.from('member_locations').select('*').eq('household_id', householdId).order('updated_at', { ascending: false }),
+      ) as MemberLocation[];
+      // Coordinates travel sealed; anything we can't open isn't shown.
+      return rows.flatMap((r) => {
+        const pos = r.sealed ? openJson<SealedPosition>(LOCATION_CTX, r.sealed, householdId) : null;
+        return pos ? [{ ...r, ...pos }] : [];
+      });
+    },
     refetchInterval,
   });
 }
@@ -50,6 +60,8 @@ async function readPosition(ask: boolean) {
   return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
 }
 
+const LOCATION_CTX = 'member_locations.sealed';
+
 async function upsertPosition(householdId: string, userId: string, precise: boolean, pos: Location.LocationObject) {
   let place: string | null = null;
   try {
@@ -64,12 +76,10 @@ async function upsertPosition(householdId: string, userId: string, precise: bool
       .upsert({
         household_id: householdId,
         user_id: userId,
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-        accuracy_m: pos.coords.accuracy ?? null,
+        latitude: 0,
+        longitude: 0,
         precise,
-        // An approximate share keeps the street-level name on the phone too.
-        place: precise ? place : (place?.split(', ').slice(-1)[0] ?? null),
+        sealed: sealJson(LOCATION_CTX, shareablePosition(pos.coords, precise, place), householdId),
       })
       .select('user_id'),
   );
