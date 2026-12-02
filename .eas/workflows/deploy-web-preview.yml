@@ -16,4 +16,5 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: 'https://rdzxjiodeevqrmqdiblr.supabase.co'
       EXPO_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_cVyzC2tsvav4bNEn5QSwxw_RUEjoLdM'
     params:
-      prod: false
+      # A stable address (onehome.expo.app) that anyone can open.
+      prod: true
