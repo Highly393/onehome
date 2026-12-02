@@ -1,0 +1,15 @@
+name: Publish design preview
+
+# Publishes the design-dots branch to its own update branch, so it can be
+# opened in Expo Go without changing the app the family uses (main).
+on:
+  push:
+    branches: ['design-dots']
+
+jobs:
+  publish_preview:
+    name: Publish preview
+    type: update
+    params:
+      branch: design-preview
+      message: ${{ github.commit_message || 'Design preview' }}
