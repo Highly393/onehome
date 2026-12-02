@@ -52,7 +52,8 @@ export default function TasksScreen() {
         word: 'Tasks',
         color: pastel.butter,
         icon: 'checkmark-done',
-        sub: filter === 'done' ? 'Done and dusted' : tasks.data ? `${tasks.data.length} to do` : household.name,
+        sub: filter === 'done' ? 'Done and dusted' : household.name,
+        stat: filter !== 'done' && tasks.data ? { value: tasks.data.length, label: 'to do' } : undefined,
         actions: can.createTask(household.role) ? (
           <HeroButton icon="add" label="New task" onPress={() => router.push('/task/edit')} testID="tasks-add" color={pastelInk.butter} />
         ) : null,

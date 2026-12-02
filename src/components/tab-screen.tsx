@@ -5,7 +5,7 @@ import { RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } fro
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, PressableScale, Text, type IconName } from '@/components/ui';
+import { Blob, DotField, DotMatrix, Icon, PressableScale, Text, type IconName } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
 import { softInk } from '@/theme/tokens';
@@ -39,6 +39,8 @@ export interface TabHero {
   actions?: ReactNode;
   /** A small control on the left of the top row. */
   left?: ReactNode;
+  /** A number shown as an LED readout beside the word, e.g. open tasks. */
+  stat?: { value: number | string; label: string };
 }
 
 const drift = {
@@ -94,6 +96,8 @@ export function TabScreen({
       {/* Colour above the hero, so pulling down never shows a gap. */}
       <View style={[styles.bounce, { backgroundColor: hero.color }]} />
       <View style={{ backgroundColor: hero.color, paddingTop: insets.top + 8, paddingHorizontal: spacing.xl, paddingBottom: 40, overflow: 'hidden' }}>
+        <DotField color="rgba(255,255,255,0.22)" pitch={13} dot={2.2} />
+        <Blob size={190} color="rgba(255,255,255,0.16)" secondColor="rgba(255,255,255,0.1)" style={styles.cornerBlob} />
         <Animated.View
           pointerEvents="none"
           style={[
@@ -119,6 +123,14 @@ export function TabScreen({
           style={[{ color: '#FFFFFF', fontWeight: '700', fontSize: size, lineHeight: size * 1.08, letterSpacing: -size * 0.03, marginTop: 14, marginLeft: -2 }, softInk]}>
           {hero.word}
         </Text>
+        {hero.stat !== undefined ? (
+          <View style={styles.statRow}>
+            <DotMatrix text={String(hero.stat.value)} dot={5} gap={1.6} color="#FFFFFF" dimColor="rgba(255,255,255,0.1)" label={`${hero.stat.value} ${hero.stat.label}`} />
+            <Text variant="overline" style={[{ color: '#FFFFFF', opacity: 0.9 }, softInk]}>
+              {hero.stat.label}
+            </Text>
+          </View>
+        ) : null}
       </View>
       <View style={[styles.sheet, { backgroundColor: colors.background, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
     </ScrollView>
@@ -156,6 +168,8 @@ export function HeaderButton({ icon, label, onPress, testID }: { icon: IconName;
 const styles = StyleSheet.create({
   bounce: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000 },
   cornerIcon: { position: 'absolute', right: -24, bottom: -6 },
+  cornerBlob: { position: 'absolute', right: -40, bottom: -30 },
+  statRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   topRow: { flexDirection: 'row', alignItems: 'center', minHeight: 42 },
   sheet: { marginTop: -26, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: 'continuous' },
   heroButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(60,40,80,0.16)' },

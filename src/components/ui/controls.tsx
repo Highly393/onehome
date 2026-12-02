@@ -7,6 +7,7 @@ import { motion } from '@/theme/tokens';
 
 import { useTheme } from '@/theme/theme-provider';
 
+import { DotRule } from './dots';
 import { Icon, type IconName } from './icon';
 import { PressableScale } from './pressable-scale';
 import { Text } from './text';
@@ -250,6 +251,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
       <Text variant="title" accessibilityRole="header" style={{ fontSize: 20, lineHeight: 25 }}>
         {title}
       </Text>
+      <DotRule style={{ flex: 1, marginHorizontal: 12, marginTop: 3 }} />
       {action && onAction ? (
         <PressableScale onPress={onAction} hitSlop={10} accessibilityLabel={action}>
           <Text tone="primary">{action}</Text>
@@ -273,5 +275,5 @@ const styles = StyleSheet.create({
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 10 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
 });
