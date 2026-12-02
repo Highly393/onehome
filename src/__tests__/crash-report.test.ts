@@ -1,7 +1,7 @@
+import { scrub } from '@/lib/crash-report';
+
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '1.0.0' } } }));
-
-import { scrub } from '@/lib/crash-report';
 
 describe('crash report scrubbing', () => {
   it('removes email addresses', () => {
