@@ -123,6 +123,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"crash_reports": {
+                  Row: {
+                    "app_version": string | null,"created_at": string,"fatal": boolean,"id": number,"message": string,"platform": string,"screen": string | null,"stack": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "app_version"?: string | null,"created_at"?: string,"fatal"?: boolean,"id"?: never,"message": string,"platform": string,"screen"?: string | null,"stack"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "app_version"?: string | null,"created_at"?: string,"fatal"?: boolean,"id"?: never,"message"?: string,"platform"?: string,"screen"?: string | null,"stack"?: string | null,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"event_members": {
                   Row: {
                     "event_id": string,"household_id": string,"user_id": string

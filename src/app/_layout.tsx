@@ -1,6 +1,6 @@
 import { QueryClient, focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider, usePathname } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -16,12 +16,14 @@ import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
 import { HouseholdProvider, useHousehold } from '@/features/household/household-provider';
 import { configureNotifications } from '@/features/reminders/local-notifications';
 import { AppLockProvider } from '@/features/security/app-lock';
+import { installCrashReporting, setCrashScreen } from '@/lib/crash-report';
 import { CACHE_MAX_AGE, CACHE_VERSION, queryPersister, shouldPersist } from '@/lib/query-cache';
 import { FONT_FILES } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureNotifications();
+installCrashReporting();
 
 // Refetch when the app returns to the foreground.
 focusManager.setEventListener((handleFocus) => {
@@ -66,6 +68,8 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
+  const pathname = usePathname();
+  useEffect(() => setCrashScreen(pathname), [pathname]);
   const { session, initializing, profile, profileLoading, recovering } = useAuth();
   const { households, loading: householdsLoading } = useHousehold();
   const theme = useTheme();

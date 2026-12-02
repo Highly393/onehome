@@ -53,6 +53,12 @@ Limits worth knowing:
 - The offline cache on the phone holds decrypted content (protected by the OS sandbox, device encryption and the optional app lock).
 - Web previews keep the private key in browser storage; the phone apps use the keychain/keystore.
 
+## Crash reports and backups
+
+- **Crash reports.** When the app hits an unexpected error it saves a short note (error text, code location, screen path, platform, app version) to the `crash_reports` table in our own database. No third-party service. Emails, long tokens and encrypted values are scrubbed before sending, and family content is never in a report because it only exists decrypted on the phone. People can file reports but nobody can read them through the app; they're read in the Supabase dashboard. They're rate limited, deleted after 30 days and deleted with the account.
+- **Backups.** Supabase's free plan has no restorable backups, so `scripts/backup-db.sh` saves schema and data to a folder on the owner's own computer (`~/onehome-backups`, newest 8 kept). Nothing is uploaded anywhere. Run it weekly and before any migration.
+- **Dependencies.** `npm audit` reports 0 known vulnerabilities; two transitive packages (`glob`, `minimatch`) are pinned through `overrides` in package.json.
+
 ## Roles
 
 | Role | Can do |
