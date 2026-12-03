@@ -106,6 +106,7 @@ export default function CalendarScreen() {
         actions: (
           <>
             <HeroPill label="Today" onPress={goToday} color={pastelInk.lilac} />
+            {can.createEvent(household.role) ? <HeroButton icon="scan" label="Snap a document" onPress={() => router.push('/scan')} testID="calendar-scan" color={pastelInk.lilac} /> : null}
             {can.createEvent(household.role) ? <HeroButton icon="add" label="New event" onPress={newEvent} testID="calendar-add" color={pastelInk.lilac} /> : null}
           </>
         ),
