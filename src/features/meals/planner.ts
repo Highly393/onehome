@@ -213,3 +213,18 @@ export function combineRules(shares: Omit<FoodRules, 'members' | 'profiles'>[], 
     cuisines: u(shares.map((s) => s.cuisines ?? [])),
   };
 }
+
+/**
+ * A few different dishes that suit everyone for one meal, to open a family
+ * vote with. Favours health needs and liked cuisines, skips `avoid`.
+ */
+export function ideasFor(slot: Slot, rules: FoodRules, avoid: string[], seed: string, count = 3): string[] {
+  const rand = rng(seed);
+  const pool = candidates(rules, slot);
+  const fresh = pool.filter((r) => !avoid.includes(r.id));
+  return (fresh.length >= count ? fresh : pool)
+    .map((r) => ({ r, s: score(r, rules) + rand() * 6 }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, count)
+    .map(({ r }) => r.id);
+}

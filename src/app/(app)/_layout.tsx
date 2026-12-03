@@ -74,6 +74,7 @@ export default function AppLayout() {
         <Stack.Screen name="meals/profile" options={{ title: 'Your food profile', presentation: 'modal' }} />
         <Stack.Screen name="meals/recipe/[id]" options={{ title: '' }} />
         <Stack.Screen name="meals/shop" options={{ title: 'Shopping', presentation: 'modal' }} />
+        <Stack.Screen name="meals/vote" options={{ title: 'Family vote' }} />
         <Stack.Screen name="news" options={{ title: 'News' }} />
         <Stack.Screen name="weather" options={{ title: 'Weather' }} />
         <Stack.Screen name="family-map" options={{ title: 'Family map' }} />

@@ -8,6 +8,9 @@ const TABLE_KEYS: Record<string, string[]> = {
   events: ['events', 'dashboard', 'activity'],
   shopping_items: ['items', 'lists', 'dashboard'],
   announcements: ['announcements', 'dashboard', 'activity'],
+  meal_plans: ['meal-plan', 'meal-today', 'meal-votes'],
+  meal_options: ['meal-votes'],
+  meal_votes: ['meal-votes'],
 };
 
 /**
