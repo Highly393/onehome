@@ -15,6 +15,7 @@ const KIND_ICON: Record<string, IconName> = {
   announcement: 'megaphone-outline',
   reminder: 'alarm-outline',
   member: 'person-add-outline',
+  memory: 'images-outline',
 };
 
 export default function Notifications() {

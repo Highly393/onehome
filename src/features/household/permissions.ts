@@ -30,6 +30,8 @@ export const can = {
   recordWeight: (r?: Role | null) => !!r && r !== 'child' && r !== 'teen',
   /** Children get a calmer app: no news feed. */
   readNews: (r?: Role | null) => !!r && r !== 'child',
+  /** Family memories are for family: everyone except helpers can see and share them. */
+  shareMemories: (r?: Role | null) => !!r && r !== 'helper',
 };
 
 export const roleLabels: Record<Role, string> = {
