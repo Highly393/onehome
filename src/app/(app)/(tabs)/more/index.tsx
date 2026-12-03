@@ -87,7 +87,9 @@ export default function MoreScreen() {
         <Divider inset={INSET} />
         <ListRow icon="notifications" tile={tileColors.pink} title="Notifications" onPress={() => router.push('/notifications')} right={badge(counts.data?.unread_notifications)} />
         <Divider inset={INSET} />
-        <ListRow icon="sparkles" tile={tileColors.purple} title="OneHome AI" subtitle="Coming later · not yet active" onPress={() => router.push('/assistant')} />
+        <ListRow icon="scan" tile={tileColors.purple} title="Snap a document" subtitle="Letters and bills into dates and to-dos, read on your phone" onPress={() => router.push('/scan')} />
+        <Divider inset={INSET} />
+        <ListRow icon="sparkles" tile={tileColors.purple} title="OneHome AI" subtitle="Type or say what you need · works on your phone" onPress={() => router.push('/assistant')} />
       </Card>
 
       <GroupLabel>Household</GroupLabel>

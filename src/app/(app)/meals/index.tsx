@@ -8,9 +8,10 @@ import { Button, Card, Icon, PressableScale, Screen, Segmented, SkeletonList, Te
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
-import { slotLabels, useFoodProfile, useFoodRules, useMealMutations, useMealPlan } from '@/features/meals/api';
+import { slotLabels, useFoodProfile, useFoodRules, useMealMutations, useMealPlan, useMealVotes } from '@/features/meals/api';
 import { planWeek, rulesSummary, SLOTS, swapFor } from '@/features/meals/planner';
 import { cuisineLabels, RECIPES_BY_ID, type Slot } from '@/features/meals/recipes';
+import { byMeal, myVote, type MealOption } from '@/features/meals/votes';
 import { addDays, dayKey, isSameDay, startOfWeek } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import type { MealPlanRow } from '@/lib/models';
@@ -36,6 +37,7 @@ export default function MealPlanner() {
   const rules = useFoodRules(household.id);
   const mine = useFoodProfile(userId);
   const plan = useMealPlan(household.id, from, to);
+  const votes = useMealVotes(household.id, from, to);
   const { saveMany, setLocked } = useMealMutations(household.id);
   const editable = can.planMeals(household.role);
   const servings = Math.max(household.members.length, 1);
@@ -46,6 +48,21 @@ export default function MealPlanner() {
     return m;
   }, [plan.data]);
   const planned = plan.data?.length ?? 0;
+  const ideas = useMemo(() => byMeal(votes.data ?? []), [votes.data]);
+  // Open votes this week, in day and meal order.
+  const openVotes = useMemo(
+    () =>
+      [...ideas.entries()]
+        .map(([k, opts]) => ({ k, day: opts[0]!.day, slot: opts[0]!.slot, opts }))
+        .sort((a, b) => a.day.localeCompare(b.day) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)),
+    [ideas],
+  );
+  const openVote = (day: string, slot: Slot) => {
+    haptics.light();
+    router.push({ pathname: '/meals/vote', params: { day, slot } });
+  };
+  // "Ask the family" opens tonight's dinner, or the first dinner of next week.
+  const askDay = week === 'this' ? dayKey(new Date()) : from;
 
   const generate = () => {
     if (!rules.data) return;
@@ -77,7 +94,7 @@ export default function MealPlanner() {
   };
 
   return (
-    <Screen onRefresh={() => (plan.refetch(), rules.refetch())} refreshing={plan.isRefetching}>
+    <Screen onRefresh={() => (plan.refetch(), rules.refetch(), votes.refetch())} refreshing={plan.isRefetching}>
       <Stack.Screen
         options={{
           title: 'Meal plan',
@@ -115,9 +132,43 @@ export default function MealPlanner() {
         ) : null}
       </Card>
 
-      {editable ? (
-        <Button label={planned ? 'Refresh unlocked meals' : 'Plan my week'} icon="sparkles" onPress={generate} loading={saveMany.isPending} disabled={!rules.data} testID="meals-generate" />
+      {openVotes.length ? (
+        <Card padded={false}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
+            <View style={[styles.tile, { backgroundColor: colors.primary }]}>
+              <Icon name="hand-left" size={16} color="#FFFFFF" />
+            </View>
+            <Text variant="heading" style={{ flex: 1 }}>
+              Family votes
+            </Text>
+          </View>
+          {openVotes.map(({ k, day, slot, opts }) => (
+            <VoteRow key={k} day={day} slot={slot} options={opts} userId={userId} onPress={() => openVote(day, slot)} />
+          ))}
+        </Card>
       ) : null}
+
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        {editable ? (
+          <Button
+            label={planned ? 'Refresh unlocked' : 'Plan my week'}
+            icon="sparkles"
+            onPress={generate}
+            loading={saveMany.isPending}
+            disabled={!rules.data}
+            style={{ flex: 1 }}
+            testID="meals-generate"
+          />
+        ) : null}
+        <Button
+          label="Ask the family"
+          icon="hand-left-outline"
+          variant="secondary"
+          onPress={() => openVote(askDay, 'dinner')}
+          style={{ flex: 1 }}
+          testID="meals-ask-family"
+        />
+      </View>
 
       {plan.isPending ? (
         <SkeletonList rows={4} />
@@ -141,6 +192,8 @@ export default function MealPlanner() {
                     key={slot}
                     slot={slot}
                     row={byKey.get(`${k}|${slot}`)}
+                    ideas={ideas.get(`${k}|${slot}`)?.length ?? 0}
+                    onVote={() => openVote(k, slot)}
                     first={si === 0}
                     editable={editable}
                     onSwap={() => swap(k, slot)}
@@ -173,9 +226,39 @@ export default function MealPlanner() {
   );
 }
 
+function VoteRow({ day, slot, options, userId, onPress }: { day: string; slot: Slot; options: MealOption[]; userId: string; onPress: () => void }) {
+  const { colors, spacing } = useTheme();
+  const date = new Date(`${day}T12:00:00`);
+  const voted = options.some((o) => myVote(o, userId) !== null);
+  const label = `${isSameDay(date, new Date()) ? 'Today' : date.toLocaleDateString(undefined, { weekday: 'long' })} ${slotLabels[slot].toLowerCase()}`;
+  return (
+    <PressableScale
+      onPress={onPress}
+      scaleTo={0.98}
+      accessibilityLabel={`${label}, ${options.length} ideas, ${voted ? 'you voted' : 'your turn to vote'}`}
+      style={[styles.row, { paddingHorizontal: spacing.lg }]}>
+      <Icon name={SLOT_ICONS[slot]} size={16} color={colors.textMuted} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text variant="bodyStrong">{label}</Text>
+        <Text variant="caption" tone="textSecondary">
+          {options.length} {options.length === 1 ? 'idea' : 'ideas'}
+        </Text>
+      </View>
+      <View style={[styles.pill, { backgroundColor: voted ? colors.surfaceAlt : colors.primary }]}>
+        <Text variant="caption" style={{ fontWeight: '700', color: voted ? colors.textSecondary : colors.onPrimary }}>
+          {voted ? 'Voted' : 'Your turn'}
+        </Text>
+      </View>
+      <Icon name="chevron-forward" size={16} color={colors.textMuted} />
+    </PressableScale>
+  );
+}
+
 function MealRow({
   slot,
   row,
+  ideas,
+  onVote,
   first,
   editable,
   onSwap,
@@ -183,6 +266,8 @@ function MealRow({
 }: {
   slot: Slot;
   row?: MealPlanRow;
+  ideas: number;
+  onVote: () => void;
   first: boolean;
   editable: boolean;
   onSwap: () => void;
@@ -214,8 +299,17 @@ function MealRow({
           ) : null}
         </View>
       </PressableScale>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        <PressableScale onPress={onVote} hitSlop={6} scaleTo={0.85} accessibilityLabel={ideas ? `Family vote, ${ideas} ideas` : 'Ask the family to vote'} style={styles.iconBtn}>
+          <Icon name={ideas ? 'hand-left' : 'hand-left-outline'} size={18} color={ideas ? colors.primary : colors.textMuted} />
+          {ideas ? (
+            <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+              <Text style={{ color: colors.onPrimary, fontSize: 10, fontWeight: '700' }}>{ideas}</Text>
+            </View>
+          ) : null}
+        </PressableScale>
       {editable ? (
-        <View style={{ flexDirection: 'row', gap: 4 }}>
+        <>
           {row ? (
             <PressableScale onPress={() => onLock(row)} hitSlop={6} scaleTo={0.85} accessibilityLabel={row.locked ? 'Unlock this meal' : 'Keep this meal'} style={styles.iconBtn}>
               <Icon name={row.locked ? 'lock-closed' : 'lock-open-outline'} size={17} color={row.locked ? colors.primary : colors.textMuted} />
@@ -226,8 +320,9 @@ function MealRow({
               <Icon name={row ? 'shuffle' : 'add-circle-outline'} size={19} color={colors.primary} />
             </PressableScale>
           ) : null}
-        </View>
+        </>
       ) : null}
+      </View>
     </View>
   );
 }
@@ -236,4 +331,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
   tile: { width: 30, height: 30, borderRadius: 8, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  badge: { position: 'absolute', top: 2, right: 2, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
 });

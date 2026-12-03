@@ -363,6 +363,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"meal_options": {
+                  Row: {
+                    "created_at": string,"day": string,"household_id": string,"id": string,"recipe_id": string,"slot": string,"suggested_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"day": string,"household_id": string,"id"?: string,"recipe_id": string,"slot": string,"suggested_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"day"?: string,"household_id"?: string,"id"?: string,"recipe_id"?: string,"slot"?: string,"suggested_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "meal_options_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"meal_plans": {
                   Row: {
                     "created_by": string | null,"day": string,"household_id": string,"id": string,"locked": boolean,"recipe_id": string,"servings": number,"slot": string,"updated_at": string
@@ -380,6 +400,32 @@ isOneToOne: false
       columns: ["household_id"]
 isOneToOne: false
       referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"meal_votes": {
+                  Row: {
+                    "created_at": string,"household_id": string,"option_id": string,"user_id": string,"vote": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"household_id": string,"option_id": string,"user_id"?: string,"vote": number
+                  }
+                  Update: {
+                    "created_at"?: string,"household_id"?: string,"option_id"?: string,"user_id"?: string,"vote"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "meal_votes_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "meal_votes_option_id_fkey"
+      columns: ["option_id"]
+isOneToOne: false
+      referencedRelation: "meal_options"
       referencedColumns: ["id"]
     }
                   ]
@@ -829,6 +875,9 @@ isOneToOne: false
                            },
 "settle_claim":
 { Args: { "p_action": string,"p_claim": string }; Returns: undefined
+                           },
+"settle_meal_vote":
+{ Args: { "p_option": string,"p_pick"?: boolean }; Returns: string
                            },
 "start_direct_conversation":
 { Args: { "p_household": string,"p_other": string }; Returns: string
