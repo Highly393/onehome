@@ -2,7 +2,7 @@
   "expo": {
     "name": "OneHome",
     "slug": "onehome",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "onehome",
@@ -69,7 +69,11 @@
         {
           "microphonePermission": "OneHome uses the microphone to record voice messages for your family chat and to hear requests you speak to OneHome AI.",
           "speechRecognitionPermission": "OneHome AI turns what you say into text on your phone. Your voice is not sent to Apple, Google or any AI company.",
-          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox", "com.google.android.tts", "com.google.android.as"]
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts",
+            "com.google.android.as"
+          ]
         }
       ],
       [
@@ -100,7 +104,7 @@
       "supabasePublishableKey": "sb_publishable_cVyzC2tsvav4bNEn5QSwxw_RUEjoLdM"
     },
     "runtimeVersion": {
-      "policy": "sdkVersion"
+      "policy": "appVersion"
     },
     "updates": {
       "url": "https://u.expo.dev/aee99eb6-f4a4-4faa-a5f8-a0af27e20ca6"
