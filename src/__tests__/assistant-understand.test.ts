@@ -394,3 +394,26 @@ describe('more phrasing', () => {
     expect(as(u("Add call the plumber to Omar's tasks for Friday"), 'task').draft).toMatchObject({ title: 'Call the plumber', assigneeId: 'omar', dueAt: at(2026, 12, 4, 23, 59) });
   });
 });
+
+describe('everyday sentences', () => {
+  it('reads "I have …" as my event', () => {
+    const e = as(u('I have a dentist appointment tomorrow at 3pm'), 'event');
+    expect(e.draft).toMatchObject({ title: 'Dentist appointment', memberIds: ['sara'], start: at(2026, 12, 4, 15) });
+  });
+
+  it('reads "<name> has …" as their event', () => {
+    const e = as(u('Omar has football on Saturday at 10am'), 'event');
+    expect(e.draft).toMatchObject({ title: 'Football', memberIds: ['omar'], start: at(2026, 12, 5, 10) });
+  });
+
+  it('reads "we are going to …"', () => {
+    const e = as(u("We're going to the zoo on Sunday"), 'event');
+    expect(e.draft).toMatchObject({ title: 'Going to the zoo', start: at(2026, 12, 6), allDay: true });
+  });
+
+  it('reads iOS dictation style times', () => {
+    expect(as(u('Dentist tomorrow at 5:00 PM'), 'event').draft.start).toEqual(at(2026, 12, 4, 17));
+    expect(as(u('Dentist tomorrow at 5 p.m.'), 'event').draft.start).toEqual(at(2026, 12, 4, 17));
+    expect(as(u("Dentist tomorrow at 5 o'clock"), 'event').draft.start).toEqual(at(2026, 12, 4, 17));
+  });
+});

@@ -254,9 +254,27 @@ function buildEvent(body: string, ctx: Context, opts: { titleHint?: string } = {
     .replace(/^(?:a|an)\s+/i, '')
     .replace(/\s+(?:to|in|on|into)\s+(?:the|my|our)\s+(?:family\s+)?calendar\b/i, '')
     .replace(/\s+(?:in|on)\s+(?:the\s+)?(?:family\s+)?calendar\b/i, '');
+  // "I have a dentist appointment", "We're going to the zoo", "Omar has football": the people go to the event.
+  const extraIds: string[] = [];
+  const who = /^(i|we|i've|we've|i'm|we're|i am|we are)\s+(?:have\s+got|have|got|has|'ve\s+got)?\s*(?:a|an)?\s+/i.exec(raw);
+  const going = /^(?:i'm|we're|i\s+am|we\s+are)\s+(?=going\b)/i.exec(raw);
+  if (going) {
+    if (/^i/i.test(going[0])) extraIds.push(ctx.selfId);
+    raw = raw.slice(going[0].length);
+  } else if (who && /\b(have|got|has)\b/i.test(who[0])) {
+    if (/^i/i.test(who[1]!)) extraIds.push(ctx.selfId);
+    raw = raw.slice(who[0].length);
+  } else {
+    const named = /^(\w+(?:\s+\w+)?)\s+(?:has|have|has\s+got|is\s+going\s+to|is\s+at|is\s+doing)\s+(?:a\s+|an\s+|his\s+|her\s+|their\s+)?/i.exec(raw);
+    const hit = named ? findMembers(named[1]!, ctx.members)[0] : undefined;
+    if (hit && named![1]!.split(/\s+/).length <= 2 && findMembers(named![1]!, ctx.members).length === 1) {
+      extraIds.push(hit.id);
+      raw = raw.slice(named![0].length);
+    }
+  }
   const everyone = EVERYONE.test(raw);
   raw = raw.replace(EVERYONE, ' ').replace(/\s+for\s+(?=\s*$)/, ' ');
-  const hits = findMembers(raw, ctx.members);
+  const hits = [...extraIds.map((id) => ({ id, start: -1, end: -1 })), ...findMembers(raw, ctx.members).filter((h) => !extraIds.includes(h.id))];
   let memberIds = everyone ? ctx.members.map((m) => m.id) : hits.map((h) => h.id);
   if (!everyone && /(?<![\w'])(my|i|me)(?![\w'])/i.test(raw) && !memberIds.includes(ctx.selfId)) memberIds = [ctx.selfId, ...memberIds];
   // "is" left over from "Layla's birthday is on 5 March".
