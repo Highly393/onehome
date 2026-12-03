@@ -68,15 +68,34 @@ export function useAttachmentUrl(path: string | null, keyVersion?: number | null
         return data.signedUrl;
       }
       const file = new File(Paths.cache, `m-${path!.replace(/[^A-Za-z0-9.-]/g, '_')}`);
-      if (file.exists) return file.uri;
+      // An empty file is left over from an earlier failed save: fetch it again.
+      if (file.exists && file.size > 0) return file.uri;
       await keysReady();
       const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path!);
       if (error) throw error;
-      const plain = openFile(new Uint8Array(await data.arrayBuffer()), keyVersion);
+      const plain = openFile(await blobBytes(data), keyVersion);
       file.create({ overwrite: true });
-      file.write(plain);
+      // write() is async: the image must not load until the bytes are on disk.
+      await file.write(plain);
       return file.uri;
     },
+  });
+}
+
+/**
+ * Bytes of a Blob. React Native's Blob has no arrayBuffer() (that call threw,
+ * so every encrypted photo and voice note failed to open), so this falls
+ * back to FileReader, which React Native does support.
+ */
+export function blobBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof (blob as { arrayBuffer?: unknown }).arrayBuffer === 'function') {
+    return blob.arrayBuffer().then((b) => new Uint8Array(b));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error ?? new Error('Couldn’t read the download.'));
+    reader.readAsArrayBuffer(blob);
   });
 }
 

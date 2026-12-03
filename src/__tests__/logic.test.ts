@@ -213,6 +213,30 @@ describe('chat upgrade helpers', () => {
     expect(() => chat.attachmentPath('conv-1', 'application/x-sh', 'abc')).toThrow();
   });
 
+  it('reads downloaded photos even when Blob has no arrayBuffer (React Native)', async () => {
+    const bytes = new Uint8Array([1, 2, 3, 250]);
+    const RealReader = global.FileReader;
+    class FakeReader {
+      result: ArrayBuffer | null = null;
+      error: Error | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readAsArrayBuffer() {
+        this.result = bytes.slice().buffer;
+        setTimeout(() => this.onload?.(), 0);
+      }
+    }
+    global.FileReader = FakeReader as unknown as typeof FileReader;
+    try {
+      const rnBlob = { size: 4, type: 'application/octet-stream' } as unknown as Blob;
+      expect(Array.from(await chat.blobBytes(rnBlob))).toEqual([1, 2, 3, 250]);
+    } finally {
+      global.FileReader = RealReader;
+    }
+    const webBlob = { arrayBuffer: async () => bytes.slice().buffer } as unknown as Blob;
+    expect(Array.from(await chat.blobBytes(webBlob))).toEqual([1, 2, 3, 250]);
+  });
+
   it('formats voice note durations', () => {
     expect(chat.formatDuration(0)).toBe('0:00');
     expect(chat.formatDuration(65_400)).toBe('1:05');
