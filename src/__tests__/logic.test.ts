@@ -181,7 +181,7 @@ describe('security helpers', () => {
     expect(text).toMatch(/Download your data/);
     expect(text).toMatch(/Children/);
     expect(text).toMatch(/is end-to-end encrypted/);
-    expect(text).toMatch(/recovery key/);
+    expect(text).toMatch(/safe phrase/);
     expect(text).toMatch(/a few things are not encrypted/);
   });
 });
