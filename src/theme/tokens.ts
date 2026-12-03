@@ -109,7 +109,8 @@ export const radius = { sm: 9, md: 13, lg: 20, xl: 28, pill: 999 } as const;
 
 /** Poppins type scale: friendly, round and a little bold. */
 export const typography = {
-  display: { fontSize: 32, lineHeight: 40, fontWeight: '700', letterSpacing: -0.6 },
+  /** Dot-matrix headline (Doto). */
+  display: { fontSize: 36, lineHeight: 40, fontWeight: '700', letterSpacing: 0, fontFamily: 'Doto_900Black' },
   title: { fontSize: 21, lineHeight: 28, fontWeight: '700', letterSpacing: -0.2 },
   heading: { fontSize: 16, lineHeight: 22, fontWeight: '600', letterSpacing: -0.1 },
   body: { fontSize: 15, lineHeight: 21, fontWeight: '400', letterSpacing: 0 },
@@ -145,6 +146,17 @@ export const motion = {
   quick: 180,
   easeOut: [0.23, 1, 0.32, 1] as const,
 } as const;
+
+/**
+ * Each area of the app sits on its own soft colour instead of plain grey.
+ * Light mode: a pale wash of the area's pastel. Dark mode: a deep tinted ink.
+ */
+export function pageTint(pastelColor: string, scheme: ColorScheme): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(pastelColor.slice(i, i + 2), 16));
+  const mix = (c: number, to: number, t: number) => Math.round(c + (to - c) * t);
+  const [mr, mg, mb] = scheme === 'light' ? [r!, g!, b!].map((c) => mix(c, 255, 0.72)) : [r!, g!, b!].map((c) => mix(c, 8, 0.86));
+  return `#${[mr, mg, mb].map((c) => c!.toString(16).padStart(2, '0')).join('')}`;
+}
 
 export type TypographyVariant = keyof typeof typography;
 

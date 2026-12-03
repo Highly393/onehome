@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { HeroButton, TabScreen } from '@/components/tab-screen';
-import { Button, Card, Chip, EmptyState, Icon, QueryState, Text, TextField, useToast } from '@/components/ui';
+import { Button, Card, Chip, DotMeter, EmptyState, Icon, QueryState, Text, TextField, useToast } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { useListMutations, useLists } from '@/features/lists/api';
@@ -46,7 +46,8 @@ export default function ListsScreen() {
         word: 'Lists',
         color: pastel.mint,
         icon: 'cart',
-        sub: lists.data ? `${lists.data.length} ${lists.data.length === 1 ? 'list' : 'lists'} · shared` : 'Shared lists',
+        sub: 'Shared with the family',
+        stat: lists.data ? { value: lists.data.length, label: lists.data.length === 1 ? 'list' : 'lists' } : undefined,
         actions: can.createList(household.role) ? (
           <HeroButton icon={adding ? 'close' : 'add'} label="New list" onPress={() => setAdding((a) => !a)} testID="lists-add" color={pastelInk.mint} />
         ) : null,
@@ -105,9 +106,7 @@ export default function ListsScreen() {
                     )}
                   </View>
                   {l.total ? (
-                    <View style={{ height: 5, backgroundColor: colors.surfaceAlt, borderRadius: 3, overflow: 'hidden' }}>
-                      <View style={{ width: `${Math.round(progress * 100)}%`, height: 5, borderRadius: 3, backgroundColor: progress === 1 ? '#34C759' : meta.tile }} />
-                    </View>
+                    <DotMeter value={progress} color={progress === 1 ? '#34C759' : meta.tile} dot={5} />
                   ) : null}
                 </Card>
               );

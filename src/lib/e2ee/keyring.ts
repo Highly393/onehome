@@ -35,8 +35,8 @@ interface State {
   households: Map<string, HouseholdKeys>;
   /** Household ids whose key we're waiting for a family member to share. */
   waiting: Set<string>;
-  /** Shown once after a key pair is created so the person can save it. */
-  newRecoveryCode: string | null;
+  /** Each household's family safe phrase once read; null = nobody has set one yet. */
+  safePhrases: Map<string, string | null>;
   error: string | null;
 }
 
@@ -48,7 +48,7 @@ const initial = (): State => ({
   activeHousehold: null,
   households: new Map(),
   waiting: new Set(),
-  newRecoveryCode: null,
+  safePhrases: new Map(),
   error: null,
 });
 
@@ -139,6 +139,7 @@ export const SEALED_FIELDS = {
   messages: ['body'],
   library_items: ['title', 'body', 'url'],
   meal_plans: ['recipe_id'],
+  memories: ['title', 'note', 'place'],
 } as const;
 export type SealedTable = keyof typeof SEALED_FIELDS;
 
@@ -239,7 +240,7 @@ export function openPersonal<T>(context: string, envelope: string): T | null {
 }
 
 // ---------------------------------------------------------------------------
-// Files (chat photos and voice notes)
+// Files (chat photos, voice notes and family memories)
 // ---------------------------------------------------------------------------
 export function sealFile(bytes: Uint8Array, householdId?: string | null): { bytes: Uint8Array; version: number } {
   const { keys } = householdFor(householdId);

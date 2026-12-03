@@ -71,6 +71,12 @@ export default function MoreScreen() {
         <Divider inset={INSET} />
         <ListRow icon="restaurant" tile={tileColors.green} title="Meal planner" subtitle="Indian, healthy and more, fitted to your family" onPress={() => router.push('/meals')} />
         <Divider inset={INSET} />
+        {can.shareMemories(household.role) ? (
+          <>
+            <ListRow icon="images" tile={tileColors.purple} title="Memories" subtitle="Photos from trips and days out, family only" onPress={() => router.push('/memories')} />
+            <Divider inset={INSET} />
+          </>
+        ) : null}
         <ListRow icon="book" tile={tileColors.orange} title="Family library" subtitle="Notes, links and contacts" onPress={() => router.push('/library')} />
         <Divider inset={INSET} />
         <ListRow icon="megaphone" tile={tileColors.red} title="Announcements" onPress={() => router.push('/announcements')} right={badge(counts.data?.unread_announcements)} />

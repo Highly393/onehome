@@ -171,7 +171,7 @@ export function usePreferences(userId: string) {
 export function usePreferencesMutation(userId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: Partial<Record<'tasks' | 'events' | 'announcements' | 'reminders', boolean>>) =>
+    mutationFn: async (patch: Partial<Record<'tasks' | 'events' | 'announcements' | 'reminders' | 'memories', boolean>>) =>
       unwrap(await supabase.from('notification_preferences').upsert({ user_id: userId, ...patch })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['preferences', userId] }),
   });

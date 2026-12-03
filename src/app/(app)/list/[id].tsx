@@ -3,14 +3,13 @@ import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
-import { Avatar, Button, Card, Checkbox, EmptyState, Icon, QueryState, Screen, Text, TextField, useToast, type TextFieldHandle } from '@/components/ui';
+import { Avatar, Button, Card, Checkbox, DotMeter, EmptyState, Icon, QueryState, Screen, Text, TextField, useToast, type TextFieldHandle } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { parseQuickAdd } from '@/features/lists/quick-add';
 import { groupItems, useItemMutations, useItems, useList, useListMutations } from '@/features/lists/api';
 import type { ShoppingItem } from '@/lib/models';
-import { EASE_OUT } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 
 const CATEGORIES = ['Produce', 'Dairy', 'Bakery', 'Meat & fish', 'Pantry', 'Frozen', 'Drinks', 'Household', 'Personal care'];
@@ -200,22 +199,7 @@ function TripProgress({ done, total }: { done: number; total: number }) {
         </Text>
         {complete ? <Icon name="checkmark-circle" size={20} color="#34C759" /> : null}
       </View>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
-        <Animated.View
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            bottom: 0,
-            borderRadius: 3,
-            width: `${total ? Math.round((done / total) * 100) : 0}%`,
-            backgroundColor: complete ? '#34C759' : colors.primary,
-            transitionProperty: ['width', 'backgroundColor'],
-            transitionDuration: 400,
-            transitionTimingFunction: EASE_OUT,
-          }}
-        />
-      </View>
+      <DotMeter value={total ? done / total : 0} color={complete ? '#34C759' : colors.primary} />
     </View>
   );
 }

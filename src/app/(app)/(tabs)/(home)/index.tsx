@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, AvatarStack, Card, Divider, Icon, LiveDot, PressableScale, SectionHeader, Skeleton, Text, type IconName } from '@/components/ui';
+import { Avatar, AvatarStack, Card, Divider, DotField, DotMeter, DotRule, Icon, LiveDot, PressableScale, SectionHeader, Skeleton, Text, type IconName } from '@/components/ui';
 import { KeyWaitingBanner } from '@/features/security/key-keeper';
 import { useAuth, useUserId } from '@/features/auth/auth-provider';
 import { categoryMeta, useEvents } from '@/features/calendar/api';
@@ -32,8 +32,9 @@ import { RECIPES_BY_ID } from '@/features/meals/recipes';
 import { useTasks } from '@/features/tasks/api';
 import { TaskItem } from '@/features/tasks/task-item';
 import { addDays, dayKey, endOfDay, formatDateTime, formatTime, isSameDay, startOfDay, timeAgo } from '@/lib/dates';
-import { EASE_OUT } from '@/theme/motion';
+import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
+import { pageTint, pastel } from '@/theme/tokens';
 import { haptics } from '@/lib/haptics';
 
 const IOS = process.env.EXPO_OS === 'ios';
@@ -109,6 +110,7 @@ export default function Home() {
   const firstName = profile?.display_name.split(' ')[0] ?? '';
   const dateLine = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const note = dayNote(now);
+  const ledDate = `${now.toLocaleDateString('en-GB', { weekday: 'short' })} ${now.getDate()} ${now.toLocaleDateString('en-GB', { month: 'short' })}`.toUpperCase();
 
   // A compact bar fades in once the big greeting has scrolled away.
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
@@ -118,8 +120,10 @@ export default function Home() {
     reduced ? {} : { opacity: interpolate(offset.value, [0, 70], [1, 0], 'clamp'), transform: [{ translateY: interpolate(offset.value, [-80, 0], [16, 0], 'clamp') }] },
   );
 
+  const page = pageTint(pastel.peach, scheme);
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: page }}>
       <Animated.ScrollView
         ref={scrollRef}
         scrollEventThrottle={16}
@@ -135,9 +139,11 @@ export default function Home() {
         {/* Greeting */}
         <Animated.View style={[{ gap: 2 }, greetStyle]}>
           <View style={styles.topRow}>
-            <Text variant="overline" tone="primary" style={{ flex: 1 }}>
-              {dateLine}
-            </Text>
+            <View style={{ flex: 1 }}>
+              <Text accessibilityLabel={dateLine} style={{ color: colors.primary, fontFamily: fonts.dot, fontSize: 19, lineHeight: 22, letterSpacing: 0.5 }}>
+                {ledDate}
+              </Text>
+            </View>
             <BellButton count={counts.data?.unread_notifications ?? 0} />
             <PressableScale onPress={() => router.push('/profile')} accessibilityLabel="Your profile" scaleTo={0.9} hitSlop={6}>
               <Avatar name={profile?.display_name} color={profile?.avatar_color} size={34} />
@@ -275,9 +281,7 @@ export default function Home() {
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           <Card style={{ flex: 1, gap: 4 }} onPress={() => router.push('/lists')} accessibilityLabel="Shopping lists">
             <Icon name="cart" size={20} color={colors.primary} />
-            <Text variant="display" style={{ fontSize: 30, lineHeight: 36, fontVariant: ['tabular-nums'] }}>
-              {counts.data?.open_items ?? '–'}
-            </Text>
+            <Text style={{ fontFamily: fonts.dot, fontSize: 44, lineHeight: 48, color: colors.text, marginTop: 4 }}>{counts.data?.open_items ?? '–'}</Text>
             <Text variant="caption" tone="textSecondary">
               to buy across {lists.data?.length ?? 0} {lists.data?.length === 1 ? 'list' : 'lists'}
             </Text>
@@ -341,8 +345,12 @@ export default function Home() {
         ) : null}
 
         {/* End of feed */}
-        <View style={{ alignItems: 'center', gap: 6, paddingTop: spacing.md }}>
-          <Icon name="home" size={16} color={colors.textMuted} />
+        <View style={{ alignItems: 'center', gap: 10, paddingTop: spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, width: 180 }}>
+            <DotRule style={{ flex: 1 }} />
+            <Icon name="home" size={16} color={colors.textMuted} />
+            <DotRule style={{ flex: 1 }} />
+          </View>
           <Text variant="caption" tone="textMuted">
             That’s everything for now.
           </Text>
@@ -354,7 +362,7 @@ export default function Home() {
         pointerEvents="none"
         style={[
           styles.bar,
-          { paddingTop: insets.top, height: insets.top + 44, backgroundColor: scheme === 'dark' ? 'rgba(18,18,20,0.94)' : 'rgba(249,249,251,0.94)', borderBottomColor: colors.border },
+          { paddingTop: insets.top, height: insets.top + 44, backgroundColor: page, borderBottomColor: colors.border },
           barStyle,
         ]}>
         <Text variant="heading">{household.name}</Text>
@@ -415,6 +423,7 @@ function SkyCard({ now, openTasks, overdue, toBuy }: { now: Date; openTasks?: nu
         gap: spacing.xl,
         boxShadow: '0 10px 30px rgba(0,0,0,0.12)',
       }}>
+      <DotField color="rgba(255,255,255,0.16)" pitch={11} dot={2} />
       {phase === 'night' ? <Stars /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <PressableScale
@@ -511,8 +520,8 @@ function Stars() {
 function SkyStat({ value, label }: { value: number | undefined; label: string }) {
   return (
     <View style={{ alignItems: 'flex-end' }}>
-      <Text style={{ color: '#FFFFFF', fontSize: 22, lineHeight: 26, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value ?? '–'}</Text>
-      <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '500' }}>{label}</Text>
+      <Text style={{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 32, lineHeight: 34 }}>{value ?? '–'}</Text>
+      <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '500' }}>{label}</Text>
     </View>
   );
 }
@@ -538,7 +547,7 @@ function BellButton({ count }: { count: number }) {
 }
 
 function Progress({ done, open }: { done: number; open: number }) {
-  const { colors, radius, spacing } = useTheme();
+  const { colors, spacing } = useTheme();
   const total = done + open;
   const pct = total ? done / total : 0;
   const allClear = open === 0;
@@ -556,25 +565,7 @@ function Progress({ done, open }: { done: number; open: number }) {
               : `${open} open ${open === 1 ? 'task' : 'tasks'}`}
         </Text>
       </View>
-      {total ? (
-        <View style={{ height: 6, backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, overflow: 'hidden' }}>
-          {/* Absolutely positioned and childless, so animating width costs no layout. */}
-          <Animated.View
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: `${Math.round(pct * 100)}%`,
-              backgroundColor: allClear ? '#34C759' : colors.primary,
-              borderRadius: radius.pill,
-              transitionProperty: ['width', 'backgroundColor'],
-              transitionDuration: 450,
-              transitionTimingFunction: EASE_OUT,
-            }}
-          />
-        </View>
-      ) : null}
+      {total ? <DotMeter value={pct} color={allClear ? '#34C759' : colors.primary} /> : null}
     </View>
   );
 }

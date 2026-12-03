@@ -18,6 +18,7 @@ export const can = {
   createEvent: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
   createTask: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
   assignOthers: (r?: Role | null) => !!r && ADULT.includes(r),
+  setSafePhrase: (r?: Role | null) => !!r && ADULT.includes(r),
   createList: (r?: Role | null) => !!r && r !== 'child',
   postAnnouncement: (r?: Role | null) => !!r && ADULT.includes(r),
   householdReminder: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
@@ -30,6 +31,8 @@ export const can = {
   recordWeight: (r?: Role | null) => !!r && r !== 'child' && r !== 'teen',
   /** Children get a calmer app: no news feed. */
   readNews: (r?: Role | null) => !!r && r !== 'child',
+  /** Family memories are for family: everyone except helpers can see and share them. */
+  shareMemories: (r?: Role | null) => !!r && r !== 'helper',
 };
 
 export const roleLabels: Record<Role, string> = {

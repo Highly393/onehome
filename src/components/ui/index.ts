@@ -11,3 +11,6 @@ export { Screen } from './screen';
 export { Text } from './text';
 export { TextField, type TextFieldHandle } from './text-field';
 export { ToastProvider, useToast } from './toast';
+export { Blob } from './blob';
+export { DotField } from './dot-field';
+export { DotMatrix, DotMeter, DotPulse, DotRule, dotMatrixWidth } from './dots';

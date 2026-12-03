@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ActivityIndicator, AppState, ScrollView, View } from 'react-native';
@@ -7,11 +6,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/components/brand';
 import { Button, Card, Icon, Text, TextField } from '@/components/ui';
-import { setRandomSource } from '@/lib/e2ee/crypto';
-import { dismissRecoveryCode, loadIdentity, restoreWithCode, shareWithMissing, startFresh, syncHousehold } from '@/lib/e2ee/keeper';
+import { can } from '@/features/household/permissions';
+import { safePhraseProblem, SAFE_PHRASE_MIN_WORDS, setRandomSource } from '@/lib/e2ee/crypto';
+import {
+  loadIdentity,
+  myBackupKind,
+  restoreWithCode,
+  restoreWithPhrase,
+  setSafePhrase,
+  shareWithMissing,
+  startFresh,
+  syncHousehold,
+  syncSafePhrase,
+} from '@/lib/e2ee/keeper';
 import { getKeyState, resetKeys, subscribeKeys, updateKeys } from '@/lib/e2ee/keyring';
 import { lockExistingContent } from '@/lib/e2ee/lock-existing';
 import { toUserMessage as errorMessage } from '@/lib/errors';
+import type { Role } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -28,12 +39,24 @@ const SYNC_EVERY_MS = 5 * 60_000;
 /**
  * Loads this phone's keys, keeps the family key in sync (sharing it with new
  * members, rotating it after someone leaves) and locks older readable data.
- * Shows the recovery screens when needed; otherwise renders the app.
+ * Shows the unlock screen when needed, asks a grown-up to set the family safe
+ * phrase if nobody has yet, and otherwise renders the app.
  */
-export function KeyKeeper({ userId, householdId, children }: { userId: string; householdId: string | null; children: ReactNode }) {
+export function KeyKeeper({
+  userId,
+  householdId,
+  role,
+  children,
+}: {
+  userId: string;
+  householdId: string | null;
+  role: Role | null;
+  children: ReactNode;
+}) {
   const qc = useQueryClient();
   const keys = useKeys();
   const locked = useRef(new Set<string>());
+  const [phraseLater, setPhraseLater] = useState<string | null>(null);
 
   // Identity
   useEffect(() => {
@@ -89,6 +112,10 @@ export function KeyKeeper({ userId, householdId, children }: { userId: string; h
         // Someone joined (share the key) or left (rotate it).
         sync();
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'household_safe_phrases', filter: `household_id=eq.${householdId}` }, () => {
+        // The family changed its safe phrase: re-lock our backup with it.
+        syncSafePhrase(householdId).catch((e) => console.warn('[e2ee] safe phrase sync failed', errorMessage(e)));
+      })
       .subscribe();
     sync();
     const appState = AppState.addEventListener('change', (s) => s === 'active' && sync());
@@ -104,8 +131,16 @@ export function KeyKeeper({ userId, householdId, children }: { userId: string; h
   }, [ready, householdId, userId, qc]);
 
   if (keys.status === 'needs-restore') return <UnlockScreen userId={userId} />;
-  if (keys.newRecoveryCode) return <RecoveryCodeScreen code={keys.newRecoveryCode} onDone={dismissRecoveryCode} />;
   if (keys.status === 'error') return <KeyErrorScreen message={keys.error} userId={userId} />;
+  const needsPhrase =
+    ready && !!householdId && keys.safePhrases.get(householdId) === null && can.setSafePhrase(role) && phraseLater !== householdId;
+  if (needsPhrase) {
+    return (
+      <FullScreen>
+        <SafePhraseForm householdId={householdId} firstTime onDone={() => undefined} onCancel={() => setPhraseLater(householdId)} />
+      </FullScreen>
+    );
+  }
   return <>{children}</>;
 }
 
@@ -122,60 +157,118 @@ function FullScreen({ children }: { children: ReactNode }) {
   );
 }
 
-/** Shown once when a key pair is made (and on demand from Security). */
-export function RecoveryCodeScreen({ code, onDone }: { code: string; onDone: () => void }) {
+/**
+ * Pick or change the family safe phrase. Shown to grown-ups once when the
+ * family has none, and from Security.
+ */
+export function SafePhraseForm({
+  householdId,
+  firstTime = false,
+  onDone,
+  onCancel,
+}: {
+  householdId: string;
+  firstTime?: boolean;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
   const { colors } = useTheme();
-  const [copied, setCopied] = useState(false);
+  const [phrase, setPhrase] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const problem = phrase.trim() ? safePhraseProblem(phrase) : null;
+  const mismatch = again.trim() !== '' && again.trim().toLowerCase().replace(/\s+/g, ' ') !== phrase.trim().toLowerCase().replace(/\s+/g, ' ');
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await setSafePhrase(householdId, phrase);
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <FullScreen>
+    <>
       <View style={{ alignItems: 'center', gap: 10 }}>
-        <Icon name="key-outline" size={44} color={colors.primary} />
-        <Text variant="title" align="center">Save your recovery key</Text>
+        <Icon name="chatbubble-ellipses-outline" size={44} color={colors.primary} />
+        <Text variant="title" align="center">{firstTime ? 'Pick a family safe phrase' : 'Change the family safe phrase'}</Text>
         <Text tone="textSecondary" align="center">
-          Your family’s plans, lists, chats and notes are now end-to-end encrypted. Only your family’s phones can read them, not even
-          the people who run OneHome.
+          {firstTime
+            ? 'Your family’s plans, lists, chats and notes are end-to-end encrypted. A safe phrase is how anyone in the family unlocks them on a new phone.'
+            : 'Everyone in the family will use the new phrase on a new phone. The old one stops working.'}
         </Text>
       </View>
-      <Card style={{ alignItems: 'center', gap: 12, paddingVertical: 22 }}>
-        <Text variant="title" selectable testID="recovery-code" style={{ letterSpacing: 1, fontSize: 20, textAlign: 'center' }}>
-          {code}
-        </Text>
-        <Button
-          label={copied ? 'Copied' : 'Copy'}
-          variant="secondary"
-          size="sm"
-          icon={copied ? 'checkmark' : 'copy-outline'}
-          onPress={async () => {
-            await Clipboard.setStringAsync(code);
-            setCopied(true);
-          }}
-        />
-      </Card>
       <Card style={{ gap: 8 }}>
-        <Text variant="bodyStrong">Why it matters</Text>
+        <Text variant="bodyStrong">Make it easy to remember, hard to guess</Text>
         <Text tone="textSecondary">
-          If you get a new phone or reinstall the app, this key unlocks your data. Keep it somewhere safe, like a password manager or
-          written down at home. Nobody can reset it for you.
+          Use {SAFE_PHRASE_MIN_WORDS} or more words only your family would think of, like “purple tiger eats toast”. Capitals and spaces don’t matter.
+          Avoid names, birthdays or anything on social media.
         </Text>
-        <Text tone="textSecondary">If you lose it, a family member’s phone can still let you back in, but anything only you could read (your food profile) can’t be recovered.</Text>
       </Card>
-      <Button label="I’ve saved it" onPress={onDone} testID="recovery-saved" />
-    </FullScreen>
+      <TextField
+        label="Safe phrase"
+        value={phrase}
+        onChangeText={setPhrase}
+        placeholder="purple tiger eats toast"
+        autoCapitalize="none"
+        autoCorrect={false}
+        error={problem ?? undefined}
+        testID="safe-phrase-input"
+      />
+      <TextField
+        label="Type it again"
+        value={again}
+        onChangeText={setAgain}
+        autoCapitalize="none"
+        autoCorrect={false}
+        error={mismatch ? 'The two don’t match.' : undefined}
+        testID="safe-phrase-again"
+      />
+      {error ? <Text tone="danger">{error}</Text> : null}
+      <Button
+        label={busy ? 'Locking your keys…' : 'Save safe phrase'}
+        onPress={save}
+        loading={busy}
+        disabled={!phrase.trim() || !!problem || !again.trim() || mismatch || busy}
+        testID="safe-phrase-save"
+      />
+      <Text variant="caption" tone="textMuted" align="center">
+        Tell your family in person. Everyone in this household can see it under Security, and nobody at OneHome can.
+      </Text>
+      <Button label={firstTime ? 'Not now' : 'Cancel'} variant="secondary" onPress={onCancel} disabled={busy} />
+    </>
   );
 }
 
 function UnlockScreen({ userId }: { userId: string }) {
   const { colors } = useTheme();
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'code' | 'fresh' | null>(null);
+  const [kind, setKind] = useState<'safe-phrase' | 'recovery-key' | 'none' | null>(null);
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState<'unlock' | 'fresh' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmFresh, setConfirmFresh] = useState(false);
 
+  useEffect(() => {
+    myBackupKind()
+      .then(setKind)
+      .catch((e) => {
+        setKind('safe-phrase');
+        setError(errorMessage(e));
+      });
+  }, []);
+
   const unlock = async () => {
-    setBusy('code');
+    setBusy('unlock');
     setError(null);
     try {
-      await restoreWithCode(userId, code);
+      if (kind === 'recovery-key') await restoreWithCode(userId, secret);
+      else await restoreWithPhrase(userId, secret);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -194,34 +287,56 @@ function UnlockScreen({ userId }: { userId: string }) {
     }
   };
 
+  const isCode = kind === 'recovery-key';
+  const ready = isCode ? secret.replace(/[^A-Za-z0-9]/g, '').length >= 20 : secret.trim().length > 0;
+
   return (
     <FullScreen>
       <View style={{ alignItems: 'center', gap: 10 }}>
         <BrandMark size={56} />
         <Text variant="title" align="center">Unlock on this phone</Text>
         <Text tone="textSecondary" align="center">
-          Your family’s data is end-to-end encrypted. Enter the recovery key you saved to read it on this phone.
+          {kind === 'none'
+            ? 'Your family’s data is end-to-end encrypted, and no safe phrase has been saved for your account yet.'
+            : isCode
+              ? 'Your family’s data is end-to-end encrypted. Enter the recovery key you saved to read it on this phone.'
+              : 'Your family’s data is end-to-end encrypted. Enter your family’s safe phrase to read it on this phone.'}
         </Text>
       </View>
-      <TextField
-        label="Recovery key"
-        value={code}
-        onChangeText={setCode}
-        placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
-        autoCapitalize="characters"
-        autoCorrect={false}
-        testID="recovery-input"
-      />
-      {error ? <Text tone="danger">{error}</Text> : null}
-      <Button label="Unlock" onPress={unlock} loading={busy === 'code'} disabled={code.replace(/[^A-Za-z0-9]/g, '').length < 20 || !!busy} />
+      {kind === null ? <ActivityIndicator /> : null}
+      {kind && kind !== 'none' ? (
+        <>
+          <TextField
+            label={isCode ? 'Recovery key' : 'Family safe phrase'}
+            value={secret}
+            onChangeText={setSecret}
+            placeholder={isCode ? 'XXXX-XXXX-XXXX-XXXX-XXXX' : 'purple tiger eats toast'}
+            autoCapitalize={isCode ? 'characters' : 'none'}
+            autoCorrect={false}
+            secure={!isCode}
+            testID="unlock-input"
+          />
+          {error ? <Text tone="danger">{error}</Text> : null}
+          <Button
+            label={busy === 'unlock' ? 'Unlocking…' : 'Unlock'}
+            onPress={unlock}
+            loading={busy === 'unlock'}
+            disabled={!ready || !!busy}
+            testID="unlock-button"
+          />
+        </>
+      ) : null}
+      {kind === 'none' && error ? <Text tone="danger">{error}</Text> : null}
       <Card style={{ gap: 8, marginTop: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Icon name="help-circle-outline" size={20} color={colors.textSecondary} />
-          <Text variant="bodyStrong">Lost your recovery key?</Text>
+          <Text variant="bodyStrong">{kind === 'none' ? 'Get back in' : isCode ? 'Lost your recovery key?' : 'Forgot the safe phrase?'}</Text>
         </View>
         <Text tone="textSecondary">
-          Start fresh with a new key. Your family’s shared data comes back as soon as a family member opens OneHome. Your own food
-          profile can’t be recovered.
+          {isCode || kind === 'none'
+            ? 'Start fresh with a new key.'
+            : 'Ask a grown-up in your family: they can see it in OneHome under Security. Or start fresh with a new key.'}{' '}
+          Your family’s shared data comes back as soon as a family member opens OneHome. Your own food profile can’t be recovered.
         </Text>
         {confirmFresh ? (
           <Button label="Yes, start fresh" variant="danger" onPress={fresh} loading={busy === 'fresh'} disabled={!!busy} />
