@@ -64,7 +64,7 @@ News headlines are fetched by your phone directly from the public feeds of the o
 
 What your family writes in OneHome is end-to-end encrypted: event, task, list and reminder details, announcements, chat messages, photos, voice messages and documents, library notes and links, meal plans, food rules and shared locations. It is encrypted on your phone before it is sent, and only your family’s phones hold the key to read it. We, our hosting provider and anyone with access to the database see only scrambled text.
 
-To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo or voice note, and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.
+To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo, voice note or document (and a document’s size), and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.
 
 Each person gets a recovery key when encryption is set up. It is the only way to unlock your data on a new phone without help, and we can’t reset it for you. If you lose it, a family member’s phone can share the family’s data with you again, but anything only you could read (your food profile) can’t be recovered.
 

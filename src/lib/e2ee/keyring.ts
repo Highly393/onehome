@@ -139,6 +139,7 @@ export const SEALED_FIELDS = {
   messages: ['body'],
   library_items: ['title', 'body', 'url'],
   meal_plans: ['recipe_id'],
+  memories: ['title', 'note', 'place'],
 } as const;
 export type SealedTable = keyof typeof SEALED_FIELDS;
 
@@ -239,7 +240,7 @@ export function openPersonal<T>(context: string, envelope: string): T | null {
 }
 
 // ---------------------------------------------------------------------------
-// Files (chat photos and voice notes)
+// Files (chat photos, voice notes and family memories)
 // ---------------------------------------------------------------------------
 export function sealFile(bytes: Uint8Array, householdId?: string | null): { bytes: Uint8Array; version: number } {
   const { keys } = householdFor(householdId);
