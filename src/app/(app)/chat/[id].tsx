@@ -14,7 +14,7 @@ import {
   useMessages,
 } from '@/features/chat/api';
 import { Composer } from '@/features/chat/composer';
-import { ChatAudio, ChatImage } from '@/features/chat/media';
+import { ChatAudio, ChatDocument, ChatImage } from '@/features/chat/media';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { setActiveConversation } from '@/features/reminders/local-notifications';
 import { formatTime, relativeDay } from '@/lib/dates';
@@ -143,6 +143,9 @@ export default function ChatThread() {
             ) : null}
             {item.attachment_kind === 'image' && item.attachment_path ? <ChatImage path={item.attachment_path} meta={meta} /> : null}
             {item.attachment_kind === 'audio' && item.attachment_path ? <ChatAudio path={item.attachment_path} meta={meta} mine={mine} /> : null}
+            {item.attachment_kind === 'file' && item.attachment_path ? (
+              <ChatDocument path={item.attachment_path} meta={item.attachment_meta} mine={mine} onError={(m) => toast.error(m)} />
+            ) : null}
             {item.body ? (
               <Text style={{ color: fg, paddingHorizontal: item.attachment_kind === 'image' ? 6 : 0 }} selectable>
                 {item.body}

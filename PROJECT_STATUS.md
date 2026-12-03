@@ -40,7 +40,7 @@ Last updated: 3 December 2026
 | Suite | Result |
 | --- | --- |
 | pgTAP database/RLS tests (3 Dec) | 270 / 270 pass |
-| Jest unit and component tests (3 Dec) | 382 / 382 pass |
+| Jest unit and component tests (3 Dec) | 390 / 390 pass |
 | Integration journeys (separate accounts via supabase-js, incl. Storage and Realtime) | 15 / 15 pass |
 | Stress test, local (see docs/STRESS_TEST.md) | 10 / 10 checks; 0 errors, 0 leaks over 31,725 requests at 150 users |
 | TypeScript (`tsc --noEmit`) | clean |

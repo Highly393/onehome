@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { File, Paths } from 'expo-file-system';
 
-import { getKeyState, keysReady, openFile, openRow, openRows, sealFields, sealFile } from '@/lib/e2ee/keyring';
+import { getKeyState, keysReady, openFile, openJson, openRow, openRows, sealFields, sealFile, sealJson } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { Json } from '@/lib/database.types';
 import type { Conversation, Message } from '@/lib/models';
@@ -14,10 +14,11 @@ export const MEDIA_BUCKET = 'chat-media';
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 export interface Attachment {
-  kind: 'image' | 'audio';
+  kind: 'image' | 'audio' | 'file';
   uri: string;
   mimeType: string;
-  meta?: { width?: number; height?: number; durationMs?: number };
+  /** For documents: the file's name and size. The name is encrypted before it leaves the phone. */
+  meta?: { width?: number; height?: number; durationMs?: number; name?: string; size?: number };
 }
 export interface SendInput {
   body?: string;
@@ -30,8 +31,107 @@ const EXT: Record<string, string> = {
   'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/webm': 'webm',
 };
 
+/**
+ * Documents people can share in chat, by MIME type. The picker filters to
+ * these, and anything else is refused before it is read.
+ */
+export const DOCUMENT_TYPES: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'application/msword': 'Word',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word',
+  'application/vnd.ms-excel': 'Excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel',
+  'application/vnd.ms-powerpoint': 'PowerPoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'PowerPoint',
+  'application/vnd.oasis.opendocument.text': 'Document',
+  'application/vnd.oasis.opendocument.spreadsheet': 'Spreadsheet',
+  'application/vnd.oasis.opendocument.presentation': 'Presentation',
+  'application/rtf': 'Document',
+  'text/rtf': 'Document',
+  'text/plain': 'Text',
+  'text/csv': 'CSV',
+};
+
+const DOC_EXT: Record<string, string> = {
+  pdf: 'application/pdf', doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation', rtf: 'application/rtf', txt: 'text/plain', csv: 'text/csv',
+};
+
+/**
+ * The supported MIME type for a picked document, or null. Some pickers report
+ * a generic type, so the file's extension is used as a fallback.
+ */
+export function documentMimeType(name: string, reported?: string | null): string | null {
+  if (reported && DOCUMENT_TYPES[reported]) return reported;
+  const ext = name.split('.').pop()?.toLowerCase() ?? '';
+  return DOC_EXT[ext] ?? null;
+}
+
+/** A file name that is safe to show and to write to the cache folder. */
+export function safeFileName(name: string): string {
+  const cleaned = name
+    .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '_')
+    .replace(/^\.+/, '')
+    .trim();
+  if (!cleaned) return 'Document';
+  if (cleaned.length <= 120) return cleaned;
+  const dot = cleaned.lastIndexOf('.');
+  const ext = dot > 0 && cleaned.length - dot <= 8 ? cleaned.slice(dot) : '';
+  return cleaned.slice(0, 120 - ext.length) + ext;
+}
+
+export function formatFileSize(bytes?: number | null): string {
+  if (!bytes || bytes < 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export interface DocumentInfo {
+  name: string;
+  mimeType: string;
+  size: number | null;
+  label: string;
+}
+
+/**
+ * Name, type and size of a document message. The name and type are sealed
+ * with the family key (the server only sees the size), so they are opened here.
+ */
+export function documentInfo(meta: unknown): DocumentInfo {
+  const m = (meta ?? {}) as { doc?: unknown; name?: unknown; mimeType?: unknown; size?: unknown };
+  let name: string | null = null;
+  let mimeType: string | null = null;
+  if (typeof m.doc === 'string') {
+    const d = openJson<{ name?: unknown; mimeType?: unknown }>('messages.attachment_doc', m.doc);
+    if (d && typeof d.name === 'string') name = d.name;
+    if (d && typeof d.mimeType === 'string') mimeType = d.mimeType;
+  } else if (typeof m.name === 'string') {
+    // A message still being sent keeps its readable name on this phone only.
+    name = m.name;
+    mimeType = typeof m.mimeType === 'string' ? m.mimeType : null;
+  }
+  const type = mimeType ?? (name ? documentMimeType(name) : null) ?? 'application/octet-stream';
+  return {
+    name: safeFileName(name ?? 'Document'),
+    mimeType: type,
+    size: typeof m.size === 'number' ? m.size : null,
+    label: DOCUMENT_TYPES[type] ?? 'File',
+  };
+}
+
 /** Storage path for a new attachment: always inside the conversation's folder. */
-export function attachmentPath(conversationId: string, mimeType: string, id: string): string {
+export function attachmentPath(conversationId: string, mimeType: string, id: string, kind?: Attachment['kind']): string {
+  // Documents get a neutral extension so the stored name doesn't reveal what they are.
+  if (kind === 'file') {
+    if (!DOCUMENT_TYPES[mimeType]) throw new Error('That file type isn’t supported.');
+    return `${conversationId}/${id}.bin`;
+  }
   const ext = EXT[mimeType];
   if (!ext) throw new Error('That file type isn’t supported.');
   return `${conversationId}/${id}.${ext}`;
@@ -44,7 +144,7 @@ async function uploadAttachment(conversationId: string, a: Attachment): Promise<
   if (plain.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('That file is too large to send (10 MB limit).');
   const sealed = sealFile(plain);
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  const path = attachmentPath(conversationId, a.mimeType, id);
+  const path = attachmentPath(conversationId, a.mimeType, id, a.kind);
   const { error } = await supabase.storage
     .from(MEDIA_BUCKET)
     .upload(path, sealed.bytes, { contentType: 'application/octet-stream', upsert: false });
@@ -100,6 +200,29 @@ export function blobBytes(blob: Blob): Promise<Uint8Array> {
   });
 }
 
+/** Downloads an attachment and decrypts it on this device. */
+export async function attachmentBytes(path: string, keyVersion: number | null): Promise<Uint8Array> {
+  const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path);
+  if (error) throw error;
+  const bytes = await blobBytes(data);
+  if (!keyVersion) return bytes;
+  await keysReady();
+  return openFile(bytes, keyVersion);
+}
+
+/**
+ * A decrypted copy of a document in the app's cache folder, named as it was
+ * sent, ready to open or save. Downloaded only the first time.
+ */
+export async function documentFile(path: string, keyVersion: number | null, name: string): Promise<File> {
+  const file = new File(Paths.cache, 'chat-docs', path.replace(/[^A-Za-z0-9.-]/g, '_'), safeFileName(name));
+  if (file.exists && file.size > 0) return file;
+  const bytes = await attachmentBytes(path, keyVersion);
+  file.create({ intermediates: true, overwrite: true });
+  await file.write(bytes);
+  return file;
+}
+
 /** Key version an attachment was encrypted with (stored with its metadata), if any. */
 export function attachmentKeyVersion(meta: unknown): number | null {
   const v = (meta as { e2ee?: unknown } | null)?.e2ee;
@@ -121,6 +244,7 @@ export function readBy(
 export function messagePreview(m: Pick<Message, 'body' | 'attachment_kind'>): string {
   if (m.attachment_kind === 'image') return m.body ? `📷 ${m.body}` : '📷 Photo';
   if (m.attachment_kind === 'audio') return '🎤 Voice message';
+  if (m.attachment_kind === 'file') return m.body ? `📎 ${m.body}` : '📎 Document';
   return m.body ?? '';
 }
 
@@ -235,6 +359,19 @@ export function useChatMutations(householdId: string) {
   };
 }
 
+/**
+ * What is stored next to an attachment. For documents the name and type are
+ * sealed together; only the size (which the ciphertext shows anyway) is plain.
+ */
+export function attachmentMeta(a: Attachment, keyVersion: number | null): Record<string, unknown> {
+  if (a.kind !== 'file') return { ...a.meta, e2ee: keyVersion };
+  return {
+    e2ee: keyVersion,
+    size: a.meta?.size ?? null,
+    doc: sealJson('messages.attachment_doc', { name: safeFileName(a.meta?.name ?? 'Document'), mimeType: a.mimeType }),
+  };
+}
+
 export function useMessageMutations(conversationId: string, userId: string) {
   const qc = useQueryClient();
   const key = ['messages', conversationId];
@@ -258,7 +395,7 @@ export function useMessageMutations(conversationId: string, userId: string) {
                   reply_to: input.replyTo ?? null,
                   attachment_path,
                   attachment_kind: input.attachment?.kind ?? null,
-                  attachment_meta: (input.attachment ? { ...input.attachment.meta, e2ee: keyVersion } : null) as Json,
+                  attachment_meta: (input.attachment ? attachmentMeta(input.attachment, keyVersion) : null) as Json,
                 }),
               )
               .select('*')
@@ -285,7 +422,11 @@ export function useMessageMutations(conversationId: string, userId: string) {
           reply_to: input.replyTo ?? null,
           attachment_path: input.attachment ? `local:${input.attachment.uri}` : null,
           attachment_kind: input.attachment?.kind ?? null,
-          attachment_meta: (input.attachment?.meta ?? null) as Json,
+          attachment_meta: (input.attachment
+            ? input.attachment.kind === 'file'
+              ? { ...input.attachment.meta, mimeType: input.attachment.mimeType }
+              : input.attachment.meta ?? null
+            : null) as Json,
         };
         qc.setQueryData<Message[]>(key, (old) => [temp, ...(old ?? [])]);
         return { previous };
