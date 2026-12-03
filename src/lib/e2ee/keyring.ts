@@ -139,6 +139,7 @@ export const SEALED_FIELDS = {
   messages: ['body'],
   library_items: ['title', 'body', 'url'],
   meal_plans: ['recipe_id'],
+  memories: ['title', 'note', 'place'],
   // Claims copy the reward's ciphertext, so they open with the rewards.title context.
   rewards: ['title'],
   point_entries: ['note'],
@@ -242,7 +243,7 @@ export function openPersonal<T>(context: string, envelope: string): T | null {
 }
 
 // ---------------------------------------------------------------------------
-// Files (chat photos and voice notes)
+// Files (chat photos, voice notes and family memories)
 // ---------------------------------------------------------------------------
 export function sealFile(bytes: Uint8Array, householdId?: string | null): { bytes: Uint8Array; version: number } {
   const { keys } = householdFor(householdId);

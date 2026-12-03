@@ -383,6 +383,72 @@ isOneToOne: true
       referencedColumns: ["household_id","user_id"]
     }
                   ]
+                },"memories": {
+                  Row: {
+                    "created_at": string,"created_by": string,"happened_on": string,"household_id": string,"id": string,"note": string | null,"place": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string,"happened_on"?: string,"household_id": string,"id"?: string,"note"?: string | null,"place"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"happened_on"?: string,"household_id"?: string,"id"?: string,"note"?: string | null,"place"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memories_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"memory_hearts": {
+                  Row: {
+                    "created_at": string,"memory_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"memory_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"memory_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memory_hearts_memory_id_fkey"
+      columns: ["memory_id"]
+isOneToOne: false
+      referencedRelation: "memories"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"memory_photos": {
+                  Row: {
+                    "created_at": string,"created_by": string,"height": number | null,"household_id": string,"id": string,"key_version": number,"memory_id": string,"path": string,"position": number,"width": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id": string,"id"?: string,"key_version": number,"memory_id": string,"path": string,"position"?: number,"width"?: number | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id"?: string,"id"?: string,"key_version"?: number,"memory_id"?: string,"path"?: string,"position"?: number,"width"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memory_photos_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memory_photos_memory_id_fkey"
+      columns: ["memory_id"]
+isOneToOne: false
+      referencedRelation: "memories"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"messages": {
                   Row: {
                     "attachment_kind": string | null,"attachment_meta": Json | null,"attachment_path": string | null,"body": string | null,"conversation_id": string,"created_at": string,"edited_at": string | null,"id": string,"reply_to": string | null,"sender_id": string | null
@@ -411,14 +477,14 @@ isOneToOne: false
                   ]
                 },"notification_preferences": {
                   Row: {
-                    "announcements": boolean,"chat": boolean,"events": boolean,"message_previews": boolean,"reminders": boolean,"tasks": boolean,"updated_at": string,"user_id": string
+                    "announcements": boolean,"chat": boolean,"events": boolean,"memories": boolean,"message_previews": boolean,"reminders": boolean,"tasks": boolean,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "announcements"?: boolean,"chat"?: boolean,"events"?: boolean,"message_previews"?: boolean,"reminders"?: boolean,"tasks"?: boolean,"updated_at"?: string,"user_id": string
+                    "announcements"?: boolean,"chat"?: boolean,"events"?: boolean,"memories"?: boolean,"message_previews"?: boolean,"reminders"?: boolean,"tasks"?: boolean,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "announcements"?: boolean,"chat"?: boolean,"events"?: boolean,"message_previews"?: boolean,"reminders"?: boolean,"tasks"?: boolean,"updated_at"?: string,"user_id"?: string
+                    "announcements"?: boolean,"chat"?: boolean,"events"?: boolean,"memories"?: boolean,"message_previews"?: boolean,"reminders"?: boolean,"tasks"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -715,6 +781,9 @@ isOneToOne: false
                            },
 "my_key_backup":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"my_memory_photo_paths":
+{ Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "point_balances":
 { Args: { "p_household": string }; Returns: {

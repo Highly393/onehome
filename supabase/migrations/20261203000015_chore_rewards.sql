@@ -393,32 +393,18 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Download my data includes points and claims.
 -- ---------------------------------------------------------------------------
-create or replace function public.export_my_data()
-returns jsonb language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := (select auth.uid());
+-- Patched in place so fields other migrations add (e.g. memories) are kept.
+do $$
+declare v_def text;
 begin
-  if v_uid is null then raise exception 'Not authenticated' using errcode = '28000'; end if;
-  perform private.check_rate('export', 5, 3600);
-  return jsonb_build_object(
-    'exported_at', now(),
-    'account', (select jsonb_build_object('id', u.id, 'email', u.email, 'created_at', u.created_at) from auth.users u where u.id = v_uid),
-    'profile', (select to_jsonb(p) from public.profiles p where p.id = v_uid),
-    'food_profile', (select to_jsonb(f) from public.food_profiles f where f.user_id = v_uid),
-    'shared_locations', coalesce((select jsonb_agg(jsonb_build_object('household', h.name, 'latitude', l.latitude, 'longitude', l.longitude, 'precise', l.precise, 'place', l.place, 'updated_at', l.updated_at))
-      from public.member_locations l join public.households h on h.id = l.household_id where l.user_id = v_uid), '[]'),
-    'memberships', coalesce((select jsonb_agg(jsonb_build_object('household', h.name, 'role', m.role, 'title', m.title, 'joined_at', m.joined_at))
-      from public.household_members m join public.households h on h.id = m.household_id where m.user_id = v_uid), '[]'),
-    'notification_preferences', (select to_jsonb(n) from public.notification_preferences n where n.user_id = v_uid),
-    'tasks_created_or_assigned', coalesce((select jsonb_agg(to_jsonb(t)) from public.tasks t where t.created_by = v_uid or t.assignee_id = v_uid), '[]'),
-    'events_created', coalesce((select jsonb_agg(to_jsonb(e)) from public.events e where e.created_by = v_uid), '[]'),
-    'reminders', coalesce((select jsonb_agg(to_jsonb(r)) from public.reminders r where r.created_by = v_uid), '[]'),
-    'announcements', coalesce((select jsonb_agg(to_jsonb(a)) from public.announcements a where a.author_id = v_uid), '[]'),
-    'messages_sent', coalesce((select jsonb_agg(jsonb_build_object('body', x.body, 'created_at', x.created_at)) from public.messages x where x.sender_id = v_uid), '[]'),
-    'library_items', coalesce((select jsonb_agg(to_jsonb(l)) from public.library_items l where l.created_by = v_uid), '[]'),
-    'shopping_items_added', coalesce((select jsonb_agg(jsonb_build_object('name', s.name, 'created_at', s.created_at)) from public.shopping_items s where s.created_by = v_uid), '[]'),
-    'points', coalesce((select jsonb_agg(jsonb_build_object('kind', p.kind, 'amount', p.amount, 'approved', p.approved, 'note', p.note, 'created_at', p.created_at))
+  select pg_get_functiondef('public.export_my_data'::regproc) into v_def;
+  if position('reward_claims' in v_def) = 0 then
+    v_def := replace(v_def, $r$'library_items'$r$,
+      $r$'points', coalesce((select jsonb_agg(jsonb_build_object('kind', p.kind, 'amount', p.amount, 'approved', p.approved, 'note', p.note, 'created_at', p.created_at))
       from public.point_entries p where p.user_id = v_uid), '[]'),
     'reward_claims', coalesce((select jsonb_agg(jsonb_build_object('title', c.title, 'cost', c.cost, 'status', c.status, 'created_at', c.created_at))
-      from public.reward_claims c where c.user_id = v_uid), '[]')
-  );
+      from public.reward_claims c where c.user_id = v_uid), '[]'),
+    'library_items'$r$);
+    execute v_def;
+  end if;
 end $$;

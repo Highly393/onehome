@@ -29,14 +29,15 @@ Last updated: 3 December 2026
 - **Chat (WhatsApp-style):** family chat and private one-to-one chats; photos (camera or library) and voice messages in a private storage bucket; replies; read ticks and "Seen by"; "typing…" indicator; live updates; unread markers; delete for everyone.
 - **Push notifications:** new chat messages and household updates via Expo's free push service, with per-person on/off settings. Pushes never contain message text (end-to-end encryption). Works in Expo Go on iPhone; Android builds need Firebase credentials (free) added to EAS.
 - **Security & privacy:** optional Face ID / fingerprint app lock, app-switcher privacy cover, write rate limits, download-my-data, delete account, in-app privacy policy (also linked from sign-up), sign-out clears reminders and cached data.
+- **Family memories (3 Dec):** a shared album of key moments (a trip, a day out, a birthday): name, date, place, story and up to 30 photos each, grouped by month with an "On this day" section, a full-screen swipeable viewer and hearts. Family only: owner, parents, adults, teens and children can see and share; helpers can't. Words and photos are encrypted on the phone; photos go to a private `family-memories` bucket that only accepts encrypted bytes, in a folder per household and memory. Family gets a notification ("Sara shared a memory", no content), with an on/off setting. Deleting an account deletes the memories that person shared. Migration 13, 29 pgTAP tests, 14 unit tests.
 - **Family library:** notes, links, contacts and document info, search and filters, adults-only items hidden from teens, children and helpers.
 
 ## Test results (run 30 Nov 2026, local Supabase stack)
 
 | Suite | Result |
 | --- | --- |
-| pgTAP database/RLS tests (3 Dec) | 220 / 220 pass |
-| Jest unit and component tests (3 Dec) | 128 / 128 pass |
+| pgTAP database/RLS tests (3 Dec) | 249 / 249 pass |
+| Jest unit and component tests (3 Dec) | 142 / 142 pass |
 | Integration journeys (separate accounts via supabase-js, incl. Storage and Realtime) | 15 / 15 pass |
 | Stress test, local (see docs/STRESS_TEST.md) | 10 / 10 checks; 0 errors, 0 leaks over 31,725 requests at 150 users |
 | TypeScript (`tsc --noEmit`) | clean |

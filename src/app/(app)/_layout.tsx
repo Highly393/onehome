@@ -68,6 +68,9 @@ export default function AppLayout() {
         <Stack.Screen name="library/index" options={{ title: 'Family library' }} />
         <Stack.Screen name="library/[id]" options={{ title: 'Library' }} />
         <Stack.Screen name="library/edit" options={{ title: 'Library item', presentation: 'modal' }} />
+        <Stack.Screen name="memories/index" options={{ title: 'Family memories' }} />
+        <Stack.Screen name="memories/[id]" options={{ title: 'Memory' }} />
+        <Stack.Screen name="memories/edit" options={{ title: 'Memory', presentation: 'modal' }} />
         <Stack.Screen name="security" options={{ title: 'Security & privacy' }} />
         <Stack.Screen name="digest" options={{ title: 'Today in brief' }} />
         <Stack.Screen name="meals/index" options={{ title: 'Meal plan' }} />
