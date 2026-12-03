@@ -6,6 +6,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -15,7 +16,17 @@ import { Icon, Text } from '@/components/ui';
 import type { Message } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
 
-import { type Attachment, formatDuration, MAX_MESSAGE_LENGTH, messagePreview, type SendInput } from './api';
+import {
+  type Attachment,
+  DOCUMENT_TYPES,
+  documentMimeType,
+  formatDuration,
+  MAX_ATTACHMENT_BYTES,
+  MAX_MESSAGE_LENGTH,
+  messagePreview,
+  safeFileName,
+  type SendInput,
+} from './api';
 
 interface Props {
   onSend: (input: SendInput) => void;
@@ -58,18 +69,47 @@ export function Composer({ onSend, onTyping, replyTo, replyName, onCancelReply, 
     onSend({ body: caption || undefined, replyTo: replyTo?.id ?? null, attachment });
   };
 
+  const pickDocument = async () => {
+    const res = await DocumentPicker.getDocumentAsync({ type: Object.keys(DOCUMENT_TYPES), copyToCacheDirectory: true, multiple: false });
+    const asset = res.canceled ? null : res.assets[0];
+    if (!asset) return;
+    const mimeType = documentMimeType(asset.name, asset.mimeType);
+    if (!mimeType) {
+      onError('You can send PDFs, Word, Excel, PowerPoint, text and CSV files.');
+      return;
+    }
+    if (asset.size && asset.size > MAX_ATTACHMENT_BYTES) {
+      onError('That file is too large to send (10 MB limit).');
+      return;
+    }
+    const attachment: Attachment = { kind: 'file', uri: asset.uri, mimeType, meta: { name: safeFileName(asset.name), size: asset.size } };
+    const caption = draft.trim();
+    setDraft('');
+    onSend({ body: caption || undefined, replyTo: replyTo?.id ?? null, attachment });
+  };
+
   const chooseSource = () => {
     if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions({ options: ['Take photo', 'Choose from library', 'Cancel'], cancelButtonIndex: 2 }, (i) => {
-        if (i === 0) pick('camera');
-        if (i === 1) pick('library');
-      });
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ['Take photo', 'Choose from library', 'Document', 'Cancel'], cancelButtonIndex: 3 },
+        (i) => {
+          if (i === 0) pick('camera');
+          if (i === 1) pick('library');
+          if (i === 2) pickDocument();
+        },
+      );
     } else {
-      Alert.alert('Send a photo', undefined, [
-        { text: 'Take photo', onPress: () => pick('camera') },
-        { text: 'Choose from library', onPress: () => pick('library') },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
+      // Android dialogs hold at most three buttons; tapping outside cancels.
+      Alert.alert(
+        'Send an attachment',
+        undefined,
+        [
+          { text: 'Take photo', onPress: () => pick('camera') },
+          { text: 'Photo library', onPress: () => pick('library') },
+          { text: 'Document', onPress: () => pickDocument() },
+        ],
+        { cancelable: true },
+      );
     }
   };
 
@@ -134,7 +174,7 @@ export function Composer({ onSend, onTyping, replyTo, replyName, onCancelReply, 
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
-          {iconButton('add-circle-outline', 'Send a photo', chooseSource, false, 'chat-attach')}
+          {iconButton('add-circle-outline', 'Send a photo or document', chooseSource, false, 'chat-attach')}
           <TextInput
             value={draft}
             onChangeText={(t) => {

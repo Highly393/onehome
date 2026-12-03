@@ -37,7 +37,7 @@ Since migration 11, what families write is end-to-end encrypted. Primitives come
 | Personal key pair | X25519, made on the phone. Private key in Keychain/Keystore (SecureStore); public key in `user_keys` |
 | Family key | Random 32 bytes per household and version. Each member gets a copy wrapped to their public key (ephemeral X25519 + HKDF-SHA256 + XChaCha20-Poly1305) in `household_keys`. Members only ever see their own copies |
 | Personal data | Food profiles are sealed with a key derived from your private key (HKDF), so not even family can read them. The planner gets anonymous, family-sealed rules (`food_rule_shares`, whose contributor column isn't selectable) |
-| Files | Chat photos and voice notes are encrypted before upload and decrypted into the app's cache folder |
+| Files | Chat photos, voice notes and documents are encrypted before upload and decrypted into the app's cache folder. Document names and types are sealed in the message metadata |
 | Recovery | A 20-character recovery key (about 99 bits) seals a backup of the private key (`user_keys.backup`, readable only by its owner through `my_key_backup()`). "Start fresh" makes a new key pair; family phones re-share automatically |
 | Sharing | `members_missing_key()` lists members without a copy; any phone holding the key wraps one for them. A waiting phone pings a broadcast channel (no data) so an online family phone shares at once |
 | Removal | Leaving deletes your wrapped copies (foreign key cascade) and sets `households.key_rotation_needed`; the next family phone makes version n+1, so later content is unreadable to the person who left |

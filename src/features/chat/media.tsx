@@ -1,13 +1,22 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
+import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Text } from '@/components/ui';
 import { useTheme } from '@/theme/theme-provider';
 
-import { attachmentKeyVersion, formatDuration, useAttachmentUrl } from './api';
+import {
+  attachmentBytes,
+  attachmentKeyVersion,
+  documentFile,
+  documentInfo,
+  formatDuration,
+  formatFileSize,
+  useAttachmentUrl,
+} from './api';
 
 interface Meta {
   width?: number;
@@ -99,5 +108,61 @@ function AudioPlayerRow({ uri, meta, mine }: { uri: string; meta: Meta | null; m
         </Text>
       </View>
     </View>
+  );
+}
+
+/** Document bubble content. Tapping decrypts it and opens the share sheet to view or save it. */
+export function ChatDocument({ path, meta, mine, onError }: { path: string; meta: unknown; mine: boolean; onError: (message: string) => void }) {
+  const { colors, radius } = useTheme();
+  const info = documentInfo(meta);
+  const pending = path.startsWith('local:');
+  const [busy, setBusy] = useState(false);
+  const fg = mine ? colors.onPrimary : colors.text;
+  const sub = mine ? colors.onPrimary : colors.textSecondary;
+
+  const open = async () => {
+    if (pending || busy) return;
+    setBusy(true);
+    try {
+      if (Platform.OS === 'web') {
+        const bytes = await attachmentBytes(path, attachmentKeyVersion(meta));
+        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: info.mimeType }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = info.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        return;
+      }
+      const file = await documentFile(path, attachmentKeyVersion(meta), info.name);
+      if (!(await Sharing.isAvailableAsync())) {
+        onError('Opening files isn’t available on this device.');
+        return;
+      }
+      await Sharing.shareAsync(file.uri, { mimeType: info.mimeType, dialogTitle: info.name });
+    } catch {
+      onError('Couldn’t open that document. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const details = [info.label, formatFileSize(info.size)].filter(Boolean).join(' · ');
+  return (
+    <Pressable
+      onPress={open}
+      disabled={pending}
+      accessibilityRole="button"
+      accessibilityLabel={`${info.name}, ${details}. Tap to open`}
+      testID="chat-document"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200, maxWidth: 260, paddingVertical: 4 }}>
+      <View style={{ width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: mine ? 'rgba(255,255,255,0.2)' : colors.surfaceAlt }}>
+        {busy ? <ActivityIndicator color={mine ? colors.onPrimary : colors.primary} /> : <Icon name="document-text-outline" size={22} color={mine ? colors.onPrimary : colors.primary} />}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: fg, fontWeight: '600' }} numberOfLines={2}>{info.name}</Text>
+        {details ? <Text variant="caption" style={{ color: sub, opacity: 0.85 }}>{details}</Text> : null}
+      </View>
+    </Pressable>
   );
 }
