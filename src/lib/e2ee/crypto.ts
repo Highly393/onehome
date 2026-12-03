@@ -11,6 +11,7 @@
 import { xchacha20poly1305 } from '@noble/ciphers/chacha';
 import { x25519 } from '@noble/curves/ed25519';
 import { hkdf } from '@noble/hashes/hkdf';
+import { scryptAsync } from '@noble/hashes/scrypt';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex, concatBytes } from '@noble/hashes/utils';
 
@@ -141,7 +142,8 @@ export function selfKey(privateKey: Uint8Array): Uint8Array {
   return hkdf(sha256, privateKey, undefined, utf8ToBytes('onehome-self-v1'), 32);
 }
 
-// Recovery key: 20 random characters (100 bits) people can write down.
+// Recovery key: 20 random characters (100 bits). Replaced by the family safe
+// phrase; kept so people who saved one before can still unlock a new phone.
 const RC_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 
 export function newRecoveryCode(): string {
@@ -164,6 +166,63 @@ export function backupPrivateKey(privateKey: Uint8Array, code: string, userId: s
 export function restorePrivateKey(backup: string, code: string, userId: string): Uint8Array {
   return openBytes(recoveryWrapKey(code, userId), fromBase64(backup), userId);
 }
+
+// ---------------------------------------------------------------------------
+// Family safe phrase: a few words the whole family knows. It locks each
+// person's private-key backup in place of the old recovery key.
+//
+// A phrase people can remember is far easier to guess than 100 random bits,
+// so it goes through scrypt (deliberately slow and memory-hungry) before it
+// becomes a key, and the backup can only be fetched by its signed-in owner.
+// ---------------------------------------------------------------------------
+export const SAFE_PHRASE_MIN_WORDS = 3;
+const SAFE_PHRASE_MIN_LETTERS = 10;
+const SAFE_PHRASE_MAX = 200;
+// N = 2^15, r = 8: 32 MB of memory per guess, about 0.1 s on a laptop and
+// one to two seconds on a phone. Only paid when the phrase is set or typed.
+const SCRYPT = { N: 2 ** 15, r: 8, p: 1, dkLen: 32 } as const;
+const PHRASE_BACKUP = 2; // first byte of a phrase-locked backup (recovery-key backups start with 1)
+
+/** Case, spacing and punctuation don't matter: "Purple Tiger, eats toast!" = "purple tiger eats toast". */
+export const normaliseSafePhrase = (phrase: string) =>
+  phrase
+    .toLowerCase()
+    .replace(/[\s.,;:!?'"’‘“”()\-_/\\]+/g, ' ')
+    .trim();
+
+const COMMON_PHRASES = new Set(['password password password', 'one two three', 'a b c', 'abc abc abc', 'i love you']);
+
+/** Why a phrase is too weak, or null if it's fine. */
+export function safePhraseProblem(phrase: string): string | null {
+  const norm = normaliseSafePhrase(phrase);
+  const words = norm.split(' ').filter(Boolean);
+  if (words.length < SAFE_PHRASE_MIN_WORDS) return `Use at least ${SAFE_PHRASE_MIN_WORDS} words, like “purple tiger eats toast”.`;
+  if (norm.replace(/ /g, '').length < SAFE_PHRASE_MIN_LETTERS) return 'Use longer words so it’s harder to guess.';
+  if (norm.length > SAFE_PHRASE_MAX) return 'That’s too long. Keep it under 200 characters.';
+  if (new Set(words).size < Math.min(words.length, SAFE_PHRASE_MIN_WORDS)) return 'Use different words, not the same one repeated.';
+  if (COMMON_PHRASES.has(norm)) return 'That one is too easy to guess. Pick something only your family would think of.';
+  return null;
+}
+
+function safePhraseKey(phrase: string, userId: string): Promise<Uint8Array> {
+  return scryptAsync(utf8ToBytes(normaliseSafePhrase(phrase)), utf8ToBytes(`onehome-safe-phrase-v1:${userId}`), SCRYPT);
+}
+
+/** Your private key, locked with the family safe phrase, safe to keep on the server. */
+export async function backupWithSafePhrase(privateKey: Uint8Array, phrase: string, userId: string): Promise<string> {
+  const key = await safePhraseKey(phrase, userId);
+  return toBase64(concatBytes(new Uint8Array([PHRASE_BACKUP]), sealBytes(key, privateKey, userId)));
+}
+
+export async function restoreWithSafePhrase(backup: string, phrase: string, userId: string): Promise<Uint8Array> {
+  const raw = fromBase64(backup);
+  if (raw[0] !== PHRASE_BACKUP) throw new Error('Not a safe-phrase backup');
+  return openBytes(await safePhraseKey(phrase, userId), raw.subarray(1), userId);
+}
+
+/** Which secret a stored backup needs. */
+export const backupKind = (backup: string): 'safe-phrase' | 'recovery-key' =>
+  fromBase64(backup.slice(0, 4))[0] === PHRASE_BACKUP ? 'safe-phrase' : 'recovery-key';
 
 /** Short fingerprint for showing that two phones hold the same key. */
 export const fingerprint = (publicKey: Uint8Array) => bytesToHex(sha256(publicKey)).slice(0, 12).toUpperCase();
