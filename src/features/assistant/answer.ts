@@ -92,6 +92,12 @@ export function relDay(d: Date, now: Date): string {
   return shortDate(d, now);
 }
 
+/** "today", "tomorrow", "on Tue 8 Dec": for sentences. */
+export function dayPhrase(d: Date, now: Date): string {
+  const r = relDay(d, now);
+  return r === 'Today' || r === 'Tomorrow' || r === 'Yesterday' ? r.toLowerCase() : `on ${r}`;
+}
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function forMember<T extends { memberIds: string[] }>(events: T[], memberId: string | null): T[] {
@@ -287,7 +293,8 @@ export function answerFind(query: string, notes: AnswerNote[], events: AnswerEve
     const first = noteHits[0]!;
     return {
       text: first.body ? first.body : first.title,
-      lines: noteHits.slice(0, 5).map((n) => ({ key: n.id, text: n.title, detail: n.body?.slice(0, 120), link: { kind: 'library' as const, id: n.id } })),
+      // One match: its text is the answer, so the line is just a link to the note.
+      lines: noteHits.slice(0, 5).map((n) => ({ key: n.id, text: n.title, detail: noteHits.length > 1 ? n.body?.slice(0, 120) : undefined, link: { kind: 'library' as const, id: n.id } })),
     };
   }
   const cal = answerCalendar(events, null, null, null, query, now);

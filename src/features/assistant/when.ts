@@ -82,6 +82,16 @@ const ordinal = (n: number) => {
   return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
 };
 
+/** True when this phone writes the day before the month (31/12), as most of the world does. */
+export function localeDayFirst(): boolean {
+  try {
+    const parts = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'numeric' }).formatToParts(new Date(2000, 11, 31));
+    return parts.findIndex((p) => p.type === 'day') < parts.findIndex((p) => p.type === 'month');
+  } catch {
+    return true;
+  }
+}
+
 /** "Tue 8 Dec" (adds the year when it isn't this year). */
 export function shortDate(d: Date, now: Date): string {
   const base = `${DAY_NAMES[d.getDay()]!.slice(0, 3)} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]!.slice(0, 3)}`;

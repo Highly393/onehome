@@ -1,7 +1,7 @@
 import type { EventWithMembers } from '@/features/calendar/api';
-import { keysReady, openRows } from '@/lib/e2ee/keyring';
+import { keysReady, openRows, sealFields } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
-import type { LibraryItem, MealPlanRow, Reminder, ShoppingItem, Task } from '@/lib/models';
+import type { LibraryItem, ListKind, MealPlanRow, Reminder, ShoppingItem, Task } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
 import type { AnswerEvent } from './answer';
@@ -61,4 +61,29 @@ export async function loadItems(householdId: string, listId: string): Promise<Sh
 export async function loadMeals(householdId: string, from: string, to: string): Promise<MealPlanRow[]> {
   await keysReady(householdId);
   return openRows('meal_plans', unwrap(await supabase.from('meal_plans').select('*').eq('household_id', householdId).gte('day', from).lte('day', to).order('day')) as MealPlanRow[]);
+}
+
+/** Adds items to a list (creating the list first when needed). Encrypted like the Lists screen. */
+export async function addItemsToList(
+  householdId: string,
+  target: { listId: string | null; listName: string },
+  items: { name: string; quantity: string | null }[],
+): Promise<string> {
+  await keysReady(householdId);
+  let listId = target.listId;
+  if (!listId) {
+    const kind: ListKind = /^(shopping|groceries|grocery)$/i.test(target.listName) ? 'grocery' : 'custom';
+    listId = unwrap(
+      await supabase.from('shopping_lists').insert(sealFields('shopping_lists', { name: target.listName, kind, household_id: householdId })).select('id').single(),
+    ).id;
+  }
+  if (items.length) {
+    unwrap(
+      await supabase
+        .from('shopping_items')
+        .insert(items.map((i) => sealFields('shopping_items', { name: i.name, quantity: i.quantity, category: null, note: null, list_id: listId, household_id: householdId })))
+        .select('id'),
+    );
+  }
+  return listId!;
 }
