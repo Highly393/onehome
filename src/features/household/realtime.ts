@@ -11,6 +11,8 @@ const TABLE_KEYS: Record<string, string[]> = {
   meal_plans: ['meal-plan', 'meal-today', 'meal-votes'],
   meal_options: ['meal-votes'],
   meal_votes: ['meal-votes'],
+  memories: ['memories'],
+  memory_photos: ['memories'],
 };
 
 /**

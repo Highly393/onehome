@@ -32,6 +32,11 @@ export async function deleteAccount(): Promise<void> {
     const { error } = await supabase.storage.from('chat-media').remove(paths.slice(i, i + 100));
     if (error) throw error;
   }
+  const memoryPaths = unwrap(await supabase.rpc('my_memory_photo_paths'));
+  for (let i = 0; i < memoryPaths.length; i += 100) {
+    const { error } = await supabase.storage.from('family-memories').remove(memoryPaths.slice(i, i + 100));
+    if (error) throw error;
+  }
   await supabase.from('push_tokens').delete().not('token', 'is', null);
   const { data: user } = await supabase.auth.getUser();
   unwrap(await supabase.rpc('delete_account'));
