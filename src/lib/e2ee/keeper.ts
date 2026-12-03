@@ -4,8 +4,10 @@
  *   loadIdentity     this phone's key pair (keychain), created on first use
  *   syncHousehold    unwrap the family keys we hold; create the first one;
  *                    rotate after someone leaves; share with members missing it
- *   restoreWithCode  unlock a new phone with the recovery key
- *   startFresh       new key pair when the recovery key is lost
+ *   syncSafePhrase   read the family safe phrase and lock our backup with it
+ *   restoreWithPhrase  unlock a new phone with the family safe phrase
+ *   restoreWithCode  unlock with an older recovery key (from before safe phrases)
+ *   startFresh       new key pair when neither is available
  */
 import { Platform } from 'react-native';
 
@@ -13,13 +15,18 @@ import { secureStorage as nativeStore } from '@/lib/secure-storage';
 import { supabase } from '@/lib/supabase';
 
 import {
-  backupPrivateKey,
+  backupKind,
+  backupWithSafePhrase,
+  envelopeVersion,
   fromBase64,
   newKey,
   newKeyPair,
-  newRecoveryCode,
+  openText,
   publicKeyOf,
   restorePrivateKey,
+  restoreWithSafePhrase,
+  safePhraseProblem,
+  sealText,
   selfKey,
   toBase64,
   unwrapKey,
@@ -29,6 +36,8 @@ import {
 import { getKeyState, setHouseholdKeys, updateKeys } from './keyring';
 
 const storageKey = (userId: string) => `onehome.e2ee.${userId}`;
+// Which household's phrase (and which version of it) our backup is locked with.
+const phraseStampKey = (userId: string) => `onehome.e2ee.phrase.${userId}`;
 
 // The private key lives in the phone's keychain/keystore. The web build (used
 // only for previews) falls back to the browser's storage.
@@ -87,70 +96,74 @@ export async function loadIdentity(userId: string): Promise<boolean> {
 
 async function createIdentity(userId: string, mode: 'insert' | 'replace') {
   const me = newKeyPair();
-  const code = newRecoveryCode();
-  const values = {
-    user_id: userId,
-    public_key: toBase64(me.publicKey),
-    backup: backupPrivateKey(me.privateKey, code, userId),
-  };
+  // No backup until the family safe phrase reaches this phone (syncSafePhrase).
+  const values = { user_id: userId, public_key: toBase64(me.publicKey), backup: null };
   const { error } =
     mode === 'insert'
       ? await supabase.from('user_keys').insert(values)
       : await supabase.from('user_keys').update(values).eq('user_id', userId);
   if (error) throw error;
   await secureStorage.setItem(storageKey(userId), toBase64(me.privateKey));
-  setIdentity(userId, me, { newRecoveryCode: code, households: new Map(), waiting: new Set() });
+  await secureStorage.removeItem(phraseStampKey(userId));
+  setIdentity(userId, me, { households: new Map(), waiting: new Set(), safePhrases: new Map() });
 }
 
-export class WrongRecoveryCode extends Error {
-  constructor() {
-    super('That recovery key doesn’t match. Check it and try again.');
+export class WrongSecret extends Error {
+  constructor(what: 'safe phrase' | 'recovery key') {
+    super(`That ${what} doesn’t match. Check it and try again.`);
   }
 }
 
-/** Unlock this phone with the recovery key saved earlier. */
-export async function restoreWithCode(userId: string, code: string) {
+/** What a new phone needs to unlock this account: the family safe phrase, an older recovery key, or nothing saved. */
+export async function myBackupKind(): Promise<'safe-phrase' | 'recovery-key' | 'none'> {
   const { data: backup, error } = await supabase.rpc('my_key_backup');
   if (error) throw error;
-  if (!backup) throw new WrongRecoveryCode();
-  let privateKey: Uint8Array;
-  try {
-    privateKey = restorePrivateKey(backup, code, userId);
-  } catch {
-    throw new WrongRecoveryCode();
-  }
+  return backup ? backupKind(backup) : 'none';
+}
+
+async function finishRestore(userId: string, privateKey: Uint8Array, what: 'safe phrase' | 'recovery key') {
   const { data: row } = await supabase.from('user_keys').select('public_key').eq('user_id', userId).single();
   const me = { privateKey, publicKey: publicKeyOf(privateKey) };
-  if (row?.public_key !== toBase64(me.publicKey)) throw new WrongRecoveryCode();
+  if (row?.public_key !== toBase64(me.publicKey)) throw new WrongSecret(what);
   await secureStorage.setItem(storageKey(userId), toBase64(privateKey));
   setIdentity(userId, me);
 }
 
+/** Unlock this phone with the family safe phrase. */
+export async function restoreWithPhrase(userId: string, phrase: string) {
+  const { data: backup, error } = await supabase.rpc('my_key_backup');
+  if (error) throw error;
+  if (!backup || backupKind(backup) !== 'safe-phrase') throw new WrongSecret('safe phrase');
+  let privateKey: Uint8Array;
+  try {
+    privateKey = await restoreWithSafePhrase(backup, phrase, userId);
+  } catch {
+    throw new WrongSecret('safe phrase');
+  }
+  await finishRestore(userId, privateKey, 'safe phrase');
+}
+
+/** Unlock this phone with a recovery key saved before safe phrases existed. */
+export async function restoreWithCode(userId: string, code: string) {
+  const { data: backup, error } = await supabase.rpc('my_key_backup');
+  if (error) throw error;
+  if (!backup || backupKind(backup) !== 'recovery-key') throw new WrongSecret('recovery key');
+  let privateKey: Uint8Array;
+  try {
+    privateKey = restorePrivateKey(backup, code, userId);
+  } catch {
+    throw new WrongSecret('recovery key');
+  }
+  await finishRestore(userId, privateKey, 'recovery key');
+}
+
 /**
- * Lost recovery key: make a new key pair. Family members' phones share the
+ * Can't unlock: make a new key pair. Family members' phones share the
  * family keys again automatically; anything only you could read (your food
  * profile) is lost.
  */
 export async function startFresh(userId: string) {
   await createIdentity(userId, 'replace');
-}
-
-/** Hide the recovery key once it's been saved. */
-export function dismissRecoveryCode() {
-  updateKeys({ newRecoveryCode: null });
-}
-
-/** Replace the recovery key: a new code re-locks the same private key. */
-export async function newRecoveryKey(userId: string): Promise<string> {
-  const { me } = getKeyState();
-  if (!me) throw new Error('Keys not loaded');
-  const code = newRecoveryCode();
-  const { error } = await supabase
-    .from('user_keys')
-    .update({ backup: backupPrivateKey(me.privateKey, code, userId) })
-    .eq('user_id', userId);
-  if (error) throw error;
-  return code;
 }
 
 // ---------------------------------------------------------------------------
@@ -248,7 +261,86 @@ export async function syncHousehold(householdId: string) {
   }
 
   setHouseholdKeys(householdId, keys);
-  if (keys.size) await shareWithMissing(householdId);
+  if (keys.size) {
+    await shareWithMissing(householdId);
+    await syncSafePhrase(householdId);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Family safe phrase
+// ---------------------------------------------------------------------------
+const phraseContext = (householdId: string) => `safe-phrase:${householdId}`;
+
+function setPhraseState(householdId: string, phrase: string | null) {
+  const safePhrases = new Map(getKeyState().safePhrases);
+  safePhrases.set(householdId, phrase);
+  updateKeys({ safePhrases });
+}
+
+async function readPhraseRow(householdId: string) {
+  const { data, error } = await supabase
+    .from('household_safe_phrases')
+    .select('phrase, updated_at')
+    .eq('household_id', householdId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Lock our private-key backup with the phrase. Slow on purpose (scrypt). */
+async function lockBackup(userId: string, me: KeyPair, phrase: string, stamp: string) {
+  const backup = await backupWithSafePhrase(me.privateKey, phrase, userId);
+  const { error } = await supabase.from('user_keys').update({ backup }).eq('user_id', userId);
+  if (error) throw error;
+  await secureStorage.setItem(phraseStampKey(userId), stamp);
+}
+
+/**
+ * Read the family safe phrase and make sure our backup is locked with it.
+ * Someone in two families keeps the phrase of the first family that set one.
+ */
+export async function syncSafePhrase(householdId: string) {
+  const { me, userId, households } = getKeyState();
+  const keys = households.get(householdId)?.keys;
+  if (!me || !userId || !keys) return;
+
+  const row = await readPhraseRow(householdId);
+  if (!row) {
+    setPhraseState(householdId, null);
+    return;
+  }
+  const version = envelopeVersion(row.phrase);
+  const key = typeof version === 'number' ? keys.get(version) : undefined;
+  if (!key) return; // Sealed with a key version we don't hold yet.
+  const phrase = openText(key, row.phrase, phraseContext(householdId));
+  setPhraseState(householdId, phrase);
+
+  const stamp = `${householdId}:${row.updated_at}`;
+  const current = await secureStorage.getItem(phraseStampKey(userId));
+  if (current === stamp) return;
+  const otherHousehold = current?.split(':')[0];
+  if (otherHousehold && otherHousehold !== householdId && (await readPhraseRow(otherHousehold).catch(() => null))) return;
+  await lockBackup(userId, me, phrase, stamp);
+}
+
+/** Set or change the family safe phrase. Every family phone re-locks its backup with it. */
+export async function setSafePhrase(householdId: string, phrase: string) {
+  const problem = safePhraseProblem(phrase);
+  if (problem) throw new Error(problem);
+  const { me, userId, households } = getKeyState();
+  const hh = households.get(householdId);
+  if (!me || !userId || !hh) throw new Error('Your family key isn’t on this phone yet.');
+  const clean = phrase.trim().replace(/\s+/g, ' ');
+  const sealed = sealText(hh.keys.get(hh.current)!, hh.current, clean, phraseContext(householdId));
+  const { data, error } = await supabase
+    .from('household_safe_phrases')
+    .upsert({ household_id: householdId, phrase: sealed, set_by: userId })
+    .select('updated_at')
+    .single();
+  if (error) throw error;
+  setPhraseState(householdId, clean);
+  await lockBackup(userId, me, clean, `${householdId}:${data.updated_at}`);
 }
 
 /** Removes this phone's private key (account deletion). */

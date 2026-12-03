@@ -32,7 +32,7 @@ export default function AppLayout() {
 
   if (!session) return null;
   return (
-    <KeyKeeper userId={session.user.id} householdId={current?.id ?? null}>
+    <KeyKeeper userId={session.user.id} householdId={current?.id ?? null} role={current?.role ?? null}>
       {current && session ? <ReminderSync householdId={current.id} /> : null}
       {current && session && process.env.EXPO_OS !== 'web' ? <LocationHeartbeat householdId={current.id} userId={session.user.id} /> : null}
       <Stack

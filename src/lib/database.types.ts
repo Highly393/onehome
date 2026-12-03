@@ -309,6 +309,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"household_safe_phrases": {
+                  Row: {
+                    "household_id": string,"phrase": string,"set_by": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "household_id": string,"phrase": string,"set_by"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "household_id"?: string,"phrase"?: string,"set_by"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "household_safe_phrases_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: true
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"households": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"key_rotation_needed": boolean,"kind": Database["public"]['Enums']["household_kind"],"name": string,"timezone": string,"updated_at": string

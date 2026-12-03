@@ -35,8 +35,8 @@ interface State {
   households: Map<string, HouseholdKeys>;
   /** Household ids whose key we're waiting for a family member to share. */
   waiting: Set<string>;
-  /** Shown once after a key pair is created so the person can save it. */
-  newRecoveryCode: string | null;
+  /** Each household's family safe phrase once read; null = nobody has set one yet. */
+  safePhrases: Map<string, string | null>;
   error: string | null;
 }
 
@@ -48,7 +48,7 @@ const initial = (): State => ({
   activeHousehold: null,
   households: new Map(),
   waiting: new Set(),
-  newRecoveryCode: null,
+  safePhrases: new Map(),
   error: null,
 });
 
