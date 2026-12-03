@@ -27,6 +27,8 @@ export const can = {
   seeAdultsOnly: (r?: Role | null) => !!r && ADULT.includes(r),
   editTaskDetails: (r?: Role | null) => !!r && ADULT.includes(r),
   planMeals: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
+  /** Everyone votes on meals; a parent can settle a tie. */
+  pickMeal: (r?: Role | null) => r === 'owner' || r === 'admin' || r === 'adult',
   /** Weight is never collected from children or teens. */
   recordWeight: (r?: Role | null) => !!r && r !== 'child' && r !== 'teen',
   /** Children get a calmer app: no news feed. */

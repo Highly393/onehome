@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getKeyState, keysReady, openJson, openPersonal, openRows, sealFields, sealJson, sealPersonal } from '@/lib/e2ee/keyring';
+import { getKeyState, keysReady, openJson, openPersonal, openRows, openValue, sealFields, sealJson, sealPersonal, sealValue } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { FoodProfile, MealPlanRow } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
 import { combineRules, EMPTY_RULES, rulesFromProfile, shoppingFor, type FoodRules, type PlanEntry } from './planner';
 import type { Slot } from './recipes';
+import type { MealOption, VoteValue } from './votes';
 
 export type FoodProfileInput = Pick<FoodProfile, 'cuisines' | 'diet' | 'halal' | 'allergies' | 'health' | 'weight_kg' | 'goal'>;
 
@@ -206,3 +207,106 @@ export function useMealsToday(householdId: string, day: string) {
 }
 
 export const slotLabels: Record<Slot, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
+
+// ---------------------------------------------------------------------------
+// Family vote
+// ---------------------------------------------------------------------------
+
+/**
+ * Suggested dishes are sealed with the same key and context as the plan
+ * itself, so when the family agrees the server can copy the sealed value into
+ * meal_plans without ever reading it.
+ */
+const DISH_CTX = 'meal_plans.recipe_id';
+
+export type SettleResult = 'agreed' | 'picked' | 'open';
+
+/** Every open idea and vote for the meals between `from` and `to`. */
+export function useMealVotes(householdId: string, from: string, to: string) {
+  return useQuery({
+    queryKey: ['meal-votes', householdId, from, to],
+    queryFn: async (): Promise<MealOption[]> => {
+      await keysReady(householdId);
+      const rows = unwrap(
+        await supabase
+          .from('meal_options')
+          .select('id, day, slot, recipe_id, suggested_by, created_at, meal_votes(user_id, vote)')
+          .eq('household_id', householdId)
+          .gte('day', from)
+          .lte('day', to)
+          .order('created_at'),
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        day: r.day,
+        slot: r.slot as Slot,
+        recipeId: openValue(DISH_CTX, r.recipe_id, householdId),
+        suggestedBy: r.suggested_by,
+        createdAt: r.created_at,
+        votes: (r.meal_votes ?? []).map((v) => ({ userId: v.user_id, vote: (v.vote === 1 ? 1 : -1) as VoteValue })),
+      }));
+    },
+  });
+}
+
+export function useMealVoteMutations(householdId: string, userId: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ['meal-votes', householdId] });
+  const settled = (result: SettleResult) => {
+    done();
+    if (result !== 'open') {
+      qc.invalidateQueries({ queryKey: ['meal-plan', householdId] });
+      qc.invalidateQueries({ queryKey: ['meal-today', householdId] });
+    }
+  };
+
+  const settle = async (optionId: string, pick = false) =>
+    unwrap(await supabase.rpc('settle_meal_vote', { p_option: optionId, p_pick: pick })) as SettleResult;
+
+  const castVote = async (optionId: string, value: VoteValue | null): Promise<SettleResult> => {
+    if (value === null) {
+      unwrap(await supabase.from('meal_votes').delete().eq('option_id', optionId).eq('user_id', userId).select('option_id'));
+      return 'open';
+    }
+    unwrap(
+      await supabase
+        .from('meal_votes')
+        .upsert({ option_id: optionId, household_id: householdId, user_id: userId, vote: value }, { onConflict: 'option_id,user_id' })
+        .select('option_id'),
+    );
+    // The server counts the votes and only settles on a real majority.
+    return value === 1 ? settle(optionId) : 'open';
+  };
+
+  return {
+    /** Add ideas for one meal. With `vote`, you also vote yes for them. */
+    suggest: useMutation({
+      mutationFn: async ({ day, slot, recipeIds, vote }: { day: string; slot: Slot; recipeIds: string[]; vote?: boolean }) => {
+        const rows = unwrap(
+          await supabase
+            .from('meal_options')
+            .insert(recipeIds.map((id) => ({ household_id: householdId, day, slot, recipe_id: sealValue(DISH_CTX, id, householdId) })))
+            .select('id'),
+        );
+        let result: SettleResult = 'open';
+        if (vote) for (const r of rows) result = await castVote(r.id, 1);
+        return result;
+      },
+      onSuccess: settled,
+    }),
+    /** Yes, no, or take your vote back (null). */
+    vote: useMutation({
+      mutationFn: ({ optionId, value }: { optionId: string; value: VoteValue | null }) => castVote(optionId, value),
+      onSuccess: settled,
+    }),
+    /** A parent picks an idea when the family can't agree. */
+    pick: useMutation({
+      mutationFn: (optionId: string) => settle(optionId, true),
+      onSuccess: settled,
+    }),
+    remove: useMutation({
+      mutationFn: async (optionId: string) => unwrap(await supabase.from('meal_options').delete().eq('id', optionId).select('id')),
+      onSuccess: done,
+    }),
+  };
+}
