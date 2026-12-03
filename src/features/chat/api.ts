@@ -139,7 +139,8 @@ export function attachmentPath(conversationId: string, mimeType: string, id: str
 
 /** Encrypts the file on the phone and uploads only ciphertext. Returns the path and key version. */
 async function uploadAttachment(conversationId: string, a: Attachment): Promise<{ path: string; version: number }> {
-  const plain = new Uint8Array(await (await fetch(a.uri)).arrayBuffer());
+  // Read the picked or recorded file straight from disk; fetch(file://) is unreliable on Android.
+  const plain = await new File(a.uri).bytes();
   if (plain.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('That file is too large to send (10 MB limit).');
   const sealed = sealFile(plain);
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
