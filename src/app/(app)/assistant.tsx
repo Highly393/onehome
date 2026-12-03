@@ -1,40 +1,324 @@
-import { View } from 'react-native';
+import { router } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card, Icon, Screen, Text } from '@/components/ui';
+import { Chip, Icon, Text } from '@/components/ui';
+import { HELP, type Answer, type AnswerLine } from '@/features/assistant/answer';
+import { CancelCard, CompleteCard, EventCard, ListCard, MealsCard, MoveCard, NoteCard, ReminderCard, TaskCard, type Done } from '@/features/assistant/cards';
+import type { LoadedEvent } from '@/features/assistant/data';
+import { findEvents, findTasks, respond, type Env } from '@/features/assistant/respond';
+import { understand, type Context, type Intent } from '@/features/assistant/understand';
+import { useVoice } from '@/features/assistant/voice';
+import { localeDayFirst } from '@/features/assistant/when';
+import { useUserId } from '@/features/auth/auth-provider';
+import { useCurrentHousehold } from '@/features/household/household-provider';
+import { useLists } from '@/features/lists/api';
+import { toUserMessage } from '@/lib/errors';
+import { haptics } from '@/lib/haptics';
+import type { Task } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
 
-const PLANNED = [
-  'Summarise the week ahead for your household',
-  'Turn a message like “dentist Tuesday 4pm” into an event',
-  'Suggest a fair split of chores',
-  'Answer questions about your family’s plans',
-];
+type Turn =
+  | { id: number; role: 'user'; text: string }
+  | { id: number; role: 'thinking' }
+  | { id: number; role: 'answer'; answer: Answer }
+  | {
+      id: number;
+      role: 'card';
+      intent: Intent;
+      now: Date;
+      events?: LoadedEvent[];
+      tasks?: Task[];
+      state: 'open' | 'done' | 'dismissed';
+      done?: Done;
+    };
 
-/** OneHome AI is not active yet; this screen explains what is planned and how privacy will work. */
+const SUGGESTIONS = ["What's on this week?", 'Dentist next Tuesday at 4pm', 'Add milk and eggs to the shopping list', 'Remind me to call Mum at 6pm', 'When am I free tomorrow?', 'Plan our meals for next week'];
+
+function openLink(link: AnswerLine['link']) {
+  if (!link) return;
+  switch (link.kind) {
+    case 'event':
+      if (link.id) router.push({ pathname: '/event/[id]', params: { id: link.id } });
+      break;
+    case 'task':
+      if (link.id) router.push({ pathname: '/task/[id]', params: { id: link.id } });
+      break;
+    case 'library':
+      if (link.id) router.push({ pathname: '/library/[id]', params: { id: link.id } });
+      break;
+    case 'list':
+      if (link.id) router.push({ pathname: '/list/[id]', params: { id: link.id } });
+      break;
+    case 'reminders':
+      router.push('/reminders');
+      break;
+    case 'meals':
+      router.push('/meals');
+      break;
+  }
+}
+
+/** OneHome AI: type or say what you need; it reads it on the phone and shows a card to confirm before saving. */
 export default function Assistant() {
-  const { colors, spacing } = useTheme();
-  return (
-    <Screen>
-      <View style={{ alignItems: 'center', gap: 10, paddingVertical: spacing.xl }}>
-        <Icon name="sparkles" size={40} color={colors.primary} />
-        <Text variant="title" align="center">OneHome AI is coming later</Text>
-        <Text tone="textSecondary" align="center">It isn’t switched on yet, and no household data is sent anywhere.</Text>
-      </View>
-      <Card style={{ gap: 12 }}>
-        <Text variant="bodyStrong">What it will help with</Text>
-        {PLANNED.map((p) => (
-          <View key={p} style={{ flexDirection: 'row', gap: 10 }}>
-            <Icon name="checkmark-circle-outline" size={18} color={colors.primary} />
-            <Text style={{ flex: 1 }} tone="textSecondary">{p}</Text>
+  const { colors, spacing, radius } = useTheme();
+  const insets = useSafeAreaInsets();
+  const household = useCurrentHousehold();
+  const userId = useUserId();
+  const lists = useLists(household.id);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState('');
+  const nextId = useRef(1);
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  const members = useMemo(
+    () => household.members.map((m) => ({ id: m.user_id, name: m.profile?.display_name?.trim() || 'Family member' })),
+    [household.members],
+  );
+  const listRefs = useMemo(() => (lists.data ?? []).map((l) => ({ id: l.id, name: l.name, kind: l.kind })), [lists.data]);
+  const dayFirst = useMemo(() => localeDayFirst(), []);
+  const vocabulary = useMemo(() => [...members.map((m) => m.name.split(/\s+/)[0]!), ...listRefs.map((l) => l.name), 'OneHome'], [members, listRefs]);
+
+  const push = (t: Turn) => setTurns((all) => [...all, t]);
+  const replace = (id: number, t: Turn) => setTurns((all) => all.map((x) => (x.id === id ? t : x)));
+  const update = (id: number, patch: Partial<Extract<Turn, { role: 'card' }>>) =>
+    setTurns((all) => all.map((x) => (x.id === id && x.role === 'card' ? { ...x, ...patch } : x)));
+
+  const handle = useCallback(
+    async (raw: string) => {
+      const text = raw.trim().slice(0, 500);
+      if (!text) return;
+      haptics.light();
+      setDraft('');
+      const now = new Date();
+      const ctx: Context = { now, selfId: userId, members, lists: listRefs, dayFirst };
+      const env: Env = { householdId: household.id, ctx };
+      const intent = understand(text, ctx);
+      push({ id: nextId.current++, role: 'user', text });
+
+      const slow = intent.type === 'ask' || ((intent.type === 'move' || intent.type === 'cancel' || intent.type === 'complete') && !!intent.query);
+      if (!slow) {
+        if (intent.type === 'help' || intent.type === 'unclear') {
+          push({ id: nextId.current++, role: 'answer', answer: intent.type === 'help' ? HELP : { text: intent.reason, lines: [] } });
+        } else if ((intent.type === 'move' || intent.type === 'cancel' || intent.type === 'complete') && !intent.query) {
+          push({ id: nextId.current++, role: 'answer', answer: { text: intent.errors[0] ?? 'Which one do you mean?', lines: [] } });
+        } else {
+          push({ id: nextId.current++, role: 'card', intent, now, state: 'open' });
+        }
+        return;
+      }
+
+      const thinkingId = nextId.current++;
+      push({ id: thinkingId, role: 'thinking' });
+      try {
+        if (intent.type === 'ask') {
+          replace(thinkingId, { id: thinkingId, role: 'answer', answer: await respond(intent, text, env) });
+        } else if (intent.type === 'complete') {
+          const tasks = await findTasks(env, intent.query);
+          replace(
+            thinkingId,
+            tasks.length
+              ? { id: thinkingId, role: 'card', intent, now, tasks, state: 'open' }
+              : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find an open task like “${intent.query}”.`, lines: [] } },
+          );
+        } else if (intent.type === 'move' || intent.type === 'cancel') {
+          const events = await findEvents(env, intent.query, intent.type === 'cancel' ? intent.day : null);
+          replace(
+            thinkingId,
+            events.length
+              ? { id: thinkingId, role: 'card', intent, now, events, state: 'open' }
+              : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find “${intent.query}” in the calendar from today on.`, lines: [] } },
+          );
+        }
+      } catch (e) {
+        replace(thinkingId, { id: thinkingId, role: 'answer', answer: { text: `Sorry, I couldn't check that: ${toUserMessage(e)}`, lines: [] } });
+      }
+    },
+    [userId, members, listRefs, dayFirst, household.id],
+  );
+
+  const voice = useVoice({ onFinal: handle, contextualStrings: vocabulary });
+  const listening = voice.state !== 'idle';
+
+  const renderTurn = (t: Turn) => {
+    switch (t.role) {
+      case 'user':
+        return (
+          <View key={t.id} style={[styles.bubble, { alignSelf: 'flex-end', backgroundColor: colors.primary, borderRadius: radius.lg }]}>
+            <Text style={{ color: colors.onPrimary }}>{t.text}</Text>
           </View>
-        ))}
-      </Card>
-      <Card style={{ gap: 8 }}>
-        <Text variant="bodyStrong">Privacy first</Text>
-        <Text tone="textSecondary">
-          When it launches, an admin will need to turn it on for the household, and it will only read information you can already see. Nothing about children will be shared without explicit consent.
-        </Text>
-      </Card>
-    </Screen>
+        );
+      case 'thinking':
+        return (
+          <View key={t.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }} accessibilityLabel="Checking">
+            <ActivityIndicator color={colors.primary} />
+            <Text tone="textSecondary">Checking…</Text>
+          </View>
+        );
+      case 'answer':
+        return <AnswerView key={t.id} answer={t.answer} onTry={handle} />;
+      case 'card': {
+        if (t.state === 'done' && t.done) {
+          return (
+            <Pressable key={t.id} onPress={() => openLink(t.done!.link)} disabled={!t.done.link} accessibilityRole={t.done.link ? 'link' : undefined} style={[styles.bubble, { backgroundColor: colors.surface, borderRadius: radius.lg, flexDirection: 'row', gap: 8 }]}>
+              <Icon name="checkmark-circle" size={18} color={colors.primary} />
+              <Text style={{ flex: 1 }}>{t.done.text}{t.done.link ? <Text tone="primary"> Open</Text> : null}</Text>
+            </Pressable>
+          );
+        }
+        if (t.state === 'dismissed') {
+          return (
+            <Text key={t.id} variant="caption" tone="textMuted">
+              Okay, nothing was saved.
+            </Text>
+          );
+        }
+        const props = { now: t.now, onDone: (done: Done) => update(t.id, { state: 'done', done }), onDismiss: () => update(t.id, { state: 'dismissed' }) };
+        const i = t.intent;
+        switch (i.type) {
+          case 'event':
+            return <EventCard key={t.id} intent={i} {...props} />;
+          case 'task':
+            return <TaskCard key={t.id} intent={i} {...props} />;
+          case 'reminder':
+            return <ReminderCard key={t.id} intent={i} {...props} />;
+          case 'list':
+            return <ListCard key={t.id} intent={i} lists={listRefs} {...props} />;
+          case 'note':
+            return <NoteCard key={t.id} intent={i} {...props} />;
+          case 'meals':
+            return <MealsCard key={t.id} intent={i} {...props} />;
+          case 'move':
+            return <MoveCard key={t.id} intent={i} candidates={t.events ?? []} {...props} />;
+          case 'cancel':
+            return <CancelCard key={t.id} intent={i} candidates={t.events ?? []} {...props} />;
+          case 'complete':
+            return <CompleteCard key={t.id} intent={i} candidates={t.tasks ?? []} {...props} />;
+          default:
+            return null;
+        }
+      }
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: spacing.xl, gap: spacing.lg, flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="automatic"
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+        {turns.length === 0 ? (
+          <View style={{ gap: spacing.lg, paddingTop: spacing.lg }}>
+            <View style={{ alignItems: 'center', gap: 8 }}>
+              <Icon name="sparkles" size={36} color={colors.primary} />
+              <Text variant="title" align="center">What can I do for you?</Text>
+              <Text tone="textSecondary" align="center">
+                Type or tap the mic. I can add events, tasks, reminders and shopping, remember things, plan meals and answer questions about your family’s plans.
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+              {SUGGESTIONS.map((s) => (
+                <Chip key={s} label={s} onPress={() => handle(s)} />
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingHorizontal: spacing.sm }}>
+              <Icon name="lock-closed" size={14} color={colors.textMuted} />
+              <Text variant="caption" tone="textMuted" style={{ flex: 1 }}>
+                OneHome AI works on this phone. What you type or say is not sent to any AI company, and nothing is saved until you check it and tap the button.
+              </Text>
+            </View>
+          </View>
+        ) : (
+          turns.map(renderTurn)
+        )}
+      </ScrollView>
+
+      <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: insets.bottom + spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: 6 }}>
+        {voice.error ? (
+          <Pressable onPress={voice.clearError} accessibilityRole="alert" style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+            <Icon name="mic-off" size={14} color={colors.danger} />
+            <Text variant="caption" style={{ flex: 1, color: colors.danger }}>{voice.error}</Text>
+          </Pressable>
+        ) : null}
+        {listening ? (
+          <Text variant="caption" tone="textSecondary" numberOfLines={2} accessibilityLiveRegion="polite">
+            {voice.partial ? `“${voice.partial}”` : 'Listening… speak now'}
+          </Text>
+        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Ask OneHome AI…"
+            placeholderTextColor={colors.textMuted}
+            multiline
+            maxLength={500}
+            onSubmitEditing={() => handle(draft)}
+            submitBehavior="submit"
+            returnKeyType="send"
+            accessibilityLabel="Ask OneHome AI"
+            testID="assistant-input"
+            style={{ flex: 1, minHeight: 42, maxHeight: 120, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, borderRadius: 21, backgroundColor: colors.surface, color: colors.text, fontSize: 16 }}
+          />
+          {draft.trim() ? (
+            <RoundButton icon="arrow-up" label="Send" onPress={() => handle(draft)} filled testID="assistant-send" />
+          ) : (
+            <RoundButton
+              icon={listening ? 'stop' : 'mic'}
+              label={listening ? 'Stop listening' : 'Speak a request'}
+              onPress={() => (listening ? voice.stop() : voice.start())}
+              filled={listening}
+              testID="assistant-mic"
+            />
+          )}
+        </View>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
+
+function RoundButton({ icon, label, onPress, filled, testID }: { icon: 'arrow-up' | 'mic' | 'stop'; label: string; onPress: () => void; filled?: boolean; testID?: string }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      hitSlop={6}
+      style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: filled ? colors.primary : colors.surface }}>
+      <Icon name={icon} size={20} color={filled ? colors.onPrimary : colors.primary} />
+    </Pressable>
+  );
+}
+
+function AnswerView({ answer, onTry }: { answer: Answer; onTry: (text: string) => void }) {
+  const { colors, radius } = useTheme();
+  const isHelp = answer === HELP;
+  return (
+    <View style={[styles.bubble, { backgroundColor: colors.surface, borderRadius: radius.lg, gap: 8, maxWidth: '100%' }]}>
+      <Text selectable>{answer.text}</Text>
+      {answer.lines.map((l) => {
+        const press = isHelp ? () => onTry(l.text) : l.link ? () => openLink(l.link) : undefined;
+        return (
+          <Pressable key={l.key} onPress={press} disabled={!press} accessibilityRole={press ? 'button' : undefined} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary, marginTop: 8 }} />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">{l.text}</Text>
+              {l.detail ? <Text variant="caption" tone="textSecondary">{l.detail}</Text> : null}
+            </View>
+            {press ? <Icon name="chevron-forward" size={16} color={colors.textMuted} /> : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bubble: { paddingHorizontal: 14, paddingVertical: 10, maxWidth: '88%' },
+});
