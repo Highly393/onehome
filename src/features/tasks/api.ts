@@ -54,6 +54,8 @@ export interface TaskInput {
   due_at: string | null;
   recurrence: Recurrence;
   event_id: string | null;
+  /** Only parents and adults may set points; leave it out otherwise. */
+  points?: number;
 }
 
 export function useTaskMutations(householdId: string) {
@@ -62,6 +64,7 @@ export function useTaskMutations(householdId: string) {
     qc.invalidateQueries({ queryKey: ['tasks'] });
     qc.invalidateQueries({ queryKey: ['dashboard'] });
     qc.invalidateQueries({ queryKey: ['activity'] });
+    qc.invalidateQueries({ queryKey: ['rewards'] });
   };
   return {
     create: useMutation({

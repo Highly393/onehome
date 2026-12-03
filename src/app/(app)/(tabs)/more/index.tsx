@@ -59,6 +59,8 @@ export default function MoreScreen() {
         <Divider inset={INSET} />
         <ListRow icon="location" tile={tileColors.blue} title="Family map" subtitle="See who’s where, only if they share" onPress={() => router.push('/family-map')} />
         <Divider inset={INSET} />
+        <ListRow icon="star" tile={tileColors.orange} title="Rewards" subtitle="Points for chores, and treats to spend them on" onPress={() => router.push('/rewards')} />
+        <Divider inset={INSET} />
         <ListRow icon="partly-sunny" tile={tileColors.teal} title="Weather" subtitle="Today’s forecast with family tips" onPress={() => router.push('/weather')} />
         <Divider inset={INSET} />
         {can.readNews(household.role) ? (

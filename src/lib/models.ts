@@ -27,6 +27,9 @@ export type MealPlanRow = Tables['meal_plans']['Row'];
 export type MemberLocation = Tables['member_locations']['Row'];
 export type MemoryRow = Tables['memories']['Row'];
 export type MemoryPhoto = Tables['memory_photos']['Row'];
+export type Reward = Tables['rewards']['Row'];
+export type RewardClaim = Tables['reward_claims']['Row'];
+export type PointEntry = Tables['point_entries']['Row'];
 
 export type Role = Enums['household_role'];
 export type HouseholdKind = Enums['household_kind'];
