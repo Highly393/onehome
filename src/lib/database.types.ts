@@ -443,6 +443,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"point_entries": {
+                  Row: {
+                    "amount": number,"approved": boolean,"claim_id": string | null,"created_at": string,"created_by": string | null,"decided_at": string | null,"decided_by": string | null,"household_id": string,"id": number,"kind": Database["public"]['Enums']["point_kind"],"note": string | null,"task_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"approved"?: boolean,"claim_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"decided_at"?: string | null,"decided_by"?: string | null,"household_id": string,"id"?: never,"kind": Database["public"]['Enums']["point_kind"],"note"?: string | null,"task_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"approved"?: boolean,"claim_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"decided_at"?: string | null,"decided_by"?: string | null,"household_id"?: string,"id"?: never,"kind"?: Database["public"]['Enums']["point_kind"],"note"?: string | null,"task_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "point_entries_claim_id_fkey"
+      columns: ["claim_id"]
+isOneToOne: false
+      referencedRelation: "reward_claims"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "point_entries_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "point_entries_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_color": string,"created_at": string,"display_name": string,"id": string,"onboarded_at": string | null,"timezone": string,"updated_at": string
@@ -503,6 +535,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"reward_claims": {
+                  Row: {
+                    "cost": number,"created_at": string,"decided_at": string | null,"decided_by": string | null,"household_id": string,"id": string,"reward_id": string | null,"status": Database["public"]['Enums']["claim_status"],"title": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cost": number,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"household_id": string,"id"?: string,"reward_id"?: string | null,"status"?: Database["public"]['Enums']["claim_status"],"title": string,"user_id": string
+                  }
+                  Update: {
+                    "cost"?: number,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"household_id"?: string,"id"?: string,"reward_id"?: string | null,"status"?: Database["public"]['Enums']["claim_status"],"title"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reward_claims_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reward_claims_reward_id_fkey"
+      columns: ["reward_id"]
+isOneToOne: false
+      referencedRelation: "rewards"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rewards": {
+                  Row: {
+                    "archived_at": string | null,"cost": number,"created_at": string,"created_by": string | null,"household_id": string,"id": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"cost": number,"created_at"?: string,"created_by"?: string | null,"household_id": string,"id"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"cost"?: number,"created_at"?: string,"created_by"?: string | null,"household_id"?: string,"id"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rewards_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"shopping_items": {
                   Row: {
                     "category": string | null,"created_at": string,"created_by": string | null,"done_at": string | null,"done_by": string | null,"household_id": string,"id": string,"is_done": boolean,"list_id": string,"name": string,"note": string | null,"quantity": string | null,"updated_at": string
@@ -551,14 +629,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "assignee_id": string | null,"category": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string | null,"description": string | null,"due_at": string | null,"event_id": string | null,"household_id": string,"id": string,"priority": Database["public"]['Enums']["task_priority"],"recurrence": Database["public"]['Enums']["recurrence_rule"],"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string
+                    "assignee_id": string | null,"category": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string | null,"description": string | null,"due_at": string | null,"event_id": string | null,"household_id": string,"id": string,"points": number,"priority": Database["public"]['Enums']["task_priority"],"recurrence": Database["public"]['Enums']["recurrence_rule"],"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assignee_id"?: string | null,"category"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"due_at"?: string | null,"event_id"?: string | null,"household_id": string,"id"?: string,"priority"?: Database["public"]['Enums']["task_priority"],"recurrence"?: Database["public"]['Enums']["recurrence_rule"],"status"?: Database["public"]['Enums']["task_status"],"title": string,"updated_at"?: string
+                    "assignee_id"?: string | null,"category"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"due_at"?: string | null,"event_id"?: string | null,"household_id": string,"id"?: string,"points"?: number,"priority"?: Database["public"]['Enums']["task_priority"],"recurrence"?: Database["public"]['Enums']["recurrence_rule"],"status"?: Database["public"]['Enums']["task_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "assignee_id"?: string | null,"category"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"due_at"?: string | null,"event_id"?: string | null,"household_id"?: string,"id"?: string,"priority"?: Database["public"]['Enums']["task_priority"],"recurrence"?: Database["public"]['Enums']["recurrence_rule"],"status"?: Database["public"]['Enums']["task_status"],"title"?: string,"updated_at"?: string
+                    "assignee_id"?: string | null,"category"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"due_at"?: string | null,"event_id"?: string | null,"household_id"?: string,"id"?: string,"points"?: number,"priority"?: Database["public"]['Enums']["task_priority"],"recurrence"?: Database["public"]['Enums']["recurrence_rule"],"status"?: Database["public"]['Enums']["task_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -598,6 +676,9 @@ isOneToOne: false
             "accept_invitation":
 { Args: { "p_code": string,"p_title"?: string }; Returns: string
                            },
+"claim_reward":
+{ Args: { "p_reward": string }; Returns: string
+                           },
 "create_household":
 { Args: { "p_kind"?: Database["public"]['Enums']["household_kind"],"p_name": string,"p_timezone"?: string,"p_title"?: string }; Returns: string
                            },
@@ -611,6 +692,9 @@ isOneToOne: false
                            },
 "export_my_data":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"give_points":
+{ Args: { "p_amount": number,"p_household": string,"p_note"?: string,"p_user": string }; Returns: undefined
                            },
 "household_conversation":
 { Args: { "p_household": string }; Returns: string
@@ -632,6 +716,11 @@ isOneToOne: false
 "my_key_backup":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"point_balances":
+{ Args: { "p_household": string }; Returns: {
+              "balance": number,"earned": number,"user_id": string,"waiting": number
+            }[]
+                           },
 "preview_invitation":
 { Args: { "p_code": string }; Returns: {
               "expires_at": string,"household_name": string,"role": Database["public"]['Enums']["household_role"]
@@ -643,8 +732,14 @@ isOneToOne: false
 "remove_member":
 { Args: { "p_household": string,"p_user": string }; Returns: undefined
                            },
+"review_chore":
+{ Args: { "p_approve": boolean,"p_entry": number }; Returns: undefined
+                           },
 "set_food_rules":
 { Args: { "p_household": string,"p_sealed": string }; Returns: undefined
+                           },
+"settle_claim":
+{ Args: { "p_action": string,"p_claim": string }; Returns: undefined
                            },
 "start_direct_conversation":
 { Args: { "p_household": string,"p_other": string }; Returns: string
@@ -657,7 +752,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "conversation_kind": "household"|"direct","event_category": "general"|"birthday"|"appointment"|"school"|"work"|"social"|"travel"|"holiday","household_kind": "family"|"couple"|"single_parent"|"multi_generational"|"shared_home","household_role": "owner"|"admin"|"adult"|"teen"|"child"|"helper","library_kind": "note"|"link"|"contact"|"document","list_kind": "grocery"|"household"|"custom","recurrence_rule": "none"|"daily"|"weekly"|"monthly"|"yearly","reminder_scope": "personal"|"household","task_priority": "low"|"normal"|"high"|"urgent","task_status": "open"|"done"
+            "claim_status": "pending"|"given"|"declined"|"cancelled","conversation_kind": "household"|"direct","event_category": "general"|"birthday"|"appointment"|"school"|"work"|"social"|"travel"|"holiday","household_kind": "family"|"couple"|"single_parent"|"multi_generational"|"shared_home","household_role": "owner"|"admin"|"adult"|"teen"|"child"|"helper","library_kind": "note"|"link"|"contact"|"document","list_kind": "grocery"|"household"|"custom","point_kind": "chore"|"bonus"|"reward","recurrence_rule": "none"|"daily"|"weekly"|"monthly"|"yearly","reminder_scope": "personal"|"household","task_priority": "low"|"normal"|"high"|"urgent","task_status": "open"|"done"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -777,7 +872,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "conversation_kind": ["household", "direct"],"event_category": ["general", "birthday", "appointment", "school", "work", "social", "travel", "holiday"],"household_kind": ["family", "couple", "single_parent", "multi_generational", "shared_home"],"household_role": ["owner", "admin", "adult", "teen", "child", "helper"],"library_kind": ["note", "link", "contact", "document"],"list_kind": ["grocery", "household", "custom"],"recurrence_rule": ["none", "daily", "weekly", "monthly", "yearly"],"reminder_scope": ["personal", "household"],"task_priority": ["low", "normal", "high", "urgent"],"task_status": ["open", "done"]
+            "claim_status": ["pending", "given", "declined", "cancelled"],"conversation_kind": ["household", "direct"],"event_category": ["general", "birthday", "appointment", "school", "work", "social", "travel", "holiday"],"household_kind": ["family", "couple", "single_parent", "multi_generational", "shared_home"],"household_role": ["owner", "admin", "adult", "teen", "child", "helper"],"library_kind": ["note", "link", "contact", "document"],"list_kind": ["grocery", "household", "custom"],"point_kind": ["chore", "bonus", "reward"],"recurrence_rule": ["none", "daily", "weekly", "monthly", "yearly"],"reminder_scope": ["personal", "household"],"task_priority": ["low", "normal", "high", "urgent"],"task_status": ["open", "done"]
           }
         }
 } as const

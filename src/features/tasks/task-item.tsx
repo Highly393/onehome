@@ -10,7 +10,10 @@ import {
   Text,
   useToast,
 } from "@/components/ui";
+import { useUserId } from "@/features/auth/auth-provider";
 import { useHousehold } from "@/features/household/household-provider";
+import { can } from "@/features/household/permissions";
+import { earnedMessage } from "@/features/rewards/points";
 import { relativeDay, formatTime } from "@/lib/dates";
 import type { Task } from "@/lib/models";
 import { useTheme } from "@/theme/theme-provider";
@@ -21,6 +24,7 @@ export function TaskItem({ task }: { task: Task }) {
   const { colors, radius, spacing, scheme } = useTheme();
   const { membersById, current } = useHousehold();
   const toast = useToast();
+  const userId = useUserId();
   const { toggle } = useTaskMutations(task.household_id);
   const assignee = task.assignee_id
     ? membersById.get(task.assignee_id)
@@ -63,9 +67,14 @@ export function TaskItem({ task }: { task: Task }) {
               onSuccess: () =>
                 !done &&
                 toast.success(
-                  task.recurrence !== "none"
-                    ? "Done. Next one scheduled"
-                    : cheer(task.title),
+                  earnedMessage(
+                    task.points,
+                    can.editTaskDetails(current?.role),
+                    (task.assignee_id ?? userId) === userId,
+                  ) ??
+                    (task.recurrence !== "none"
+                      ? "Done. Next one scheduled"
+                      : cheer(task.title)),
                 ),
               onError: (e) => toast.error(e),
             })
@@ -121,6 +130,15 @@ export function TaskItem({ task }: { task: Task }) {
                 size={13}
                 color={colors.textMuted}
               />
+            ) : null}
+            {task.points > 0 ? (
+              <Text
+                variant="caption"
+                style={{ color: colors.warning, fontWeight: "700" }}
+                accessibilityLabel={`${task.points} reward points`}
+              >
+                ★ {task.points}
+              </Text>
             ) : null}
             {task.category ? (
               <Text variant="caption" tone="textMuted" numberOfLines={1}>

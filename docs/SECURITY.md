@@ -38,6 +38,7 @@ Since migration 11, what families write is end-to-end encrypted. Primitives come
 | Family key | Random 32 bytes per household and version. Each member gets a copy wrapped to their public key (ephemeral X25519 + HKDF-SHA256 + XChaCha20-Poly1305) in `household_keys`. Members only ever see their own copies |
 | Personal data | Food profiles are sealed with a key derived from your private key (HKDF), so not even family can read them. The planner gets anonymous, family-sealed rules (`food_rule_shares`, whose contributor column isn't selectable) |
 | Files | Chat photos and voice notes are encrypted before upload and decrypted into the app's cache folder |
+| Rewards | Reward names and bonus-point notes are sealed like other content (`rewards.title`, `point_entries.note`; a claim keeps a copy of the reward's ciphertext). Point amounts, who earned or spent them and when stay readable so balances can be checked on the server. Points only change through `review_chore`, `claim_reward`, `settle_claim` and `give_points`; nobody can write the ledger directly (migration 15) |
 | Recovery | A 20-character recovery key (about 99 bits) seals a backup of the private key (`user_keys.backup`, readable only by its owner through `my_key_backup()`). "Start fresh" makes a new key pair; family phones re-share automatically |
 | Sharing | `members_missing_key()` lists members without a copy; any phone holding the key wraps one for them. A waiting phone pings a broadcast channel (no data) so an online family phone shares at once |
 | Removal | Leaving deletes your wrapped copies (foreign key cascade) and sets `households.key_rotation_needed`; the next family phone makes version n+1, so later content is unreadable to the person who left |
@@ -68,6 +69,8 @@ Limits worth knowing:
 | adult | create and edit shared content |
 | teen | create content, assign tasks only to self |
 | child | view, complete own tasks; cannot edit other fields |
+
+Points: only owners, admins and adults can put points on tasks, approve finished chores, add rewards, hand rewards over and give bonus points. Nobody can approve their own chore or give themselves points. A child's finished chore only counts after an adult's OK, so ticking a recurring chore early can't mint points.
 | helper | view, complete assigned tasks |
 
 The UI mirrors these in `src/features/household/permissions.ts`, but the database is the source of truth.

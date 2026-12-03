@@ -77,6 +77,9 @@ export default function AppLayout() {
         <Stack.Screen name="news" options={{ title: 'News' }} />
         <Stack.Screen name="weather" options={{ title: 'Weather' }} />
         <Stack.Screen name="family-map" options={{ title: 'Family map' }} />
+        <Stack.Screen name="rewards/index" options={{ title: 'Rewards' }} />
+        <Stack.Screen name="rewards/edit" options={{ title: 'Reward', presentation: 'modal' }} />
+        <Stack.Screen name="rewards/give" options={{ title: 'Give points', presentation: 'modal' }} />
         <Stack.Screen name="assistant" options={{ title: 'OneHome AI' }} />
       </Stack>
     </KeyKeeper>

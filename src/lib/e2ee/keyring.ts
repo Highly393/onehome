@@ -139,6 +139,9 @@ export const SEALED_FIELDS = {
   messages: ['body'],
   library_items: ['title', 'body', 'url'],
   meal_plans: ['recipe_id'],
+  // Claims copy the reward's ciphertext, so they open with the rewards.title context.
+  rewards: ['title'],
+  point_entries: ['note'],
 } as const;
 export type SealedTable = keyof typeof SEALED_FIELDS;
 

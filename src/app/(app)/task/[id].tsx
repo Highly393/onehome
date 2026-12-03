@@ -6,6 +6,7 @@ import { useUserId } from '@/features/auth/auth-provider';
 import { useEvent } from '@/features/calendar/api';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
+import { earnedMessage, pointsLabel } from '@/features/rewards/points';
 import { isOverdue, priorityMeta, useTask, useTaskMutations } from '@/features/tasks/api';
 import { formatDateTime, timeAgo } from '@/lib/dates';
 import { toUserMessage } from '@/lib/errors';
@@ -71,6 +72,7 @@ export default function TaskDetail() {
         <Row icon="flag-outline" label="Priority" value={priorityMeta[t.priority].label} />
         {t.recurrence !== 'none' ? (<><Divider /><Row icon="repeat" label="Repeats" value={t.recurrence[0]!.toUpperCase() + t.recurrence.slice(1)} /></>) : null}
         {t.category ? (<><Divider /><Row icon="pricetag-outline" label="Category" value={t.category} /></>) : null}
+        {t.points > 0 ? (<><Divider /><Row icon="star-outline" label="Points" value={pointsLabel(t.points)} /></>) : null}
       </Card>
       {linked.data ? (
         <Card onPress={() => router.push({ pathname: '/event/[id]', params: { id: linked.data.id } })} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
@@ -89,7 +91,7 @@ export default function TaskDetail() {
             icon={done ? 'refresh' : 'checkmark'}
             variant={done ? 'secondary' : 'primary'}
             loading={toggle.isPending}
-            onPress={() => toggle.mutate(t, { onSuccess: () => { task.refetch(); if (!done) toast.success('Nice work'); }, onError: (e) => toast.error(e) })}
+            onPress={() => toggle.mutate(t, { onSuccess: () => { task.refetch(); if (!done) toast.success(earnedMessage(t.points, can.editTaskDetails(household.role), (t.assignee_id ?? userId) === userId) ?? 'Nice work'); }, onError: (e) => toast.error(e) })}
             testID="task-toggle"
           />
         ) : null}

@@ -1,6 +1,6 @@
 # OneHome project status
 
-Last updated: 1 December 2026
+Last updated: 3 December 2026
 
 ## Done and tested
 
@@ -25,6 +25,7 @@ Last updated: 1 December 2026
 - **End-to-end encryption (1 Dec):** family content is encrypted on the phone (XChaCha20-Poly1305, X25519 key wrapping, @noble libraries) before it reaches Supabase: event/task/list/reminder text, announcements, chat messages, chat photos and voice notes, library items, meal plans, shared locations and food rules. Food profiles use a personal key nobody else holds. Each person gets a recovery key on first open ("Save your recovery key"); a new phone unlocks with it or starts fresh and gets the family key from any online family phone. Leaving a household rotates the key. The database rejects any new plaintext in those columns (migration 11), notifications and activity no longer quote content, and pushes show the sender only. Existing readable rows are re-encrypted by each phone on first open (messages only by their sender). Names, memberships, dates, assignees and done flags stay readable so the server can route and schedule. See docs/SECURITY.md. 27 pgTAP tests, 15 unit tests, plus a two-browser check: Sara's phone creates the key, Omar and Layla receive it automatically, Layla's new chat message and task are stored as ciphertext and readable to Sara.
 - **Weather (1 Dec):** temperature in the Home sky card and a forecast screen (hourly, 7-day range bars, feels like, humidity, UV, wind) with family tips (umbrellas, sunscreen, heat). Free Open-Meteo API, no key; only coordinates rounded to ~1 km, or the household's city from its time zone, are sent. Open-Meteo's free tier is for non-commercial use, so a paid plan or another provider is needed if OneHome is ever sold.
 - **News (1 Dec):** headlines from free public RSS feeds (Gulf News, BBC, NDTV, Times of India, The Hindu, Al Jazeera, Guardian, topic feeds) chosen per phone, merged newest first, with duplicates removed; opens articles in an in-app browser; https links only. Three headlines on Home. Hidden for children. Gulf News, Al Jazeera and NDTV feeds were checked live; the others couldn't be reached from the build machine and show a "couldn't reach" note if they fail.
+- **Chore rewards (3 Dec):** parents and adults put ★ points on tasks (None, 5, 10, 20, 50). When a child or teen finishes one, the points wait for a parent's OK on the new Rewards screen (More → Rewards), where the parent approves or sends the chore back (it re-opens). Chores an adult ticks off count at once; re-opening a task takes its points back, and a task earns only once. Adults add rewards with a points cost; anyone with enough points claims one, the points are held straight away, and a parent marks it given or declines it (points come back). Parents can give bonus points or take some away with a note. Family points chart, progress dots toward each reward, and a points history. Reward names and notes are end-to-end encrypted. Migration 15 with 36 pgTAP tests and 4 unit tests; **not yet applied to the hosted database** and not yet tried on a phone.
 - **Chat (WhatsApp-style):** family chat and private one-to-one chats; photos (camera or library) and voice messages in a private storage bucket; replies; read ticks and "Seen by"; "typing…" indicator; live updates; unread markers; delete for everyone.
 - **Push notifications:** new chat messages and household updates via Expo's free push service, with per-person on/off settings. Pushes never contain message text (end-to-end encryption). Works in Expo Go on iPhone; Android builds need Firebase credentials (free) added to EAS.
 - **Security & privacy:** optional Face ID / fingerprint app lock, app-switcher privacy cover, write rate limits, download-my-data, delete account, in-app privacy policy (also linked from sign-up), sign-out clears reminders and cached data.
@@ -34,8 +35,8 @@ Last updated: 1 December 2026
 
 | Suite | Result |
 | --- | --- |
-| pgTAP database/RLS tests (1 Dec) | 176 / 176 pass |
-| Jest unit and component tests (1 Dec) | 118 / 118 pass |
+| pgTAP database/RLS tests (3 Dec) | 220 / 220 pass |
+| Jest unit and component tests (3 Dec) | 128 / 128 pass |
 | Integration journeys (separate accounts via supabase-js, incl. Storage and Realtime) | 15 / 15 pass |
 | Stress test, local (see docs/STRESS_TEST.md) | 10 / 10 checks; 0 errors, 0 leaks over 31,725 requests at 150 users |
 | TypeScript (`tsc --noEmit`) | clean |

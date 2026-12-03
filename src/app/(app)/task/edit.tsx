@@ -7,6 +7,7 @@ import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { MemberPicker } from '@/features/household/member-picker';
 import { can } from '@/features/household/permissions';
+import { POINT_PRESETS, pointsLabel } from '@/features/rewards/points';
 import { priorityMeta, useTask, useTaskMutations, type TaskInput } from '@/features/tasks/api';
 import { toUserMessage } from '@/lib/errors';
 import type { Recurrence, Task, TaskPriority } from '@/lib/models';
@@ -49,7 +50,10 @@ function TaskForm({ params, existing }: { params: Params; existing: Task | null 
     existing ? (existing.due_at ? new Date(existing.due_at) : null) : params.due ? new Date(params.due) : null,
   );
   const [recurrence, setRecurrence] = useState<Recurrence>(existing?.recurrence ?? 'none');
+  const [points, setPoints] = useState<number>(existing?.points ?? 0);
   const [error, setError] = useState<string>();
+  const setsPoints = can.editTaskDetails(household.role);
+  const pointChoices = POINT_PRESETS.includes(points as (typeof POINT_PRESETS)[number]) ? [...POINT_PRESETS] : [...POINT_PRESETS, points].sort((a, b) => a - b);
 
 
   const save = () => {
@@ -65,6 +69,7 @@ function TaskForm({ params, existing }: { params: Params; existing: Task | null 
       due_at: due ? due.toISOString() : null,
       recurrence: due ? recurrence : 'none',
       event_id: existing?.event_id ?? params.eventId ?? null,
+      ...(setsPoints ? { points } : {}),
     };
     const onError = (e: unknown) => toast.error(e);
     if (params.id) {
@@ -109,6 +114,21 @@ function TaskForm({ params, existing }: { params: Params; existing: Task | null 
         onChange={setAssignee}
         allowed={can.assignOthers(household.role) ? undefined : [userId]}
       />
+      {setsPoints ? (
+        <View style={{ gap: 8 }}>
+          <Text variant="caption" tone="textSecondary">Reward points</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {pointChoices.map((p) => (
+              <Chip key={p} label={p === 0 ? 'None' : `★ ${p}`} selected={points === p} onPress={() => setPoints(p)} />
+            ))}
+          </View>
+          {points > 0 ? (
+            <Text variant="caption" tone="textMuted">
+              {pointsLabel(points)} when it’s done. A child’s chore counts once a parent says OK in Rewards.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
       <View style={{ gap: 8 }}>
         <Text variant="caption" tone="textSecondary">Priority</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
