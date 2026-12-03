@@ -22,7 +22,7 @@ export const privacyPolicy: PolicySection[] = [
     body: [
       'Account: your email address and a password. Passwords are never stored in readable form; they are hashed by our authentication provider.',
       'Profile: the display name and colour you choose, your time zone, and when you finished setting up.',
-      'Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages (including photos and voice messages you send), family memories (photos and notes you share) and library items.',
+      'Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages (including photos, voice messages and documents you send), family memories (photos and notes you share) and library items.',
       'A push notification token for your phone, if you allow notifications.',
       'If you fill in a food profile (optional): cuisines you like, how you eat, allergies, health needs you choose to share such as low sugar or low salt, and, for adults only, your weight and goal. This is health information, so it gets extra protection (see below). We never collect weight from teens or children.',
       'If you turn on location sharing on the family map (optional): your current position, how accurate it is, and a short place name. Only the latest position is kept, never a history, and it is deleted the moment you turn sharing off.',
@@ -65,8 +65,8 @@ export const privacyPolicy: PolicySection[] = [
   {
     heading: 'End-to-end encryption',
     body: [
-      'What your family writes in OneHome is end-to-end encrypted: event, task, list and reminder details, announcements, chat messages, photos and voice messages, library notes and links, family memory photos, names, places and stories, meal plans, food rules and shared locations. It is encrypted on your phone before it is sent, and only your family’s phones hold the key to read it. We, our hosting provider and anyone with access to the database see only scrambled text.',
-      'To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo or voice note, and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.',
+      'What your family writes in OneHome is end-to-end encrypted: event, task, list and reminder details, announcements, chat messages, photos, voice messages and documents, library notes and links, family memory photos, names, places and stories, meal plans, food rules and shared locations. It is encrypted on your phone before it is sent, and only your family’s phones hold the key to read it. We, our hosting provider and anyone with access to the database see only scrambled text.',
+      'To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo, voice note or document (and a document’s size), and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.',
       'Each family picks a safe phrase of a few words that everyone in the family knows. It unlocks your data on a new phone. The phrase is stored encrypted with your family’s key, so we can’t see it or reset it for you. If nobody remembers it, a family member’s phone can share the family’s data with you again, but anything only you could read (your food profile) can’t be recovered.',
       'When someone leaves a household, the family’s key is replaced so they can’t read anything written after they left.',
     ],
@@ -75,7 +75,7 @@ export const privacyPolicy: PolicySection[] = [
     heading: 'Where it is stored and how it is protected',
     body: [
       'Data is stored with Supabase (our database and sign-in provider). Connections are encrypted in transit with TLS, and the database is encrypted at rest by the hosting provider, on top of the end-to-end encryption above.',
-      'Photos and voice messages are encrypted on your phone and stored in a private storage area that only the people in that chat can open. Memory photos are encrypted the same way and stored in a private area only your family can open.',
+      'Photos, voice messages and documents are encrypted on your phone and stored in a private storage area that only the people in that chat can open. Memory photos are encrypted the same way and stored in a private area only your family can open.',
       'On your phone, your sign-in session is kept in the device’s secure keystore (iOS Keychain or Android Keystore), not in plain storage. You can turn on app lock to require Face ID, Touch ID, a fingerprint or your device passcode, and the app hides its content in the app switcher.',
       'To work offline, the app keeps a copy of your household’s information on your phone, readable to the app. Use a phone passcode and, if you like, OneHome’s app lock.',
     ],
@@ -90,7 +90,7 @@ export const privacyPolicy: PolicySection[] = [
   {
     heading: 'How long we keep it',
     body: [
-      'Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, photos and voice messages you sent, family memories and photos you shared, devices, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.',
+      'Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, photos, voice messages and documents you sent, family memories and photos you shared, devices, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.',
       'Backups kept by our hosting provider may hold deleted data for a limited time before they expire.',
     ],
   },

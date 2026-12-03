@@ -16,7 +16,7 @@ Account: your email address and a password. Passwords are never stored in readab
 
 Profile: the display name and colour you choose, your time zone, and when you finished setting up.
 
-Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages (including photos and voice messages you send) and library items.
+Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages (including photos, voice messages and documents you send) and library items.
 
 A push notification token for your phone, if you allow notifications.
 
@@ -62,9 +62,9 @@ News headlines are fetched by your phone directly from the public feeds of the o
 
 ## End-to-end encryption
 
-What your family writes in OneHome is end-to-end encrypted: event, task, list and reminder details, announcements, chat messages, photos and voice messages, library notes and links, meal plans, food rules and shared locations. It is encrypted on your phone before it is sent, and only your family’s phones hold the key to read it. We, our hosting provider and anyone with access to the database see only scrambled text.
+What your family writes in OneHome is end-to-end encrypted: event, task, list and reminder details, announcements, chat messages, photos, voice messages and documents, library notes and links, meal plans, food rules and shared locations. It is encrypted on your phone before it is sent, and only your family’s phones hold the key to read it. We, our hosting provider and anyone with access to the database see only scrambled text.
 
-To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo or voice note, and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.
+To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo, voice note or document (and a document’s size), and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.
 
 Each family picks a safe phrase of a few words that everyone in the family knows. It unlocks your data on a new phone. The phrase is stored encrypted with your family’s key, so we can’t see it or reset it for you. If nobody remembers it, a family member’s phone can share the family’s data with you again, but anything only you could read (your food profile) can’t be recovered.
 
@@ -74,7 +74,7 @@ When someone leaves a household, the family’s key is replaced so they can’t 
 
 Data is stored with Supabase (our database and sign-in provider). Connections are encrypted in transit with TLS, and the database is encrypted at rest by the hosting provider, on top of the end-to-end encryption above.
 
-Photos and voice messages are encrypted on your phone and stored in a private storage area that only the people in that chat can open.
+Photos, voice messages and documents are encrypted on your phone and stored in a private storage area that only the people in that chat can open.
 
 On your phone, your sign-in session is kept in the device’s secure keystore (iOS Keychain or Android Keystore), not in plain storage. You can turn on app lock to require Face ID, Touch ID, a fingerprint or your device passcode, and the app hides its content in the app switcher.
 
@@ -88,7 +88,7 @@ Push notifications for new messages and household updates are delivered through 
 
 ## How long we keep it
 
-Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, photos and voice messages you sent, devices, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.
+Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, photos, voice messages and documents you sent, devices, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.
 
 Backups kept by our hosting provider may hold deleted data for a limited time before they expire.
 
