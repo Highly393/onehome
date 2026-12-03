@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Button, Card, Checkbox, Chip, ChipRow, DateTimeField, Icon, Screen, SwitchRow, Text, TextField, useToast } from '@/components/ui';
@@ -8,8 +8,9 @@ import { useEventMutations } from '@/features/calendar/api';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { useLibraryMutations } from '@/features/library/api';
+import { appleAIReady, plain, readWithAppleAI, type SmartUnderstanding } from '@/features/scan/apple-ai';
 import { canReadPhotos, readTextFromPhoto } from '@/features/scan/read-text';
-import { docKindMeta, understand, type DocKind, type Suggestion, type Understanding } from '@/features/scan/understand';
+import { docKindMeta, understand, type DocKind, type Suggestion } from '@/features/scan/understand';
 import { useTaskMutations } from '@/features/tasks/api';
 import { endOfDay, startOfDay } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
@@ -52,7 +53,9 @@ export default function ScanDocument() {
   const [stage, setStage] = useState<'start' | 'reading' | 'paste' | 'result'>('start');
   const [pasted, setPasted] = useState('');
   const [text, setText] = useState('');
-  const [result, setResult] = useState<Understanding | null>(null);
+  const [result, setResult] = useState<SmartUnderstanding | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const run = useRef(0);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [saveCopy, setSaveCopy] = useState(true);
   const [showText, setShowText] = useState(false);
@@ -66,8 +69,10 @@ export default function ScanDocument() {
 
   const analyse = (lines: string[]) => {
     const u = understand(lines, new Date(), locale);
-    setText(lines.join('\n'));
-    setResult(u);
+    const all = lines.join('\n');
+    const id = ++run.current;
+    setText(all);
+    setResult(plain(u));
     setDrafts(
       u.suggestions
         .filter((s) => (s.type === 'event' ? mayEvents : mayTasks))
@@ -76,6 +81,26 @@ export default function ScanDocument() {
     setSaveCopy(mayLibrary);
     setStage('result');
     haptics.success();
+
+    // Show the rules' reading straight away, then let Apple Intelligence improve
+    // the words where the iPhone supports it. Titles the person already edited are kept.
+    appleAIReady()
+      .then((ok) => {
+        if (!ok || run.current !== id) return null;
+        setThinking(true);
+        return readWithAppleAI(all, u);
+      })
+      .then((smart) => {
+        if (!smart) return;
+        if (run.current !== id || !smart.byAppleAI) return;
+        setResult(smart);
+        const titles = new Map(smart.suggestions.map((s) => [s.id, s.title]));
+        const original = new Map(u.suggestions.map((s) => [s.id, s.title]));
+        setDrafts((ds) => ds.map((d) => (d.title === original.get(d.id) ? { ...d, title: titles.get(d.id) ?? d.title } : d)));
+      })
+      .finally(() => {
+        if (run.current === id) setThinking(false);
+      });
   };
 
   const snap = async (source: 'camera' | 'library') => {
@@ -153,7 +178,7 @@ export default function ScanDocument() {
         await library.create.mutateAsync({
           kind: 'document',
           title: result.title.slice(0, 120),
-          body: `${result.summary}\n\n${text}`.slice(0, MAX_SAVED_TEXT),
+          body: [result.summary, ...result.keyPoints.map((p) => `• ${p}`), '', text].join('\n').slice(0, MAX_SAVED_TEXT),
           url: null,
           adults_only: false,
         });
@@ -258,6 +283,23 @@ export default function ScanDocument() {
         </View>
         <Text variant="title">{result.title}</Text>
         <Text tone="textSecondary">{result.summary}</Text>
+        {result.keyPoints.map((p) => (
+          <View key={p} style={{ flexDirection: 'row', gap: 8 }}>
+            <Icon name="checkmark-circle-outline" size={16} color={colors.primary} />
+            <Text style={{ flex: 1 }}>{p}</Text>
+          </View>
+        ))}
+        {thinking ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <ActivityIndicator size="small" color={colors.textSecondary} />
+            <Text variant="caption" tone="textSecondary">Apple Intelligence is reading it on your iPhone…</Text>
+          </View>
+        ) : result.byAppleAI ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="sparkles" size={14} color={colors.textSecondary} />
+            <Text variant="caption" tone="textSecondary">Summary by Apple Intelligence, on this iPhone. Check the dates before adding.</Text>
+          </View>
+        ) : null}
         {extras.length ? (
           <ChipRow>
             {extras.map((x) => (
@@ -299,7 +341,7 @@ export default function ScanDocument() {
           <Text variant="caption" tone="textSecondary" selectable>{text}</Text>
         </Card>
       ) : null}
-      <Button label="Start again" variant="ghost" size="sm" icon="refresh" onPress={() => { setResult(null); setPasted(''); setStage('start'); }} />
+      <Button label="Start again" variant="ghost" size="sm" icon="refresh" onPress={() => { run.current += 1; setThinking(false); setResult(null); setPasted(''); setStage('start'); }} />
       {privacy}
     </Screen>
   );
