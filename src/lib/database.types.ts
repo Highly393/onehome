@@ -345,14 +345,14 @@ isOneToOne: true
                   ]
                 },"library_items": {
                   Row: {
-                    "adults_only": boolean,"body": string | null,"created_at": string,"created_by": string | null,"household_id": string,"id": string,"kind": Database["public"]['Enums']["library_kind"],"title": string,"updated_at": string,"url": string | null
+                    "adults_only": boolean,"body": string | null,"created_at": string,"created_by": string | null,"file_key_version": number | null,"file_meta": string | null,"file_path": string | null,"household_id": string,"id": string,"kind": Database["public"]['Enums']["library_kind"],"title": string,"updated_at": string,"url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "adults_only"?: boolean,"body"?: string | null,"created_at"?: string,"created_by"?: string | null,"household_id": string,"id"?: string,"kind"?: Database["public"]['Enums']["library_kind"],"title": string,"updated_at"?: string,"url"?: string | null
+                    "adults_only"?: boolean,"body"?: string | null,"created_at"?: string,"created_by"?: string | null,"file_key_version"?: number | null,"file_meta"?: string | null,"file_path"?: string | null,"household_id": string,"id"?: string,"kind"?: Database["public"]['Enums']["library_kind"],"title": string,"updated_at"?: string,"url"?: string | null
                   }
                   Update: {
-                    "adults_only"?: boolean,"body"?: string | null,"created_at"?: string,"created_by"?: string | null,"household_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["library_kind"],"title"?: string,"updated_at"?: string,"url"?: string | null
+                    "adults_only"?: boolean,"body"?: string | null,"created_at"?: string,"created_by"?: string | null,"file_key_version"?: number | null,"file_meta"?: string | null,"file_path"?: string | null,"household_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["library_kind"],"title"?: string,"updated_at"?: string,"url"?: string | null
                   }
                   Relationships: [
                     {
@@ -890,7 +890,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "claim_status": "pending"|"given"|"declined"|"cancelled","conversation_kind": "household"|"direct","event_category": "general"|"birthday"|"appointment"|"school"|"work"|"social"|"travel"|"holiday","household_kind": "family"|"couple"|"single_parent"|"multi_generational"|"shared_home","household_role": "owner"|"admin"|"adult"|"teen"|"child"|"helper","library_kind": "note"|"link"|"contact"|"document","list_kind": "grocery"|"household"|"custom","point_kind": "chore"|"bonus"|"reward","recurrence_rule": "none"|"daily"|"weekly"|"monthly"|"yearly","reminder_scope": "personal"|"household","task_priority": "low"|"normal"|"high"|"urgent","task_status": "open"|"done"
+            "claim_status": "pending"|"given"|"declined"|"cancelled","conversation_kind": "household"|"direct","event_category": "general"|"birthday"|"appointment"|"school"|"work"|"social"|"travel"|"holiday","household_kind": "family"|"couple"|"single_parent"|"multi_generational"|"shared_home","household_role": "owner"|"admin"|"adult"|"teen"|"child"|"helper","library_kind": "note"|"link"|"contact"|"document"|"photo"|"pdf","list_kind": "grocery"|"household"|"custom","point_kind": "chore"|"bonus"|"reward","recurrence_rule": "none"|"daily"|"weekly"|"monthly"|"yearly","reminder_scope": "personal"|"household","task_priority": "low"|"normal"|"high"|"urgent","task_status": "open"|"done"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1010,7 +1010,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "claim_status": ["pending", "given", "declined", "cancelled"],"conversation_kind": ["household", "direct"],"event_category": ["general", "birthday", "appointment", "school", "work", "social", "travel", "holiday"],"household_kind": ["family", "couple", "single_parent", "multi_generational", "shared_home"],"household_role": ["owner", "admin", "adult", "teen", "child", "helper"],"library_kind": ["note", "link", "contact", "document"],"list_kind": ["grocery", "household", "custom"],"point_kind": ["chore", "bonus", "reward"],"recurrence_rule": ["none", "daily", "weekly", "monthly", "yearly"],"reminder_scope": ["personal", "household"],"task_priority": ["low", "normal", "high", "urgent"],"task_status": ["open", "done"]
+            "claim_status": ["pending", "given", "declined", "cancelled"],"conversation_kind": ["household", "direct"],"event_category": ["general", "birthday", "appointment", "school", "work", "social", "travel", "holiday"],"household_kind": ["family", "couple", "single_parent", "multi_generational", "shared_home"],"household_role": ["owner", "admin", "adult", "teen", "child", "helper"],"library_kind": ["note", "link", "contact", "document", "photo", "pdf"],"list_kind": ["grocery", "household", "custom"],"point_kind": ["chore", "bonus", "reward"],"recurrence_rule": ["none", "daily", "weekly", "monthly", "yearly"],"reminder_scope": ["personal", "household"],"task_priority": ["low", "normal", "high", "urgent"],"task_status": ["open", "done"]
           }
         }
 } as const

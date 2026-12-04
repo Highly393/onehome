@@ -149,7 +149,7 @@ describe('chat and library helpers', () => {
   });
 
   it('filters the library by kind and text', () => {
-    const base = { household_id: 'h', url: null, adults_only: false, created_by: null, created_at: '', updated_at: '' };
+    const base = { household_id: 'h', url: null, adults_only: false, created_by: null, created_at: '', updated_at: '', file_path: null, file_key_version: null, file_meta: null };
     const items = [
       { ...base, id: '1', kind: 'note' as const, title: 'Wi-Fi', body: 'password on router' },
       { ...base, id: '2', kind: 'contact' as const, title: 'Doctor', body: 'Dr Amina' },

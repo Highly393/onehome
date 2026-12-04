@@ -15,16 +15,16 @@ import { planWeek, type PlanEntry } from '@/features/meals/planner';
 import { RECIPES_BY_ID, type Slot } from '@/features/meals/recipes';
 import { ensurePermission } from '@/features/reminders/local-notifications';
 import { useTaskMutations } from '@/features/tasks/api';
-import { addDays, dayKey, startOfWeek } from '@/lib/dates';
+import { addDays, dayKey, isSameDay, startOfWeek } from '@/lib/dates';
 import { toUserMessage } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import type { EventCategory, Recurrence, Task, TaskPriority } from '@/lib/models';
+import type { EventCategory, Recurrence, Reminder, ShoppingItem, Task, TaskPriority } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
 
 import { dayPhrase, type AnswerLine } from './answer';
-import { addItemsToList, type LoadedEvent } from './data';
-import { eventInput, movedEventInput, movedTimes, reminderInput, taskInput } from './save';
-import type { AssistantList, Intent } from './understand';
+import { addItemsToList, removeItems, setItemsDone, type LoadedEvent } from './data';
+import { eventInput, movedEventInput, movedTimes, reminderInput, shiftedTimes, taskInput } from './save';
+import type { AssistantList, Intent, SwitchType } from './understand';
 import { shortDate, shortTime, type When } from './when';
 
 /**
@@ -35,12 +35,40 @@ import { shortDate, shortTime, type When } from './when';
 export interface Done {
   text: string;
   link?: AnswerLine['link'];
+  /** Reverses what was saved ("Undo" under the result, or saying "undo"). */
+  undo?: () => Promise<unknown>;
+  /** What to say next, sent as if typed: "Remind me an hour before". */
+  followUps?: { label: string; text: string }[];
 }
 interface CardProps<T> {
   intent: T;
   now: Date;
   onDone: (d: Done) => void;
   onDismiss: () => void;
+  /** Re-reads the request as another kind of card, when OneHome AI picked the wrong one. */
+  onSwitch?: (type: SwitchType) => void;
+}
+
+const SWITCHES: { type: SwitchType; label: string; icon: IconName }[] = [
+  { type: 'event', label: 'Event', icon: 'calendar-outline' },
+  { type: 'task', label: 'Task', icon: 'checkmark-circle-outline' },
+  { type: 'reminder', label: 'Reminder', icon: 'alarm-outline' },
+  { type: 'list', label: 'Shopping', icon: 'cart-outline' },
+  { type: 'note', label: 'Note', icon: 'bookmark-outline' },
+];
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** A request OneHome AI reads back exactly: "on 8 December at 3 pm" (with the year when it isn't this year). */
+export function sayWhen(d: Date, now: Date): string {
+  return `on ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? '' : ` ${d.getFullYear()}`} at ${shortTime(d)}`;
+}
+
+/** "Remind me an hour before" (or the evening before, for an all-day event), if that time is still to come. */
+export function reminderFollowUp(title: string, start: Date, allDay: boolean, now: Date): Done['followUps'] {
+  const at = allDay ? new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1, 18, 0) : new Date(start.getTime() - 60 * 60_000);
+  if (at <= now) return undefined;
+  return [{ label: allDay ? 'Remind me the evening before' : 'Remind me an hour before', text: `Remind me about ${title} ${sayWhen(at, now)}` }];
 }
 
 const REPEATS: { value: Recurrence; label: string }[] = [
@@ -91,6 +119,8 @@ function Shell({
   canSave = true,
   destructive,
   blocked,
+  kind,
+  onSwitch,
 }: {
   icon: IconName;
   title: string;
@@ -105,6 +135,9 @@ function Shell({
   destructive?: boolean;
   /** Why this person can't do this (their role), shown instead of the buttons. */
   blocked?: string | null;
+  /** This card's kind, and how to switch to another, when the request could be read another way. */
+  kind?: SwitchType;
+  onSwitch?: (type: SwitchType) => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -115,6 +148,16 @@ function Shell({
       </View>
       <Checks notes={notes} errors={errors} />
       {children}
+      {kind && onSwitch ? (
+        <View style={{ gap: 6 }}>
+          <Text variant="caption" tone="textSecondary">Not right? Make it a…</Text>
+          <ChipRow>
+            {SWITCHES.filter((x) => x.type !== kind).map((x) => (
+              <Chip key={x.type} label={x.label} icon={x.icon} onPress={() => onSwitch(x.type)} />
+            ))}
+          </ChipRow>
+        </View>
+      ) : null}
       {blocked ? (
         <Text variant="caption" tone="textSecondary">{blocked}</Text>
       ) : (
@@ -142,9 +185,9 @@ function errorText(e: unknown) {
 
 // ---------------------------------------------------------------------------
 
-export function EventCard({ intent, now, onDone, onDismiss }: CardProps<Extract<Intent, { type: 'event' }>>) {
+export function EventCard({ intent, now, onDone, onDismiss, onSwitch }: CardProps<Extract<Intent, { type: 'event' }>>) {
   const household = useCurrentHousehold();
-  const { create } = useEventMutations(household.id);
+  const { create, remove } = useEventMutations(household.id);
   const d = intent.draft;
   const [title, setTitle] = useState(d.title);
   const [start, setStart] = useState<Date | null>(d.start);
@@ -174,7 +217,14 @@ export function EventCard({ intent, now, onDone, onDismiss }: CardProps<Extract<
       onSuccess: (id) => {
         haptics.success();
         const s = new Date(r.input.starts_at);
-        onDone({ text: `Added “${r.input.title}” to the calendar, ${dayPhrase(s, now)}${r.input.all_day ? '' : ` at ${shortTime(s)}`}.`, link: { kind: 'event', id } });
+        const e = new Date(r.input.ends_at);
+        const span = r.input.all_day && !isSameDay(s, e) ? ` to ${shortDate(e, now)}` : '';
+        onDone({
+          text: `Added “${r.input.title}” to the calendar, ${dayPhrase(s, now)}${span}${r.input.all_day ? '' : ` at ${shortTime(s)}`}${r.input.recurrence !== 'none' ? `, repeating ${r.input.recurrence === 'daily' ? 'every day' : r.input.recurrence.replace('ly', '').replace(/^/, 'every ')}` : ''}.`,
+          link: { kind: 'event', id },
+          undo: () => remove.mutateAsync(id),
+          followUps: r.input.recurrence === 'none' ? reminderFollowUp(r.input.title, s, r.input.all_day, now) : undefined,
+        });
       },
       onError: (e) => setError(errorText(e)),
     });
@@ -191,12 +241,16 @@ export function EventCard({ intent, now, onDone, onDismiss }: CardProps<Extract<
       onDismiss={onDismiss}
       saving={create.isPending}
       canSave={!!title.trim() && !!start}
+      kind="event"
+      onSwitch={onSwitch}
       blocked={can.createEvent(household.role) ? null : 'Your role in this household can’t add events. Ask a parent to add it.'}>
       <TextField label="Title" value={title} onChangeText={setTitle} maxLength={120} testID="assistant-title" />
       {start ? (
         <>
           <DateTimeField label="Starts" value={start} onChange={pickStart} mode={allDay ? 'date' : 'datetime'} />
-          {end && !allDay ? <DateTimeField label="Ends" value={end} onChange={(e) => { setEnd(e); setDateErrors([]); }} /> : null}
+          {end && (!allDay || !isSameDay(start, end)) ? (
+            <DateTimeField label={allDay ? 'Last day' : 'Ends'} value={end} onChange={(e) => { setEnd(e); setDateErrors([]); }} mode={allDay ? 'date' : 'datetime'} minimumDate={start} />
+          ) : null}
           <SwitchRow title="All day" value={allDay} onChange={setAllDay} />
         </>
       ) : (
@@ -226,10 +280,10 @@ const PRIORITIES: { value: TaskPriority; label: string }[] = [
   { value: 'urgent', label: 'Urgent' },
 ];
 
-export function TaskCard({ intent, now, onDone, onDismiss }: CardProps<Extract<Intent, { type: 'task' }>>) {
+export function TaskCard({ intent, now, onDone, onDismiss, onSwitch }: CardProps<Extract<Intent, { type: 'task' }>>) {
   const household = useCurrentHousehold();
   const userId = useUserId();
-  const { create } = useTaskMutations(household.id);
+  const { create, remove } = useTaskMutations(household.id);
   const d = intent.draft;
   const mayAssign = can.assignOthers(household.role);
   const [title, setTitle] = useState(d.title);
@@ -249,7 +303,11 @@ export function TaskCard({ intent, now, onDone, onDismiss }: CardProps<Extract<I
       onSuccess: (id) => {
         haptics.success();
         const who = r.input.assignee_id && r.input.assignee_id !== userId ? household.membersById.get(r.input.assignee_id)?.profile?.display_name?.split(/\s+/)[0] : null;
-        onDone({ text: `Added the task “${r.input.title}”${who ? ` for ${who}` : ''}${due ? `, due ${dayPhrase(due, now)}` : ''}.`, link: { kind: 'task', id } });
+        onDone({
+          text: `Added the task “${r.input.title}”${who ? ` for ${who}` : ''}${due ? `, due ${dayPhrase(due, now)}` : ''}${r.input.recurrence !== 'none' ? `, repeating ${r.input.recurrence}` : ''}.`,
+          link: { kind: 'task', id },
+          undo: () => remove.mutateAsync(id),
+        });
       },
       onError: (e) => setError(errorText(e)),
     });
@@ -266,6 +324,8 @@ export function TaskCard({ intent, now, onDone, onDismiss }: CardProps<Extract<I
       onDismiss={onDismiss}
       saving={create.isPending}
       canSave={!!title.trim()}
+      kind="task"
+      onSwitch={onSwitch}
       blocked={can.createTask(household.role) ? null : 'Your role in this household can’t add tasks. Ask a parent to add it.'}>
       <TextField label="Task" value={title} onChangeText={setTitle} maxLength={120} testID="assistant-title" />
       <MemberPicker label="For" value={assignee} onChange={setAssignee} allowed={mayAssign ? undefined : [userId]} />
@@ -291,9 +351,9 @@ export function TaskCard({ intent, now, onDone, onDismiss }: CardProps<Extract<I
   );
 }
 
-export function ReminderCard({ intent, now, onDone, onDismiss }: CardProps<Extract<Intent, { type: 'reminder' }>>) {
+export function ReminderCard({ intent, now, onDone, onDismiss, onSwitch }: CardProps<Extract<Intent, { type: 'reminder' }>>) {
   const household = useCurrentHousehold();
-  const { create } = useReminderMutations(household.id);
+  const { create, remove } = useReminderMutations(household.id);
   const d = intent.draft;
   const [title, setTitle] = useState(d.title);
   const [at, setAt] = useState<Date | null>(d.at && d.at > now ? d.at : null);
@@ -307,17 +367,17 @@ export function ReminderCard({ intent, now, onDone, onDismiss }: CardProps<Extra
     setError(null);
     await ensurePermission().catch(() => false);
     create.mutate(r.input, {
-      onSuccess: () => {
+      onSuccess: (row) => {
         haptics.success();
         const when = new Date(r.input.remind_at);
-        onDone({ text: `I'll remind ${scope === 'household' ? 'everyone' : 'you'} to “${r.input.title}” ${dayPhrase(when, now)} at ${shortTime(when)}.`, link: { kind: 'reminders' } });
+        onDone({ text: `I'll remind ${scope === 'household' ? 'everyone' : 'you'} about “${r.input.title}” ${dayPhrase(when, now)} at ${shortTime(when)}.`, link: { kind: 'reminders' }, undo: () => remove.mutateAsync(row.id) });
       },
       onError: (e) => setError(errorText(e)),
     });
   };
 
   return (
-    <Shell icon="alarm" title="Set a reminder" notes={intent.notes} errors={[...dateErrors, ...(error ? [error] : [])]} saveLabel="Set reminder" onSave={save} onDismiss={onDismiss} saving={create.isPending} canSave={!!title.trim() && !!at}>
+    <Shell icon="alarm" title="Set a reminder" notes={intent.notes} errors={[...dateErrors, ...(error ? [error] : [])]} saveLabel="Set reminder" onSave={save} onDismiss={onDismiss} saving={create.isPending} canSave={!!title.trim() && !!at} kind="reminder" onSwitch={onSwitch}>
       <TextField label="Remind me to…" value={title} onChangeText={setTitle} maxLength={120} testID="assistant-title" />
       {at ? (
         <DateTimeField label="When" value={at} onChange={(v) => { setAt(v); setDateErrors([]); }} minimumDate={now} />
@@ -334,7 +394,7 @@ export function ReminderCard({ intent, now, onDone, onDismiss }: CardProps<Extra
   );
 }
 
-export function ListCard({ intent, lists, onDone, onDismiss }: CardProps<Extract<Intent, { type: 'list' }>> & { lists: AssistantList[] }) {
+export function ListCard({ intent, lists, onDone, onDismiss, onSwitch }: CardProps<Extract<Intent, { type: 'list' }>> & { lists: AssistantList[] }) {
   const household = useCurrentHousehold();
   const qc = useQueryClient();
   const { colors, radius } = useTheme();
@@ -352,12 +412,20 @@ export function ListCard({ intent, lists, onDone, onDismiss }: CardProps<Extract
     setSaving(true);
     setError(null);
     try {
-      const listId = await addItemsToList(household.id, target, items);
-      qc.invalidateQueries({ queryKey: ['items'] });
-      qc.invalidateQueries({ queryKey: ['lists'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      const { listId, itemIds } = await addItemsToList(household.id, target, items);
+      const refresh = () => {
+        qc.invalidateQueries({ queryKey: ['items'] });
+        qc.invalidateQueries({ queryKey: ['lists'] });
+        qc.invalidateQueries({ queryKey: ['dashboard'] });
+      };
+      refresh();
       haptics.success();
-      onDone({ text: `Added ${items.length === 1 ? items[0]!.name.toLowerCase() : `${items.length} items`} to ${target.listName}.`, link: { kind: 'list', id: listId } });
+      onDone({
+        text: `Added ${items.length === 1 ? items[0]!.name.toLowerCase() : `${items.length} items`} to ${target.listName}.`,
+        link: { kind: 'list', id: listId },
+        undo: () => removeItems(itemIds).then(refresh),
+        followUps: [{ label: `What's on ${target.listName}?`, text: `What's on the ${target.listName} list?` }],
+      });
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -366,7 +434,7 @@ export function ListCard({ intent, lists, onDone, onDismiss }: CardProps<Extract
   };
 
   return (
-    <Shell icon="cart" title={`Add to ${target.listName}`} notes={intent.notes} errors={[...intent.errors.filter(() => !items.length), ...(error ? [error] : [])]} saveLabel={`Add ${items.length || ''} to list`.replace('  ', ' ')} onSave={save} onDismiss={onDismiss} saving={saving} canSave={items.length > 0}>
+    <Shell icon="cart" title={`Add to ${target.listName}`} notes={intent.notes} errors={[...intent.errors.filter(() => !items.length), ...(error ? [error] : [])]} saveLabel={`Add ${items.length || ''} to list`.replace('  ', ' ')} onSave={save} onDismiss={onDismiss} saving={saving} canSave={items.length > 0} kind="list" onSwitch={onSwitch}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {items.map((it, i) => (
           <View key={`${it.name}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 6, paddingVertical: 6, backgroundColor: colors.surfaceAlt, borderRadius: radius.pill }}>
@@ -400,9 +468,9 @@ export function ListCard({ intent, lists, onDone, onDismiss }: CardProps<Extract
   );
 }
 
-export function NoteCard({ intent, onDone, onDismiss }: CardProps<Extract<Intent, { type: 'note' }>>) {
+export function NoteCard({ intent, onDone, onDismiss, onSwitch }: CardProps<Extract<Intent, { type: 'note' }>>) {
   const household = useCurrentHousehold();
-  const { create } = useLibraryMutations(household.id);
+  const { create, remove } = useLibraryMutations(household.id);
   const [title, setTitle] = useState(intent.draft.title);
   const [body, setBody] = useState(intent.draft.body);
   const [adultsOnly, setAdultsOnly] = useState(false);
@@ -417,7 +485,7 @@ export function NoteCard({ intent, onDone, onDismiss }: CardProps<Extract<Intent
       {
         onSuccess: (id) => {
           haptics.success();
-          onDone({ text: `Saved “${t}” in the family library. Ask me about it any time.`, link: { kind: 'library', id } });
+          onDone({ text: `Saved “${t}” in the family library. Ask me about it any time.`, link: { kind: 'library', id }, undo: () => remove.mutateAsync(id) });
         },
         onError: (e) => setError(errorText(e)),
       },
@@ -425,7 +493,7 @@ export function NoteCard({ intent, onDone, onDismiss }: CardProps<Extract<Intent
   };
 
   return (
-    <Shell icon="bookmark" title="Remember this" notes={['Saved as an encrypted note in Library, so the family can see it.']} errors={[...intent.errors.filter(() => !title.trim()), ...(error ? [error] : [])]} saveLabel="Save note" onSave={save} onDismiss={onDismiss} saving={create.isPending} canSave={!!title.trim()} blocked={can.addLibraryItem(household.role) ? null : 'Your role in this household can’t add to the library.'}>
+    <Shell icon="bookmark" title="Remember this" notes={['Saved as an encrypted note in Library, so the family can see it.']} errors={[...intent.errors.filter(() => !title.trim()), ...(error ? [error] : [])]} saveLabel="Save note" onSave={save} onDismiss={onDismiss} saving={create.isPending} canSave={!!title.trim()} kind="note" onSwitch={onSwitch} blocked={can.addLibraryItem(household.role) ? null : 'Your role in this household can’t add to the library.'}>
       <TextField label="Title" value={title} onChangeText={setTitle} maxLength={120} testID="assistant-title" />
       <TextField label="Note" value={body} onChangeText={setBody} multiline maxLength={5000} />
       {can.seeAdultsOnly(household.role) ? <SwitchRow title="Adults only" subtitle="Hidden from teens, children and helpers" value={adultsOnly} onChange={setAdultsOnly} /> : null}
@@ -509,7 +577,7 @@ export function MoveCard({ intent, candidates, now, onDone, onDismiss }: CardPro
   const { update } = useEventMutations(household.id);
   const [id, setId] = useState(candidates[0]?.id ?? '');
   const chosen = candidates.find((c) => c.id === id) ?? null;
-  const planned = chosen ? movedTimes(chosen.raw, intent.when as When) : null;
+  const planned = chosen ? (intent.shiftMin ? shiftedTimes(chosen.raw, intent.shiftMin) : movedTimes(chosen.raw, intent.when as When)) : null;
   const [start, setStart] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const times = planned?.ok ? (start ? { ...planned.input, start, end: new Date(start.getTime() + (planned.input.end.getTime() - planned.input.start.getTime())) } : planned.input) : null;
@@ -522,7 +590,12 @@ export function MoveCard({ intent, candidates, now, onDone, onDismiss }: CardPro
       {
         onSuccess: () => {
           haptics.success();
-          onDone({ text: `Moved “${chosen.title}”. It is now ${dayPhrase(times.start, now)}${times.allDay ? '' : ` at ${shortTime(times.start)}`}.`, link: { kind: 'event', id: chosen.id } });
+          const before = { start: new Date(chosen.starts_at), end: new Date(chosen.ends_at), allDay: chosen.all_day };
+          onDone({
+            text: `Moved “${chosen.title}”. It is now ${dayPhrase(times.start, now)}${times.allDay ? '' : ` at ${shortTime(times.start)}`}.`,
+            link: { kind: 'event', id: chosen.id },
+            undo: () => update.mutateAsync({ id: chosen.id, existingMemberIds: chosen.memberIds, input: movedEventInput(chosen.raw, before) }),
+          });
         },
         onError: (e) => setError(errorText(e)),
       },
@@ -541,7 +614,7 @@ export function MoveCard({ intent, candidates, now, onDone, onDismiss }: CardPro
 
 export function CancelCard({ intent, candidates, now, onDone, onDismiss }: CardProps<Extract<Intent, { type: 'cancel' }>> & { candidates: LoadedEvent[] }) {
   const household = useCurrentHousehold();
-  const { remove } = useEventMutations(household.id);
+  const { remove, create } = useEventMutations(household.id);
   const [id, setId] = useState(candidates[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
   const chosen = candidates.find((c) => c.id === id) ?? null;
@@ -552,7 +625,8 @@ export function CancelCard({ intent, candidates, now, onDone, onDismiss }: CardP
     remove.mutate(chosen.id, {
       onSuccess: () => {
         haptics.success();
-        onDone({ text: `Cancelled “${chosen.title}” on ${shortDate(new Date(chosen.starts_at), now)}.` });
+        const copy = movedEventInput(chosen.raw, { start: new Date(chosen.starts_at), end: new Date(chosen.ends_at), allDay: chosen.all_day });
+        onDone({ text: `Cancelled “${chosen.title}” on ${shortDate(new Date(chosen.starts_at), now)}.`, undo: () => create.mutateAsync(copy) });
       },
       onError: (e) => setError(errorText(e)),
     });
@@ -590,7 +664,7 @@ export function CompleteCard({ intent, candidates, now, onDone, onDismiss }: Car
       {
         onSuccess: () => {
           haptics.success();
-          onDone({ text: `Marked “${chosen.title}” as done. Nice work!`, link: { kind: 'task', id: chosen.id } });
+          onDone({ text: `Marked “${chosen.title}” as done. Nice work!`, link: { kind: 'task', id: chosen.id }, undo: () => toggle.mutateAsync({ id: chosen.id, status: 'done' }) });
         },
         onError: (e) => setError(errorText(e)),
       },
@@ -600,6 +674,83 @@ export function CompleteCard({ intent, candidates, now, onDone, onDismiss }: Car
     <Shell icon="checkmark-done" title="Mark a task done" errors={[...intent.errors, ...(error ? [error] : [])]} saveLabel="Mark done" onSave={save} onDismiss={onDismiss} saving={toggle.isPending} canSave={!!chosen}>
       <Choice items={candidates} value={id} onChange={setId} label={(t) => `${t.title}${t.due_at ? ` · due ${shortDate(new Date(t.due_at), now)}` : ''}`} />
       {chosen && candidates.length === 1 ? <Text>{chosen.title}</Text> : null}
+    </Shell>
+  );
+}
+
+export function TickOffCard({ intent, candidates, missing, onDone, onDismiss }: CardProps<Extract<Intent, { type: 'tickOff' }>> & { candidates: ShoppingItem[]; missing: string[] }) {
+  const qc = useQueryClient();
+  const [picked, setPicked] = useState<string[]>(() => candidates.map((c) => c.id));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['items'] });
+    qc.invalidateQueries({ queryKey: ['lists'] });
+    qc.invalidateQueries({ queryKey: ['dashboard'] });
+  };
+  const save = async () => {
+    const ids = [...picked];
+    setSaving(true);
+    setError(null);
+    try {
+      await setItemsDone(ids, true);
+      refresh();
+      haptics.success();
+      const names = candidates.filter((c) => ids.includes(c.id)).map((c) => c.name.toLowerCase());
+      onDone({
+        text: `Ticked off ${names.length === 1 ? names[0] : `${names.length} items`} on ${intent.listName}.`,
+        link: intent.listId ? { kind: 'list', id: intent.listId } : undefined,
+        undo: () => setItemsDone(ids, false).then(refresh),
+      });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const notes = missing.length ? [`Not on ${intent.listName}: ${missing.join(', ')}.`] : [];
+  return (
+    <Shell icon="checkbox" title={`Tick off on ${intent.listName}`} notes={notes} errors={[...intent.errors, ...(error ? [error] : [])]} saveLabel={`Tick off ${picked.length}`} onSave={save} onDismiss={onDismiss} saving={saving} canSave={picked.length > 0}>
+      <ChipRow>
+        {candidates.map((c) => (
+          <Chip
+            key={c.id}
+            label={`${c.quantity ? `${c.quantity} ` : ''}${c.name}`}
+            icon={picked.includes(c.id) ? 'checkmark' : undefined}
+            selected={picked.includes(c.id)}
+            onPress={() => setPicked(picked.includes(c.id) ? picked.filter((x) => x !== c.id) : [...picked, c.id])}
+          />
+        ))}
+      </ChipRow>
+    </Shell>
+  );
+}
+
+export function CancelReminderCard({ intent, candidates, now, onDone, onDismiss }: CardProps<Extract<Intent, { type: 'cancelReminder' }>> & { candidates: Reminder[] }) {
+  const household = useCurrentHousehold();
+  const { remove, create } = useReminderMutations(household.id);
+  const [id, setId] = useState(candidates[0]?.id ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const chosen = candidates.find((c) => c.id === id) ?? null;
+  const label = (r: Reminder) => `${r.title} · ${shortDate(new Date(r.remind_at), now)} ${shortTime(new Date(r.remind_at))}`;
+  const save = () => {
+    if (!chosen) return;
+    remove.mutate(chosen.id, {
+      onSuccess: () => {
+        haptics.success();
+        onDone({
+          text: `Deleted the reminder “${chosen.title}”.`,
+          link: { kind: 'reminders' },
+          undo: () => create.mutateAsync({ title: chosen.title, notes: chosen.notes, remind_at: chosen.remind_at, scope: chosen.scope, event_id: chosen.event_id, task_id: chosen.task_id }),
+        });
+      },
+      onError: (e) => setError(errorText(e)),
+    });
+  };
+  return (
+    <Shell icon="alarm" title="Delete a reminder" errors={[...intent.errors, ...(error ? [error] : [])]} saveLabel="Delete reminder" destructive onSave={save} onDismiss={onDismiss} saving={remove.isPending} canSave={!!chosen}>
+      <Choice items={candidates} value={id} onChange={setId} label={label} />
+      {chosen && candidates.length === 1 ? <Text>{label(chosen)}</Text> : null}
     </Shell>
   );
 }

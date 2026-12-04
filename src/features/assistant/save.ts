@@ -93,6 +93,15 @@ export function movedTimes(row: Pick<EventRow, 'starts_at' | 'ends_at' | 'all_da
   return { ok: true, input: { start, end: new Date(start.getTime() + length), allDay: false } };
 }
 
+/** "Push it back an hour": the same event, shifted. All-day events move by whole days only. */
+export function shiftedTimes(row: Pick<EventRow, 'starts_at' | 'ends_at' | 'all_day' | 'recurrence'>, minutes: number): Checked<{ start: Date; end: Date; allDay: boolean }> {
+  if (row.recurrence !== 'none') return { ok: false, error: 'This event repeats. Open it to change the whole series.' };
+  if (row.all_day && minutes % 1440 !== 0) return { ok: false, error: 'This is an all-day event, so it can only move by whole days. Pick the new day below.' };
+  const start = new Date(new Date(row.starts_at).getTime() + minutes * 60_000);
+  const end = new Date(new Date(row.ends_at).getTime() + minutes * 60_000);
+  return { ok: true, input: { start, end, allDay: row.all_day } };
+}
+
 export function movedEventInput(
   row: EventRow & { event_members: { user_id: string }[] },
   times: { start: Date; end: Date; allDay: boolean },

@@ -16,6 +16,8 @@ import type { Recurrence } from '@/lib/models';
 export interface WhenOptions {
   /** True when "5/6" means 5 June (most of the world). False for the US order. */
   dayFirst?: boolean;
+  /** Morning or evening, from words the caller already removed ("wake me up at 6"). */
+  soft?: 'am' | 'pm';
 }
 
 export interface QueryRange {
@@ -133,6 +135,8 @@ interface Found {
   recurWeekday: number | null;
   untilText: string | null;
   meridiemHint: 'am' | 'pm' | null;
+  /** Last day of a multi-day span ("20 to 27 Dec", "Mon to Fri"). */
+  endDate?: DateSpec | null;
   notes: string[];
   errors: string[];
 }
@@ -236,6 +240,10 @@ function scan(c: Claims, f: Found) {
   });
 }
 
+/** Words that make a bare "at 7" an evening or a morning time. */
+const SOFT_PM = /\b(dinner|supper|evening|party|drinks|bedtime|bed\s+time|date\s+night|movie\s+night|film\s+night|pub|disco|sleepover|bonfire|fireworks)\b/;
+const SOFT_AM = /\b(breakfast|wake|waking|alarm|school\s+run|before\s+school)\b/;
+
 const PARTS: Record<string, TimeSpec> = {
   morning: { h: 9, min: 0, certain: true, text: 'morning', approx: true },
   afternoon: { h: 14, min: 0, certain: true, text: 'afternoon', approx: true },
@@ -274,7 +282,7 @@ function scanTimes(c: Claims, f: Found) {
   // Ranges first: "3-4pm", "from 3 to 5 pm", "between 2:30 and 4", "9am - 1pm".
   c.each(
     new RegExp(
-      `${B}(?:from\\s+|between\\s+)?(${HOUR})(?:[:.](\\d{2}))?\\s*${MER}?\\s*(?:-|to|till|until|and)\\s*(${HOUR})(?:[:.](\\d{2}))?\\s*${MER}?(?![\\w:/])`,
+      `${B}(?:from\\s+|between\\s+)?(${HOUR})(?:[:.](\\d{2}))?\\s*${MER}?\\s*(?:-|to|till|until|and)\\s*(${HOUR})(?:[:.](\\d{2}))?\\s*${MER}?(?![\\w:/])(?!\\s*(?:of\\s+)?(?:${MONTH_RE})\\b)`,
       'gi',
     ),
     (m) => {
@@ -407,6 +415,32 @@ function scanDates(c: Claims, f: Found, opts: WhenOptions) {
     }
     f.date = d;
   };
+
+  // Multi-day spans: "20 to 27 December", "from the 20th-27th Dec", "28 Dec to 2 Jan", "Dec 20-27", "Mon to Fri".
+  const TO = '\\s*(?:-|to|till|until|through|thru)\\s*';
+  const ORD = '(?:st|nd|rd|th)?';
+  c.each(new RegExp(`${B}(?:from\\s+)?(?:the\\s+)?(\\d{1,2})${ORD}(?:\\s+of)?(?:\\s+(${MONTH_RE})\\.?)?${TO}(?:the\\s+)?(\\d{1,2})${ORD}(?:\\s+of)?\\s+(${MONTH_RE})\\.?(?:,?\\s+(\\d{4}))?${E}`, 'g'), (m) => {
+    const y = m[5] ? Number(m[5]) : null;
+    const m2 = MONTHS[m[4]!]!;
+    const m1 = m[2] ? MONTHS[m[2]]! : m2;
+    set({ kind: 'absolute', y: y !== null && m1 > m2 ? y - 1 : y, m: m1, d: Number(m[1]), text: m[0] });
+    f.endDate = { kind: 'absolute', y, m: m2, d: Number(m[3]), text: m[0] };
+  });
+  c.each(new RegExp(`${B}(?:from\\s+)?(${MONTH_RE})\\.?\\s+(?:the\\s+)?(\\d{1,2})${ORD}${TO}(?:(${MONTH_RE})\\.?\\s+)?(?:the\\s+)?(\\d{1,2})${ORD}(?:,?\\s+(\\d{4}))?${E}`, 'g'), (m) => {
+    const y = m[5] ? Number(m[5]) : null;
+    const m1 = MONTHS[m[1]!]!;
+    const m2 = m[3] ? MONTHS[m[3]]! : m1;
+    set({ kind: 'absolute', y: y !== null && m1 > m2 ? y - 1 : y, m: m1, d: Number(m[2]), text: m[0] });
+    f.endDate = { kind: 'absolute', y, m: m2, d: Number(m[4]), text: m[0] };
+  });
+  c.each(new RegExp(`${B}(?:from\\s+)?(?:(this|next)\\s+)?(${WEEKDAY_FULL}|${WEEKDAY_SHORT})\\.?${TO}(${WEEKDAY_FULL}|${WEEKDAY_SHORT})\\.?${E}`, 'g'), (m) => {
+    const a = WEEKDAYS[m[2]!];
+    const b = WEEKDAYS[m[3]!];
+    if (a === undefined || b === undefined) return false;
+    const mod = m[1] === 'next' ? 'next' : m[1] === 'this' ? 'this' : null;
+    set({ kind: 'weekday', dow: a, mod, text: m[0] });
+    f.endDate = { kind: 'offset', days: (b - a + 7) % 7, text: m[0] };
+  });
 
   c.each(new RegExp(`${B}(\\d{4})-(\\d{1,2})-(\\d{1,2})${E}`, 'g'), (m) => {
     set({ kind: 'absolute', y: Number(m[1]), m: Number(m[2]) - 1, d: Number(m[3]), text: m[0] });
@@ -624,7 +658,7 @@ function queryRange(spec: DateSpec | null, day: Date | null, now: Date): QueryRa
 }
 
 /** Applies an uncertain clock time, using hints, and explains the choice. */
-function settleHour(t: TimeSpec, hint: 'am' | 'pm' | null, f: Found): TimeSpec {
+function settleHour(t: TimeSpec, hint: 'am' | 'pm' | null, f: Found, soft: 'am' | 'pm' | null = null): TimeSpec {
   if (t.certain) return t;
   let h = t.h;
   const said = `${t.h}${t.min ? `:${String(t.min).padStart(2, '0')}` : ''}`;
@@ -632,8 +666,11 @@ function settleHour(t: TimeSpec, hint: 'am' | 'pm' | null, f: Found): TimeSpec {
   if (hint === 'pm') h = h < 12 ? h + 12 : h;
   else if (hint === 'am') h = h % 12;
   else {
-    // No am/pm: 1–6 is afternoon, 7–11 is morning. Said on the card so a wrong guess is caught.
-    h = h >= 1 && h <= 6 ? h + 12 : h;
+    // No am/pm: words like "dinner" or "wake me" decide; otherwise 1–6 is afternoon,
+    // 7–11 is morning. Said on the card either way so a wrong guess is caught.
+    if (soft === 'pm') h = h < 12 ? h + 12 : h;
+    else if (soft === 'am') h = h % 12;
+    else h = h >= 1 && h <= 6 ? h + 12 : h;
     const d = new Date(2000, 0, 1, h, t.min);
     f.notes.push(`“${said}” read as ${shortTime(d)}.`);
   }
@@ -684,8 +721,9 @@ export function parseWhen(input: string, now: Date = new Date(), opts: WhenOptio
     f.errors.push(`${shortDate(day, now)} is a ${DAY_NAMES[day.getDay()]}, not a ${DAY_NAMES[ext.checkWeekday]}. Which did you mean?`);
   }
 
-  let time = f.time ? settleHour(f.time, f.meridiemHint, f) : null;
-  let endTime = f.endTime ? settleHour(f.endTime, time && time.h >= 12 && !f.endTime.certain ? 'pm' : f.meridiemHint, f) : null;
+  const soft = opts.soft ?? (SOFT_PM.test(lower) ? 'pm' : SOFT_AM.test(lower) ? 'am' : null);
+  let time = f.time ? settleHour(f.time, f.meridiemHint, f, soft) : null;
+  let endTime = f.endTime ? settleHour(f.endTime, time && time.h >= 12 && !f.endTime.certain ? 'pm' : f.meridiemHint, f, soft) : null;
   if (time && time.approx && endTime && !endTime.approx) {
     // "tomorrow morning at 10": the clock time wins over the part of day.
     time = endTime;
@@ -708,8 +746,29 @@ export function parseWhen(input: string, now: Date = new Date(), opts: WhenOptio
     start = day;
   }
 
+  // The last day of a span ("20 to 27 Dec"), always on or after the first.
+  let endDay: Date | null = null;
+  if (day && f.endDate) {
+    const scratch: Found = { ...f, notes: [], errors: [] };
+    endDay = f.endDate.kind === 'offset' ? addDays(day, f.endDate.days) : resolveDate(f.endDate, day, scratch);
+    if (!endDay) f.errors.push(...scratch.errors);
+    else {
+      while (endDay < day && f.endDate.kind === 'absolute' && f.endDate.y === null) endDay = new Date(endDay.getFullYear() + 1, endDay.getMonth(), endDay.getDate());
+      if (endDay < day) {
+        f.errors.push('The end date is before the start date.');
+        endDay = null;
+      } else if (endDay.getTime() - day.getTime() > 366 * 86_400_000) {
+        f.errors.push('That is longer than a year. Set the end date on the card.');
+        endDay = null;
+      } else if (endDay.getTime() === day.getTime()) endDay = null;
+    }
+  }
+
   let end: Date | null = null;
-  if (start && endTime) {
+  if (start && endDay) {
+    const t = endTime ?? time;
+    end = t ? new Date(endDay.getFullYear(), endDay.getMonth(), endDay.getDate(), t.h, t.min + (endTime ? 0 : 60)) : endDay;
+  } else if (start && endTime) {
     end = new Date(start.getFullYear(), start.getMonth(), start.getDate(), endTime.h, endTime.min);
     if (end <= start) end = addDays(end, 1); // "10pm to 1am"
   } else if (start && f.durationMin) {
@@ -744,6 +803,6 @@ export function parseWhen(input: string, now: Date = new Date(), opts: WhenOptio
     notes: [...new Set(f.notes)],
     errors: [...new Set(f.errors)],
     rest,
-    range: queryRange(f.date, day, now),
+    range: endDay && day ? { from: day, to: endOfDay(endDay), label: `${shortDate(day, now)} to ${shortDate(endDay, now)}` } : queryRange(f.date, day, now),
   };
 }

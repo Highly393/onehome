@@ -68,7 +68,7 @@ export async function addItemsToList(
   householdId: string,
   target: { listId: string | null; listName: string },
   items: { name: string; quantity: string | null }[],
-): Promise<string> {
+): Promise<{ listId: string; itemIds: string[] }> {
   await keysReady(householdId);
   let listId = target.listId;
   if (!listId) {
@@ -77,13 +77,24 @@ export async function addItemsToList(
       await supabase.from('shopping_lists').insert(sealFields('shopping_lists', { name: target.listName, kind, household_id: householdId })).select('id').single(),
     ).id;
   }
+  let itemIds: string[] = [];
   if (items.length) {
-    unwrap(
+    itemIds = unwrap(
       await supabase
         .from('shopping_items')
         .insert(items.map((i) => sealFields('shopping_items', { name: i.name, quantity: i.quantity, category: null, note: null, list_id: listId, household_id: householdId })))
         .select('id'),
-    );
+    ).map((r) => r.id);
   }
-  return listId!;
+  return { listId: listId!, itemIds };
+}
+
+/** Undo for "add … to the list": removes exactly the items that were added. */
+export async function removeItems(ids: string[]): Promise<void> {
+  if (ids.length) unwrap(await supabase.from('shopping_items').delete().in('id', ids).select('id'));
+}
+
+/** Ticks list items off (bought) or back on. */
+export async function setItemsDone(ids: string[], done: boolean): Promise<void> {
+  if (ids.length) unwrap(await supabase.from('shopping_items').update({ is_done: done }).in('id', ids).select('id'));
 }

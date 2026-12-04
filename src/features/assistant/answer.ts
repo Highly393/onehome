@@ -46,6 +46,8 @@ export interface AnswerLine {
 export interface Answer {
   text: string;
   lines: AnswerLine[];
+  /** Requests to tap next, sent as if typed. */
+  suggestions?: string[];
 }
 
 const STOP = new Set(['the', 'a', 'an', 'my', 'our', 'is', 'are', 'was', 'of', 'for', 'to', 'at', 'on', 'in', 'and', 'with', 'what', 'whats', "what's", 'when', 'where', 'who', 'event', 'appointment']);
@@ -319,5 +321,17 @@ export const HELP: Answer = {
     { key: 'f', text: 'When am I free tomorrow?', detail: 'Find free time' },
     { key: 'p', text: 'Plan our meals for next week', detail: 'Meal plan' },
     { key: 'v', text: 'Move the dentist to Thursday at 3pm', detail: 'Change an event' },
+    { key: 's', text: 'Push football back an hour', detail: 'Shift an event' },
+    { key: 'h', text: 'Holiday 20 to 27 December', detail: 'Event over several days' },
+    { key: 'x', text: 'I bought milk and bread', detail: 'Tick things off the list' },
+    { key: 'd', text: 'Bins done', detail: 'Mark a task done' },
+    { key: 'c', text: 'Cancel my reminder about the oven', detail: 'Remove a reminder' },
   ],
 };
+
+/** Starting ideas that fit the time of day. */
+export function startSuggestions(now: Date): string[] {
+  const h = now.getHours();
+  const day = h >= 17 ? ["What's on tomorrow?", 'Remind me to put the bins out at 8pm'] : ["What's on today?", 'When am I free this afternoon?'];
+  return [...day, 'Dentist next Tuesday at 4pm', 'Add milk and eggs to the shopping list', 'Football every Saturday 10 to 11am', now.getDay() >= 4 || now.getDay() === 0 ? 'Plan our meals for next week' : 'Plan our meals for this week'];
+}

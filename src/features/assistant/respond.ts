@@ -1,6 +1,6 @@
 import { RECIPES_BY_ID } from '@/features/meals/recipes';
 import { addDays, dayKey, endOfDay, startOfDay } from '@/lib/dates';
-import type { Task } from '@/lib/models';
+import type { Reminder, ShoppingItem, Task } from '@/lib/models';
 
 import {
   answerCalendar,
@@ -95,6 +95,26 @@ export async function findEvents(env: Env, query: string, day: Date | null): Pro
   return bestMatches(query, upcoming, (e) => `${e.title} ${e.location ?? ''}`)
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
     .slice(0, 5);
+}
+
+/** Upcoming reminders matching "cancel my reminder about the oven"; all of them (soonest first) when no words were given. */
+export async function findReminders(env: Env, query: string): Promise<Reminder[]> {
+  const now = env.ctx.now;
+  const upcoming = (await loadReminders(env.householdId)).filter((r) => !r.is_done && new Date(r.remind_at) >= now && r.created_by === env.ctx.selfId);
+  return (query ? bestMatches(query, upcoming, (r) => r.title) : upcoming).slice(0, 5);
+}
+
+/** Open items on a list matching the names said ("milk and eggs"). Each name picks its best item. */
+export async function findItems(env: Env, listId: string, names: string[]): Promise<{ items: ShoppingItem[]; missing: string[] }> {
+  const open = (await loadItems(env.householdId, listId)).filter((i) => !i.is_done);
+  const items: ShoppingItem[] = [];
+  const missing: string[] = [];
+  for (const n of names) {
+    const hit = bestMatches(n, open, (i) => i.name).find((i) => !items.includes(i));
+    if (hit) items.push(hit);
+    else missing.push(n);
+  }
+  return { items, missing };
 }
 
 export async function findTasks(env: Env, query: string): Promise<Task[]> {
