@@ -11,7 +11,7 @@ jest.useFakeTimers({
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
-jest.mock('@/lib/haptics', () => ({ haptics: { light: jest.fn(), medium: jest.fn(), success: jest.fn(), selection: jest.fn(), error: jest.fn() } }));
+jest.mock('@/lib/haptics', () => ({ haptics: { light: jest.fn(), medium: jest.fn(), success: jest.fn(), selection: jest.fn(), select: jest.fn(), error: jest.fn() } }));
 jest.mock('@/features/reminders/local-notifications', () => ({ ensurePermission: jest.fn(async () => true) }));
 
 const mockMembers = [
@@ -26,11 +26,15 @@ jest.mock('@/features/household/household-provider', () => ({
 jest.mock('@/features/auth/auth-provider', () => ({ useUserId: () => 'sara' }));
 jest.mock('@/features/lists/api', () => ({ useLists: () => ({ data: [{ id: 'groc', name: 'Groceries', kind: 'grocery', open: 0, total: 0 }] }) }));
 
-const mockMutation = (result: unknown = 'new-id') => ({ mutate: jest.fn((_v: unknown, o?: { onSuccess?: (r: unknown) => void }) => o?.onSuccess?.(result)), isPending: false });
+const mockMutation = (result: unknown = 'new-id') => ({
+  mutate: jest.fn((_v: unknown, o?: { onSuccess?: (r: unknown) => void }) => o?.onSuccess?.(result)),
+  mutateAsync: jest.fn(async () => result),
+  isPending: false,
+});
 const mockEvents = { create: mockMutation('ev1'), update: mockMutation(), remove: mockMutation() };
-const mockTasks = { create: mockMutation('t1'), toggle: mockMutation() };
-const mockReminders = { create: mockMutation() };
-const mockLibrary = { create: mockMutation('n1') };
+const mockTasks = { create: mockMutation('t1'), toggle: mockMutation(), remove: mockMutation() };
+const mockReminders = { create: mockMutation({ id: 'r1' }), remove: mockMutation() };
+const mockLibrary = { create: mockMutation('n1'), remove: mockMutation() };
 jest.mock('@/features/calendar/api', () => ({ ...jest.requireActual('@/features/calendar/api'), useEventMutations: () => mockEvents }));
 jest.mock('@/features/tasks/api', () => ({ useTaskMutations: () => mockTasks }));
 jest.mock('@/features/home/api', () => ({ useReminderMutations: () => mockReminders }));
@@ -38,13 +42,18 @@ jest.mock('@/features/library/api', () => ({ useLibraryMutations: () => mockLibr
 jest.mock('@/features/meals/api', () => ({ useFoodRules: () => ({ isPending: true }), useMealPlan: () => ({ isPending: true }), useMealMutations: () => ({ saveMany: mockMutation() }) }));
 
 const mockLoadEvents = jest.fn();
-const mockAddItems = jest.fn(async () => 'groc');
+const mockAddItems = jest.fn(async () => ({ listId: 'groc', itemIds: ['i1', 'i2'] }));
+const mockLoadItems = jest.fn(async () => [] as unknown[]);
+const mockSetItemsDone = jest.fn(async () => undefined);
+const mockRemoveItems = jest.fn(async () => undefined);
 jest.mock('@/features/assistant/data', () => ({
   loadEvents: (...a: unknown[]) => mockLoadEvents(...a),
   loadOpenTasks: jest.fn(async () => []),
   loadReminders: jest.fn(async () => []),
   loadLibrary: jest.fn(async () => [{ id: 'n1', title: 'Wifi password', body: 'The wifi password is sunflower42.', kind: 'note' }]),
-  loadItems: jest.fn(async () => []),
+  loadItems: (...a: unknown[]) => mockLoadItems(...(a as [])),
+  setItemsDone: (...a: unknown[]) => mockSetItemsDone(...(a as [])),
+  removeItems: (...a: unknown[]) => mockRemoveItems(...(a as [])),
   loadMeals: jest.fn(async () => []),
   addItemsToList: (...a: unknown[]) => mockAddItems(...(a as [])),
 }));
@@ -84,6 +93,7 @@ beforeEach(() => {
   mockRole = 'owner';
   mockOnDevice.value = true;
   mockLoadEvents.mockResolvedValue([dentist]);
+  mockLoadItems.mockResolvedValue([]);
   for (const k of Object.keys(mockListeners)) delete mockListeners[k];
 });
 
@@ -274,5 +284,89 @@ describe('voice', () => {
     await fireEvent.press(screen.getByTestId('assistant-mic'));
     expect(await screen.findByText(/needs microphone and speech recognition access/)).toBeTruthy();
     expect(mockSpeech.start).not.toHaveBeenCalled();
+  });
+  it('undoes a saved event from the Undo button', async () => {
+    await show();
+    await ask('Dentist tomorrow at 9am');
+    await fireEvent.press(screen.getByTestId('assistant-save'));
+    await fireEvent.press(screen.getByTestId('assistant-undo'));
+    await waitFor(() => expect(screen.getByText(/Undone/)).toBeTruthy());
+    expect(mockEvents.remove.mutateAsync).toHaveBeenCalledWith('ev1');
+  });
+
+  it('undoes the last thing when the person says "undo"', async () => {
+    await show();
+    await ask('Add milk and eggs to the shopping list');
+    await fireEvent.press(screen.getByTestId('assistant-save'));
+    await waitFor(() => expect(mockAddItems).toHaveBeenCalled());
+    await ask('undo');
+    await waitFor(() => expect(mockRemoveItems).toHaveBeenCalledWith(['i1', 'i2']));
+    expect(screen.getByText(/Undone/)).toBeTruthy();
+  });
+
+  it('says so when there is nothing to undo', async () => {
+    await show();
+    await ask('undo');
+    expect(screen.getByText('There is nothing to undo here yet.')).toBeTruthy();
+  });
+
+  it('switches a card to another kind when the guess was wrong', async () => {
+    await show();
+    await ask('Dentist tomorrow at 9am');
+    expect(screen.getByText('Add to the calendar')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Task'));
+    expect(screen.getByText('Add a task')).toBeTruthy();
+    expect(screen.getByDisplayValue('Dentist')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('assistant-save'));
+    expect(mockTasks.create.mutate).toHaveBeenCalledTimes(1);
+    expect((mockTasks.create.mutate.mock.calls[0] as unknown[])[0]).toMatchObject({ title: 'Dentist', due_at: new Date(2026, 11, 4, 9).toISOString() });
+    expect(mockEvents.create.mutate).not.toHaveBeenCalled();
+  });
+
+  it('offers a reminder an hour before a new event', async () => {
+    await show();
+    await ask('Dentist tomorrow at 9am');
+    await fireEvent.press(screen.getByTestId('assistant-save'));
+    await fireEvent.press(screen.getByText('Remind me an hour before'));
+    expect(screen.getByText('Set a reminder')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('assistant-save'));
+    expect((mockReminders.create.mutate.mock.calls[0] as unknown[])[0]).toMatchObject({ title: 'Dentist', remind_at: new Date(2026, 11, 4, 8).toISOString() });
+  });
+
+  it('offers choices for a one-word request', async () => {
+    await show();
+    await ask('eggs');
+    expect(screen.getByText(/Did you mean one of these/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Add eggs to the Groceries list'));
+    expect(screen.getByText('Add to Groceries')).toBeTruthy();
+  });
+
+  it('answers a greeting without a card', async () => {
+    await show();
+    await ask('hello');
+    expect(screen.getByText(/Good morning! What can I do for you\?/)).toBeTruthy();
+  });
+
+  it('ticks bought things off the list', async () => {
+    mockLoadItems.mockResolvedValue([
+      { id: 'm1', name: 'Milk', quantity: '2', is_done: false },
+      { id: 'b1', name: 'Bread', quantity: null, is_done: false },
+      { id: 'e1', name: 'Eggs', quantity: null, is_done: false },
+    ]);
+    await show();
+    await ask('I bought milk and bread');
+    await waitFor(() => expect(screen.getByText('Tick off on Groceries')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('assistant-save'));
+    await waitFor(() => expect(mockSetItemsDone).toHaveBeenCalledWith(['m1', 'b1'], true));
+    expect(screen.getByText(/Ticked off 2 items on Groceries/)).toBeTruthy();
+  });
+
+  it('shifts an event by an amount of time', async () => {
+    await show();
+    await ask('push the dentist back an hour');
+    await waitFor(() => expect(screen.getByText('Move an event')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('assistant-save'));
+    const call = (mockEvents.update.mutate.mock.calls[0] as unknown[])[0] as { input: Record<string, unknown> };
+    expect(call.input).toMatchObject({ starts_at: new Date(2026, 11, 8, 17).toISOString(), ends_at: new Date(2026, 11, 8, 18).toISOString() });
   });
 });

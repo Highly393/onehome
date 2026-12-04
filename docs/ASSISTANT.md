@@ -20,7 +20,25 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 | “What's next?”, “What tasks are overdue?”, “Do we need milk?”, “What's for dinner?” | Answers from your data |
 | “Plan our meals for next week” | Meal plan from the existing planner, to confirm |
 | “Move the dentist to Thursday at 3pm” / “Cancel the dentist on Tuesday” | Finds the event and asks you to confirm |
-| “Mark the bins as done” | Finds the task and asks you to confirm |
+| “Mark the bins as done” / “Bins done” / “I took the bins out” | Finds the task and asks you to confirm |
+| “Holiday 20 to 27 December”, “Camping 28 Dec to 2 Jan”, “School trip Mon to Fri” | One event over several days |
+| “Book a table for dinner Friday at 7:30”, “Wake me up at 6” | Words like dinner, party, breakfast or wake decide evening or morning (still shown on the card) |
+| “Call the plumber”, “Pay the bill by Friday”, “Water the plants every Sunday”, “Omar to take the bins out” | A task (a job with a clock time, like “Call Mum at 6”, becomes a reminder) |
+| “We're low on milk”, “Get bread on the way home”, “2 litres of milk and a loaf of bread” | Shopping items, with amounts |
+| “I bought milk and bread”, “Cross eggs off the list” | Ticks those items off the list |
+| “Push football back an hour”, “Bring dinner forward by half an hour” | Shifts the event, keeping its length |
+| “Cancel my reminder about the oven” | Finds the reminder and asks you to confirm |
+| “Set an alarm for 6:30” | A reminder (it notifies; it doesn't ring like an alarm clock) |
+| “The door code is 4512”, “Layla is allergic to peanuts” | Encrypted note in Library |
+| “Hi”, “Thanks”, “What time is it?”, “What's the date?” | Answered straight away |
+| “Undo” | Reverses the last thing saved |
+
+## Mistakes are easy to fix
+
+- **Not right? Make it a…**: event, task, reminder, shopping and note cards have chips to read the same words as another kind of card.
+- **Undo** sits under everything saved (adding, moving, cancelling, ticking off, marking done), or say “undo”.
+- **One word, like “eggs” or “dentist”**, gets a few tappable guesses instead of a dead end.
+- **After adding an event**, a chip offers a reminder an hour before (or the evening before, for all-day events).
 
 ## Privacy
 
@@ -31,7 +49,7 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 
 ## No silent mistakes with dates
 
-- Every rule is unit tested: `assistant-when`, `assistant-understand`, `assistant-answer`, `assistant-save`, `assistant-combinations` (about 4,500 phrasings, every clock time, every day of the year) and `assistant-screen`.
+- Every rule is unit tested: `assistant-when`, `assistant-understand`, `assistant-phrasings`, `assistant-answer`, `assistant-save`, `assistant-combinations` (about 4,500 phrasings, every clock time, every day of the year) and `assistant-screen`.
 - Anything with two meanings is shown on the card before saving: “next Friday” (read as next week's Friday), “at 7” (7 am), 5/6 (day/month order from the phone's region), a time that has already passed today (moved to tomorrow), a date without a year that has passed (next year).
 - Impossible or contradictory dates block saving: “31 February”, “Friday 5 December” when the 5th is a Saturday, repeats OneHome can't store (“every other Tuesday”, “every weekday”).
 - A reminder with no time asks for one; it never picks a time silently.
@@ -39,6 +57,7 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 ## Limits
 
 - English only.
+- Reminders go off once. “Every day at 8” sets the first one and suggests switching to a repeating task.
 - Moving or cancelling is for one-off events. Repeating events are opened instead, so a whole series is never changed by accident.
 - Voice needs a new development or store build (the speech module is native). In Expo Go the mic says so; typing works everywhere.
 

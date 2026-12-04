@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, Icon, Text } from '@/components/ui';
-import { HELP, type Answer, type AnswerLine } from '@/features/assistant/answer';
-import { CancelCard, CompleteCard, EventCard, ListCard, MealsCard, MoveCard, NoteCard, ReminderCard, TaskCard, type Done } from '@/features/assistant/cards';
+import { HELP, startSuggestions, type Answer, type AnswerLine } from '@/features/assistant/answer';
+import { CancelCard, CancelReminderCard, CompleteCard, EventCard, ListCard, MealsCard, MoveCard, NoteCard, ReminderCard, TaskCard, TickOffCard, type Done } from '@/features/assistant/cards';
 import type { LoadedEvent } from '@/features/assistant/data';
-import { findEvents, findTasks, respond, type Env } from '@/features/assistant/respond';
-import { understand, type Context, type Intent } from '@/features/assistant/understand';
+import { findEvents, findItems, findReminders, findTasks, respond, type Env } from '@/features/assistant/respond';
+import { understand, understandAs, type Context, type Intent, type SwitchType } from '@/features/assistant/understand';
 import { useVoice } from '@/features/assistant/voice';
 import { localeDayFirst } from '@/features/assistant/when';
 import { useUserId } from '@/features/auth/auth-provider';
@@ -16,7 +16,7 @@ import { useCurrentHousehold } from '@/features/household/household-provider';
 import { useLists } from '@/features/lists/api';
 import { toUserMessage } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import type { Task } from '@/lib/models';
+import type { Reminder, ShoppingItem, Task } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
 
 type Turn =
@@ -26,15 +26,24 @@ type Turn =
   | {
       id: number;
       role: 'card';
+      /** What the person said, so the card can be re-read as another kind. */
+      text: string;
       intent: Intent;
       now: Date;
       events?: LoadedEvent[];
       tasks?: Task[];
-      state: 'open' | 'done' | 'dismissed';
+      items?: ShoppingItem[];
+      missing?: string[];
+      reminders?: Reminder[];
+      state: 'open' | 'done' | 'dismissed' | 'undone';
       done?: Done;
+      undoing?: boolean;
+      undoError?: string;
     };
 
-const SUGGESTIONS = ["What's on this week?", 'Dentist next Tuesday at 4pm', 'Add milk and eggs to the shopping list', 'Remind me to call Mum at 6pm', 'When am I free tomorrow?', 'Plan our meals for next week'];
+type CardTurn = Extract<Turn, { role: 'card' }>;
+const isSlow = (i: Intent) =>
+  i.type === 'ask' || ((i.type === 'move' || i.type === 'cancel' || i.type === 'complete') && !!i.query) || i.type === 'cancelReminder' || (i.type === 'tickOff' && !!i.listId);
 
 function openLink(link: AnswerLine['link']) {
   if (!link) return;
@@ -82,8 +91,24 @@ export default function Assistant() {
 
   const push = (t: Turn) => setTurns((all) => [...all, t]);
   const replace = (id: number, t: Turn) => setTurns((all) => all.map((x) => (x.id === id ? t : x)));
-  const update = (id: number, patch: Partial<Extract<Turn, { role: 'card' }>>) =>
+  const update = (id: number, patch: Partial<CardTurn>) =>
     setTurns((all) => all.map((x) => (x.id === id && x.role === 'card' ? { ...x, ...patch } : x)));
+  const turnsRef = useRef<Turn[]>([]);
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
+
+  const undoTurn = useCallback(async (t: CardTurn) => {
+    if (!t.done?.undo || t.undoing) return;
+    update(t.id, { undoing: true, undoError: undefined });
+    try {
+      await t.done.undo();
+      haptics.success();
+      update(t.id, { state: 'undone', undoing: false });
+    } catch (e) {
+      update(t.id, { undoing: false, undoError: `Couldn't undo: ${toUserMessage(e)}` });
+    }
+  }, []);
 
   const handle = useCallback(
     async (raw: string) => {
@@ -96,15 +121,25 @@ export default function Assistant() {
       const env: Env = { householdId: household.id, ctx };
       const intent = understand(text, ctx);
       push({ id: nextId.current++, role: 'user', text });
+      const say = (answer: Answer) => push({ id: nextId.current++, role: 'answer', answer });
 
-      const slow = intent.type === 'ask' || ((intent.type === 'move' || intent.type === 'cancel' || intent.type === 'complete') && !!intent.query);
-      if (!slow) {
-        if (intent.type === 'help' || intent.type === 'unclear') {
-          push({ id: nextId.current++, role: 'answer', answer: intent.type === 'help' ? HELP : { text: intent.reason, lines: [] } });
+      if (!isSlow(intent)) {
+        if (intent.type === 'help') say(HELP);
+        else if (intent.type === 'unclear') say({ text: intent.reason, lines: [], suggestions: intent.suggestions });
+        else if (intent.type === 'chat') say({ text: intent.reply, lines: [], suggestions: intent.suggestions });
+        else if (intent.type === 'undo') {
+          const last = [...turnsRef.current].reverse().find((x): x is CardTurn => x.role === 'card' && x.state === 'done' && !!x.done?.undo);
+          if (!last) say({ text: 'There is nothing to undo here yet.', lines: [] });
+          else {
+            say({ text: `Undoing: ${last.done!.text}`, lines: [] });
+            void undoTurn(last);
+          }
         } else if ((intent.type === 'move' || intent.type === 'cancel' || intent.type === 'complete') && !intent.query) {
-          push({ id: nextId.current++, role: 'answer', answer: { text: intent.errors[0] ?? 'Which one do you mean?', lines: [] } });
+          say({ text: intent.errors[0] ?? 'Which one do you mean?', lines: [] });
+        } else if (intent.type === 'tickOff' && !intent.listId) {
+          say({ text: intent.errors[0] ?? 'There is no list for that yet.', lines: [] });
         } else {
-          push({ id: nextId.current++, role: 'card', intent, now, state: 'open' });
+          push({ id: nextId.current++, role: 'card', text, intent, now, state: 'open' });
         }
         return;
       }
@@ -119,24 +154,47 @@ export default function Assistant() {
           replace(
             thinkingId,
             tasks.length
-              ? { id: thinkingId, role: 'card', intent, now, tasks, state: 'open' }
-              : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find an open task like “${intent.query}”.`, lines: [] } },
+              ? { id: thinkingId, role: 'card', text, intent, now, tasks, state: 'open' }
+              : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find an open task like “${intent.query}”.`, lines: [], suggestions: ['What tasks do I have?'] } },
           );
         } else if (intent.type === 'move' || intent.type === 'cancel') {
           const events = await findEvents(env, intent.query, intent.type === 'cancel' ? intent.day : null);
           replace(
             thinkingId,
             events.length
-              ? { id: thinkingId, role: 'card', intent, now, events, state: 'open' }
-              : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find “${intent.query}” in the calendar from today on.`, lines: [] } },
+              ? { id: thinkingId, role: 'card', text, intent, now, events, state: 'open' }
+              : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find “${intent.query}” in the calendar from today on.`, lines: [], suggestions: ["What's on this week?"] } },
+          );
+        } else if (intent.type === 'cancelReminder') {
+          const reminders = await findReminders(env, intent.query);
+          replace(
+            thinkingId,
+            reminders.length
+              ? { id: thinkingId, role: 'card', text, intent, now, reminders, state: 'open' }
+              : { id: thinkingId, role: 'answer', answer: { text: intent.query ? `I couldn't find an upcoming reminder about “${intent.query}”.` : 'You have no upcoming reminders.', lines: [], suggestions: ['Show my reminders'] } },
+          );
+        } else if (intent.type === 'tickOff' && intent.listId) {
+          const { items, missing } = await findItems(env, intent.listId, intent.names);
+          replace(
+            thinkingId,
+            items.length
+              ? { id: thinkingId, role: 'card', text, intent, now, items, missing, state: 'open' }
+              : { id: thinkingId, role: 'answer', answer: { text: `${intent.names.join(', ')} ${intent.names.length === 1 ? "isn't" : "aren't"} on ${intent.listName}.`, lines: [], suggestions: [`What's on the ${intent.listName} list?`] } },
           );
         }
       } catch (e) {
         replace(thinkingId, { id: thinkingId, role: 'answer', answer: { text: `Sorry, I couldn't check that: ${toUserMessage(e)}`, lines: [] } });
       }
     },
-    [userId, members, listRefs, dayFirst, household.id],
+    [userId, members, listRefs, dayFirst, household.id, undoTurn],
   );
+
+  /** "Not right? Make it a task": the same words, read as another kind of card. */
+  const switchTurn = (t: CardTurn, type: SwitchType) => {
+    haptics.light();
+    const ctx: Context = { now: new Date(), selfId: userId, members, lists: listRefs, dayFirst };
+    update(t.id, { intent: understandAs(t.text, type, ctx), now: ctx.now });
+  };
 
   const voice = useVoice({ onFinal: handle, contextualStrings: vocabulary });
   const listening = voice.state !== 'idle';
@@ -159,12 +217,39 @@ export default function Assistant() {
       case 'answer':
         return <AnswerView key={t.id} answer={t.answer} onTry={handle} />;
       case 'card': {
-        if (t.state === 'done' && t.done) {
+        if (t.state === 'undone') {
           return (
-            <Pressable key={t.id} onPress={() => openLink(t.done!.link)} disabled={!t.done.link} accessibilityRole={t.done.link ? 'link' : undefined} style={[styles.bubble, { backgroundColor: colors.surface, borderRadius: radius.lg, flexDirection: 'row', gap: 8 }]}>
-              <Icon name="checkmark-circle" size={18} color={colors.primary} />
-              <Text style={{ flex: 1 }}>{t.done.text}{t.done.link ? <Text tone="primary"> Open</Text> : null}</Text>
-            </Pressable>
+            <View key={t.id} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <Icon name="arrow-undo" size={14} color={colors.textMuted} />
+              <Text variant="caption" tone="textMuted">Undone. Nothing from that is saved now.</Text>
+            </View>
+          );
+        }
+        if (t.state === 'done' && t.done) {
+          const done = t.done;
+          return (
+            <View key={t.id} style={{ gap: 8, maxWidth: '88%' }}>
+              <View style={[styles.bubble, { maxWidth: '100%', backgroundColor: colors.surface, borderRadius: radius.lg, gap: 8 }]}>
+                <Pressable onPress={() => openLink(done.link)} disabled={!done.link} accessibilityRole={done.link ? 'link' : undefined} style={{ flexDirection: 'row', gap: 8 }}>
+                  <Icon name="checkmark-circle" size={18} color={colors.primary} />
+                  <Text style={{ flex: 1 }}>{done.text}{done.link ? <Text tone="primary"> Open</Text> : null}</Text>
+                </Pressable>
+                {done.undo ? (
+                  <Pressable onPress={() => undoTurn(t)} disabled={t.undoing} accessibilityRole="button" accessibilityLabel="Undo" hitSlop={8} testID="assistant-undo" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', alignSelf: 'flex-start' }}>
+                    {t.undoing ? <ActivityIndicator size="small" color={colors.textMuted} /> : <Icon name="arrow-undo" size={14} color={colors.textSecondary} />}
+                    <Text variant="caption" tone="textSecondary">{t.undoing ? 'Undoing…' : 'Undo'}</Text>
+                  </Pressable>
+                ) : null}
+                {t.undoError ? <Text variant="caption" style={{ color: colors.danger }}>{t.undoError}</Text> : null}
+              </View>
+              {done.followUps?.length ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {done.followUps.map((f) => (
+                    <Chip key={f.label} label={f.label} icon="add" onPress={() => handle(f.text)} />
+                  ))}
+                </View>
+              ) : null}
+            </View>
           );
         }
         if (t.state === 'dismissed') {
@@ -175,18 +260,25 @@ export default function Assistant() {
           );
         }
         const props = { now: t.now, onDone: (done: Done) => update(t.id, { state: 'done', done }), onDismiss: () => update(t.id, { state: 'dismissed' }) };
+        const sw = { onSwitch: (type: SwitchType) => switchTurn(t, type) };
         const i = t.intent;
+        // A switched card is a new card: the key changes so its fields start fresh.
+        const k = `${t.id}-${i.type}`;
         switch (i.type) {
           case 'event':
-            return <EventCard key={t.id} intent={i} {...props} />;
+            return <EventCard key={k} intent={i} {...props} {...sw} />;
           case 'task':
-            return <TaskCard key={t.id} intent={i} {...props} />;
+            return <TaskCard key={k} intent={i} {...props} {...sw} />;
           case 'reminder':
-            return <ReminderCard key={t.id} intent={i} {...props} />;
+            return <ReminderCard key={k} intent={i} {...props} {...sw} />;
           case 'list':
-            return <ListCard key={t.id} intent={i} lists={listRefs} {...props} />;
+            return <ListCard key={k} intent={i} lists={listRefs} {...props} {...sw} />;
           case 'note':
-            return <NoteCard key={t.id} intent={i} {...props} />;
+            return <NoteCard key={k} intent={i} {...props} {...sw} />;
+          case 'tickOff':
+            return <TickOffCard key={k} intent={i} candidates={t.items ?? []} missing={t.missing ?? []} {...props} />;
+          case 'cancelReminder':
+            return <CancelReminderCard key={k} intent={i} candidates={t.reminders ?? []} {...props} />;
           case 'meals':
             return <MealsCard key={t.id} intent={i} {...props} />;
           case 'move':
@@ -221,7 +313,7 @@ export default function Assistant() {
               </Text>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
-              {SUGGESTIONS.map((s) => (
+              {startSuggestions(new Date()).map((s) => (
                 <Chip key={s} label={s} onPress={() => handle(s)} />
               ))}
             </View>
@@ -315,6 +407,13 @@ function AnswerView({ answer, onTry }: { answer: Answer; onTry: (text: string) =
           </Pressable>
         );
       })}
+      {answer.suggestions?.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 }}>
+          {answer.suggestions.map((s) => (
+            <Chip key={s} label={s} onPress={() => onTry(s)} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

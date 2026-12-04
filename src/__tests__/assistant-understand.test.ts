@@ -304,7 +304,7 @@ describe('questions', () => {
   });
 
   it('does not treat commands starting with "do" as questions', () => {
-    expect(u('do the laundry tomorrow').type).toBe('event');
+    expect(u('do the laundry tomorrow').type).toBe('task');
   });
 });
 

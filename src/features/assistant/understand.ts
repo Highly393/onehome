@@ -2,7 +2,7 @@ import { parseQuickAdd } from '@/features/lists/quick-add';
 import { startOfDay } from '@/lib/dates';
 import type { EventCategory, ListKind, Recurrence, ReminderScope, TaskPriority } from '@/lib/models';
 
-import { normalise, parseWhen, shortDate, type QueryRange, type When } from './when';
+import { normalise, parseWhen, shortDate, shortTime, type QueryRange, type When } from './when';
 
 /**
  * Turns one typed or spoken request into an action OneHome AI can show on a
@@ -78,11 +78,19 @@ export type Intent =
   | ({ type: 'note'; draft: NoteDraft } & Checks)
   | ({ type: 'meals'; week: 'this' | 'next' } & Checks)
   | ({ type: 'complete'; query: string } & Checks)
-  | ({ type: 'move'; query: string; when: When } & Checks)
+  | ({ type: 'move'; query: string; when: When; /** "push it back an hour": minutes to shift by instead of a new date. */ shiftMin?: number | null } & Checks)
   | ({ type: 'cancel'; query: string; day: Date | null } & Checks)
+  | ({ type: 'cancelReminder'; query: string } & Checks)
+  | ({ type: 'tickOff'; listId: string | null; listName: string; names: string[] } & Checks)
   | ({ type: 'ask'; topic: AskTopic; range: QueryRange | null; query: string; memberId: string | null } & Checks)
   | { type: 'help'; notes: []; errors: [] }
-  | { type: 'unclear'; text: string; reason: string; notes: []; errors: [] };
+  | { type: 'undo'; notes: []; errors: [] }
+  /** Small talk and facts that need no data: "hi", "thanks", "what time is it". */
+  | { type: 'chat'; reply: string; suggestions: string[]; notes: []; errors: [] }
+  | { type: 'unclear'; text: string; reason: string; suggestions: string[]; notes: []; errors: [] };
+
+/** The kinds of card a person can switch between when OneHome AI picked the wrong one. */
+export type SwitchType = 'event' | 'task' | 'reminder' | 'list' | 'note';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -187,6 +195,9 @@ export function guessCategory(title: string): EventCategory {
 
 const KEEP_TOGETHER = ['mac and cheese', 'fish and chips', 'salt and pepper', 'bread and butter', 'oil and vinegar', 'sweet and sour', 'peanut butter and jelly', 'rice and peas', 'pen and paper', 'cookies and cream'];
 
+/** "2 litres of milk", "a loaf of bread", "6 cans of tomatoes". */
+const UNIT_ITEM = /^(\d+(?:[.,]\d+)?|a|an|one|two|three|four|five|six|twelve)\s*(litres?|liters?|ltrs?|kilos?|kgs?|grams?|ml|packs?|packets?|bottles?|cans?|tins?|boxes?|bags?|loaf|loaves|jars?|cartons?|bunch(?:es)?|dozen|pints?|rolls?|tubs?|punnets?|bars?|sacks?)\s+(?:of\s+)?(.+)$/i;
+
 /** "milk, 2 kg rice and eggs" → three items with quantities. */
 export function splitItems(text: string): { name: string; quantity: string | null }[] {
   let t = ` ${text.trim()} `;
@@ -200,9 +211,14 @@ export function splitItems(text: string): { name: string; quantity: string | nul
   return t
     .split(/\s*(?:,|;|\n|\band\b|&|\bplus\b|\balso\b)\s*/i)
     .map((s) => s.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[Number(i)]!).trim())
-    .map((s) => s.replace(/^(?:some|a\s+few|a\s+bit\s+of|more|the|a|an)\s+/i, '').replace(/[.!?]+$/, '').trim())
+    .map((s) => (UNIT_ITEM.test(s) ? s : s.replace(/^(?:some|a\s+few|a\s+bit\s+of|more|the|a|an)\s+/i, '')).replace(/[.!?]+$/, '').trim())
     .filter((s) => s.length > 0)
     .map((s) => {
+      const unit = UNIT_ITEM.exec(s);
+      if (unit) {
+        const n = /^(?:a|an|one)$/i.test(unit[1]!) ? '1' : unit[1]!;
+        return { name: capitalise(unit[3]!.trim()).slice(0, 120), quantity: `${n} ${unit[2]!.toLowerCase()}`.slice(0, 30) };
+      }
       const { name, quantity } = parseQuickAdd(s);
       return { name: capitalise(name).slice(0, 120), quantity: quantity ? quantity.slice(0, 30) : null };
     })
@@ -331,11 +347,18 @@ function buildTask(body: string, ctx: Context, assigneeId: string | null): Extra
   return { type: 'task', draft: { title, dueAt, assigneeId, priority, recurrence: dueAt ? w.recurrence : 'none' }, ...checks };
 }
 
-function buildReminder(body: string, ctx: Context, scope: ReminderScope): Intent {
-  const w = parseWhen(body, ctx.now, { dayFirst: ctx.dayFirst });
+function buildReminder(body: string, ctx: Context, scope: ReminderScope, defaultTitle = '', soft?: 'am' | 'pm'): Extract<Intent, { type: 'reminder' }> {
+  const w = parseWhen(body, ctx.now, { dayFirst: ctx.dayFirst, soft });
   const checks = checksFrom(w);
-  const title = tidyTitle(w.rest.replace(/^(?:to|about|that|of)\s+/i, '').replace(/^(?:a|an)\s+reminder\s+(?:to|for|about)?\s*/i, ''));
+  const title = tidyTitle(w.rest.replace(/^(?:to|about|that|of)\s+/i, '').replace(/^(?:a|an)\s+reminder\s+(?:to|for|about)?\s*/i, '')) || defaultTitle;
   let at = w.start;
+  if (at && !w.allDay && at <= ctx.now && w.recurrence !== 'none') {
+    // "every day at 8" when 8 has passed: the first one is the next 8 o'clock.
+    const step = { daily: 1, weekly: 7, monthly: 0, yearly: 0, none: 0 }[w.recurrence];
+    if (step) {
+      while (at <= ctx.now) at = new Date(at.getFullYear(), at.getMonth(), at.getDate() + step, at.getHours(), at.getMinutes());
+    }
+  }
   if (at && w.allDay) {
     // A day with no time: remind at 9 in the morning, said on the card.
     at = new Date(at.getFullYear(), at.getMonth(), at.getDate(), 9, 0);
@@ -343,7 +366,7 @@ function buildReminder(body: string, ctx: Context, scope: ReminderScope): Intent
   }
   if (!at) checks.errors.push('When should I remind you? Pick a time on the card.');
   else if (at <= ctx.now) checks.errors.push('That time has already passed. Pick a time in the future.');
-  if (w.recurrence !== 'none') checks.notes.push('Reminders go off once. For a repeating one, add a repeating task or event.');
+  if (w.recurrence !== 'none') checks.notes.push(`Reminders go off once, so this is the first one${at ? `, ${shortDate(at, ctx.now)} at ${shortTime(at)}` : ''}. To repeat it, switch this to a Task below.`);
   if (!title) checks.errors.push('What should I remind you about?');
   return { type: 'reminder', draft: { title, at, scope }, ...checks };
 }
@@ -352,6 +375,8 @@ function buildNote(body: string): Intent {
   const text = body.replace(/^(?:that|this)\s*:?\s+/i, '').trim();
   const clean = capitalise(text.replace(/[\s.]+$/, ''));
   if (!clean) return { type: 'note', draft: { title: '', body: '' }, notes: [], errors: ['What should I remember?'] };
+  const allergy = /^(\w+(?:\s+\w+)?)\s+(?:is|are)\s+(?:allergic|intolerant)\b/i.exec(clean);
+  if (allergy) return { type: 'note', draft: { title: `${capitalise(allergy[1]!)}'s allergies`.slice(0, 120), body: `${clean}.`.slice(0, 5000) }, notes: [], errors: [] };
   // "the wifi password is sunflower42" → title "Wifi password".
   const isMatch = /^(?:the\s+|our\s+|my\s+)?(.{2,60}?)\s+(?:is|are|=|was|goes)\s+(.+)$/i.exec(clean);
   const title = isMatch ? capitalise(isMatch[1]!.replace(/^(?:the|our|my)\s+/i, '')) : capitalise(clean.split(/\s+/).slice(0, 6).join(' '));
@@ -368,6 +393,8 @@ function looksLikeQuestion(t: string, ctx: Context): boolean {
   if (/\?\s*$/.test(t)) return true;
   if (QUESTION_START.test(t)) return !/^(list|check)\s+(?:off|out)\b/i.test(t);
   if (AUX_START.test(t)) return true;
+  if (/^is\s+.+\s+on\s+(?:the\s+|my\s+|our\s+)?.*list$/i.test(t)) return true;
+  if (/^(?:find|search(?:\s+for)?|look\s+up|look\s+for)\s+\S/i.test(t)) return true;
   // "does Omar have …", "is Layla free …"
   const aux = /^(do|does|did|is|are|has|have|will)\s+(\w+)/i.exec(t);
   if (aux && findMembers(aux[2]!, ctx.members).length) return true;
@@ -409,7 +436,7 @@ function buildQuestion(t: string, ctx: Context): Intent {
   // Anything else is looked up in notes, events and tasks: "what's the wifi password".
   const query = tidyTitle(
     t
-      .replace(/^(do\s+you\s+know|search\s+for|tell\s+me|remind\s+me|show\s+me|look\s+up|what\s+is|what\s+are|where\s+is|where\s+are|what's|whats|where's|who's|what|where|which|who|find)(?![\w'])/i, '')
+      .replace(/^(do\s+you\s+know|search\s+for|search|look\s+for|tell\s+me|remind\s+me|show\s+me|look\s+up|what\s+is|what\s+are|where\s+is|where\s+are|what's|whats|where's|who's|what|where|which|who|find)(?![\w'])/i, '')
       .replace(/^\s*(is|are|was|were)\b/i, '')
       .replace(/^\s*(the|our|my|a|an)\b/i, '')
       .replace(/\?+$/, ''),
@@ -425,9 +452,14 @@ export function understand(input: string, ctx: Context): Intent {
   const t = original.replace(/[.!]+$/, '').trim();
   const lower = t.toLowerCase();
 
-  if (!t) return { type: 'unclear', text: '', reason: 'Type or say what you need.', notes: [], errors: [] };
+  if (!t) return { type: 'unclear', text: '', reason: 'Type or say what you need.', suggestions: [], notes: [], errors: [] };
   if (/^(help|\?|what can you do|what do you do|how do(?:es)? (?:this|it|you) work|commands|examples?)\??$/i.test(lower)) {
     return { type: 'help', notes: [], errors: [] };
+  }
+  const talk = smallTalk(lower, ctx);
+  if (talk) return talk;
+  if (/^(?:undo|undo\s+(?:that|it|the\s+last\s+one)|take\s+(?:that|it)\s+back|scrap\s+that|cancel\s+that|delete\s+that|remove\s+that|oops|whoops)$/i.test(lower)) {
+    return { type: 'undo', notes: [], errors: [] };
   }
 
   // Remember a fact: "remember the wifi password is …", "note that …". ("remember to …" is a to-do.)
@@ -435,15 +467,33 @@ export function understand(input: string, ctx: Context): Intent {
   if (remember && !/^(?:remember|don't\s+forget|do\s+not\s+forget)\s+to\b/i.test(lower)) {
     return buildNote(remember[1]!);
   }
+  // A fact said on its own: "the door code is 4512", "Layla is allergic to peanuts".
+  if (looksLikeFact(t, ctx)) return buildNote(t);
 
   // Mark a task done: "mark bins as done", "I've done the bins", "tick off homework".
   const complete =
     /^(?:mark|set)\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed|finished)$/i.exec(t) ??
     /^(?:tick\s+off|check\s+off|cross\s+off|complete|finish)\s+(.+)$/i.exec(t) ??
     /^(?:i(?:'ve|\s+have)?\s+)?(?:done|did|finished|completed)\s+(.+)$/i.exec(t) ??
-    /^(.+?)\s+(?:is|are)\s+(?:done|finished|complete|completed)$/i.exec(t);
+    /^(.+?)\s+(?:is|are)\s+(?:done|finished|complete|completed)$/i.exec(t) ??
+    /^(?!(?:i|we)\b)(.{2,60}?)\s+(?:all\s+)?(?:done|finished)$/i.exec(t);
+  const didIt = /^(?:i|we)(?:'ve|\s+have)?\s+(?:just\s+|already\s+)?(?:took|taken|cleaned|tidied|washed|emptied|fed|walked|paid|called|rang|phoned|emailed|fixed|watered|mowed|hoovered|vacuumed|ironed|cooked|booked|sent|posted|returned|renewed|sorted)\s+(.+)$/i.exec(t);
+  if (didIt && !parseWhen(didIt[1]!, ctx.now).hasDate) {
+    const query = tidyTitle(didIt[1]!.replace(/^(?:the|my|our)\s+/i, ''));
+    if (query) return { type: 'complete', query, notes: [], errors: [] };
+  }
+  const tick = tickOffIntent(t, ctx);
+  if (tick) return tick;
   if (complete && !/\b(list)\b/i.test(complete[1]!)) {
-    return { type: 'complete', query: tidyTitle(complete[1]!.replace(/^(?:the|my|our)\s+(?:task\s+)?/i, '')), notes: [], errors: [] };
+    const query = tidyTitle(complete[1]!.replace(/^(?:with|the)\s+/i, '').replace(/^(?:the|my|our)\s+(?:task\s+)?/i, ''));
+    return { type: 'complete', query, notes: [], errors: query ? [] : ['Which task is done?'] };
+  }
+
+  // Cancel a reminder: "delete the reminder about the oven", "stop my reminder to call Mum".
+  const cancelReminder = /^(?:cancel|delete|remove|stop|turn\s+off|clear|get\s+rid\s+of)\s+(?:the\s+|my\s+|that\s+|this\s+)?(?:alarm|reminders?)\b\s*(?:about|for|to|of|that)?\s*(.*)$/i.exec(t);
+  if (cancelReminder) {
+    const w = parseWhen(cancelReminder[1]!, ctx.now, { dayFirst: ctx.dayFirst });
+    return { type: 'cancelReminder', query: tidyTitle(w.rest.replace(/^(?:the|my|our|a|an)\s+/i, '')), notes: [], errors: [] };
   }
 
   // Cancel an event: "cancel the dentist on Tuesday".
@@ -454,10 +504,17 @@ export function understand(input: string, ctx: Context): Intent {
     return { type: 'cancel', query, day: w.start && w.hasDate ? startOfDay(w.start) : null, notes: w.notes, errors: query ? w.errors : [...w.errors, 'Which event should I cancel?'] };
   }
 
+  // Shift an event: "push football back an hour", "move the dentist 30 minutes later", "bring dinner forward by half an hour".
+  const shift = shiftIntent(t, ctx);
+  if (shift) return shift;
+
   // Move an event: "move the dentist to Thursday at 3pm".
-  const move = /^(?:move|reschedule|re-schedule|push|postpone|shift|bring\s+forward|change|switch)\s+(.+?)\s+(?:to|till|until|for|on)\s+(.+)$/i.exec(t);
-  if (move) {
+  const MOVE_VERB = '(?:move|reschedule|re-schedule|push|postpone|shift|bring\\s+forward|change|switch)';
+  // If the new date reads as a span ("Saturday to Sunday"), the last "to" is the split instead.
+  for (const move of [new RegExp(`^${MOVE_VERB}\\s+(.+?)\\s+(?:to|till|until|for|on)\\s+(.+)$`, 'i').exec(t), new RegExp(`^${MOVE_VERB}\\s+(.+)\\s+(?:to|till|until)\\s+(.+)$`, 'i').exec(t)]) {
+    if (!move) continue;
     const w = parseWhen(move[2]!, ctx.now, { dayFirst: ctx.dayFirst });
+    if (w.start && w.hasDate && w.end && w.allDay && w.end > w.start) continue;
     if (w.start && w.rest.replace(/[\s,.]/g, '').length <= 3) {
       const from = parseWhen(move[1]!, ctx.now, { dayFirst: ctx.dayFirst });
       const query = tidyTitle(from.rest.replace(/^(?:the|my|our|a|an)\s+/i, ''));
@@ -473,6 +530,13 @@ export function understand(input: string, ctx: Context): Intent {
   if (looksLikeQuestion(t, ctx)) return buildQuestion(t, ctx);
 
   // Reminders: "remind me to call mum at 6pm", "set a reminder for…", "remind everyone…", "remind Omar to…"
+  // Alarms are reminders: "set an alarm for 6:30", "wake me up at 6".
+  const alarm = /^(?:set\s+(?:an?\s+|my\s+|the\s+)?alarm|alarm|wake\s+(?:me|us)(?:\s+up)?)\b\s*(?:for\s+(?=\d|\w+\s*(?:am|pm)|tomorrow|tmrw|tonight|noon|midday))?(.*)$/i.exec(t);
+  if (alarm) {
+    const intent = buildReminder(alarm[1]!.replace(/^(?:to|so\s+i\s+can|so\s+we\s+can)\s+/i, 'to '), ctx, 'personal', /^wake/i.test(t) ? 'Wake up' : 'Alarm', 'am');
+    intent.notes.push('OneHome sends a notification at that time. It won’t ring like an alarm clock.');
+    return intent;
+  }
   const remind = /^(?:remind|set\s+(?:a|an|me\s+a)\s+reminder|add\s+(?:a\s+)?reminder|create\s+(?:a\s+)?reminder|new\s+reminder|reminder)\b\s*(.*)$/i.exec(t);
   if (remind) {
     let body = remind[1]!.trim();
@@ -538,13 +602,14 @@ export function understand(input: string, ctx: Context): Intent {
     return buildTask(cleaned, ctx, assignee);
   }
   // "buy milk", "we need eggs", "we're out of bread", "get nappies"
-  const need = /^(?:we\s+need(?:\s+to\s+(?:buy|get))?|need\s+to\s+buy|i\s+need\s+to\s+buy|we're\s+out\s+of|we\s+are\s+out\s+of|we've\s+run\s+out\s+of|we\s+have\s+run\s+out\s+of|out\s+of|run\s+out\s+of|buy|get\s+some|grab|pick\s+up\s+some|add)\s+(.+)$/i.exec(t);
-  if (need) {
-    const w = parseWhen(need[1]!, ctx.now);
+  const need = /^(?:we\s+need(?:\s+(?:to\s+(?:buy|get)|more|some))?|need\s+to\s+buy|need\s+more|i\s+need\s+to\s+buy|(?:we're|we\s+are|i'm|i\s+am|we've|we\s+have)?\s*(?:running|getting|almost|nearly|completely|totally|all)?\s*(?:low\s+on|out\s+of|run\s+out\s+of|running\s+out\s+of)|run\s+out\s+of|buy|get\s+some|get(?=\s.+\s(?:on\s+the\s+way\s+(?:home|back)|from\s+the\s+(?:shops?|supermarket|store)))|grab|pick\s+up(?:\s+some)?|add)\s+(.+)$/i.exec(t);
+  const needText = need ? need[1]!.replace(/\s+(?:on\s+the\s+way\s+(?:home|back)|later|next\s+time|when\s+(?:you're|you\s+are|we're|i'm)\s+(?:out|at\s+the\s+shops?))$/i, '') : '';
+  if (need && !(/^pick\s+up/i.test(t) && findMembers(needText, ctx.members).length)) {
+    const w = parseWhen(needText, ctx.now);
     const verbIsAdd = /^add\b/i.test(t);
-    if (!w.hasDate && !w.hasTime && !(verbIsAdd && looksLikeEvent(need[1]!))) {
-      const tail = /^(.+?)\s+(?:from|at)\s+(?:the\s+)?(.+?)(?:\s+list)?$/i.exec(need[1]!);
-      const items = splitItems(tail && !verbIsAdd ? tail[1]! : need[1]!);
+    if (!w.hasDate && !w.hasTime && !(verbIsAdd && looksLikeEvent(needText))) {
+      const tail = /^(.+?)\s+(?:from|at)\s+(?:the\s+)?(.+?)(?:\s+list)?$/i.exec(needText);
+      const items = splitItems(tail && !verbIsAdd ? tail[1]! : needText);
       return listIntent(items, pickList(null, ctx.lists));
     }
   }
@@ -559,7 +624,7 @@ export function understand(input: string, ctx: Context): Intent {
     const hit = findMembers(askSomeone[1]!, ctx.members)[0];
     if (hit) return buildTask(askSomeone[2]!, ctx, hit.id);
   }
-  const someoneMust = /^(\w+(?:\s+\w+)?)\s+(?:needs\s+to|has\s+to|must|should|is\s+to|have\s+to|need\s+to|gotta|got\s+to)\s+(.+)$/i.exec(t);
+  const someoneMust = /^(\w+(?:\s+\w+)?)\s+(?:needs\s+to|has\s+to|must|should|is\s+to|have\s+to|need\s+to|gotta|got\s+to|to)\s+(.+)$/i.exec(t);
   if (someoneMust) {
     const who = someoneMust[1]!.toLowerCase();
     const self = /^(i|we)$/.test(who);
@@ -569,21 +634,32 @@ export function understand(input: string, ctx: Context): Intent {
   const iNeed = /^(?:i\s+)?(?:need\s+to|have\s+to|must|should|gotta|got\s+to)\s+(.+)$/i.exec(t);
   if (iNeed) return buildTask(iNeed[1]!, ctx, ctx.selfId);
 
+  // Jobs said as a command: "call the plumber", "pay the electricity bill by Friday", "take the bins out every Thursday".
+  const job = jobIntent(t, ctx);
+  if (job) return job;
+
   // Events: "schedule a meeting with Omar tomorrow at 3", "dentist next Tuesday 4pm", "Layla's birthday is 5 March".
   const eventCmd = /^(?:schedule|book|set\s+up|arrange|organi[sz]e|plan|add|put|create|make|new|pencil\s+in|block\s+(?:out|off)|save|enter|log)\b\s*(?:in\s+)?(.*)$/i.exec(t);
   const body = eventCmd ? eventCmd[1]! : t;
   const w = parseWhen(body, ctx.now, { dayFirst: ctx.dayFirst });
   if (eventCmd || w.hasDate || w.hasTime || w.recurrence !== 'none') {
     if (!w.hasDate && !w.hasTime && w.recurrence === 'none' && eventCmd && !/\b(event|meeting|appointment|calendar)\b/i.test(body)) {
-      return { type: 'unclear', text: t, reason: `Should “${tidyTitle(body)}” be an event, a task or a list item? Add a day or time for an event, or say “add … to the shopping list”.`, notes: [], errors: [] };
+      return { type: 'unclear', text: t, reason: `Should “${tidyTitle(body)}” be an event, a task or a list item? Tap one, or add a day or time for an event.`, suggestions: suggestionsFor(tidyTitle(body), ctx), notes: [], errors: [] };
     }
     return buildEvent(body, ctx);
   }
 
+  // "a loaf of bread and 6 cans of tomatoes": things with amounts are shopping.
+  const bare = splitItems(t);
+  if (bare.length && bare.every((i) => i.quantity)) return listIntent(bare, pickList(null, ctx.lists));
+  const short = t.split(/\s+/).length <= 4;
   return {
     type: 'unclear',
     text: t,
-    reason: `I'm not sure what to do with “${t.slice(0, 80)}”. Try “Dentist Tuesday at 4pm”, “Add milk to the shopping list”, “Remind me to call Mum at 6” or “What's on tomorrow?”.`,
+    reason: short
+      ? `I'm not sure what to do with “${t.slice(0, 80)}”. Did you mean one of these?`
+      : `I'm not sure what to do with that. Try saying it like one of these, or tap one.`,
+    suggestions: short ? suggestionsFor(tidyTitle(t), ctx) : ['Dentist Tuesday at 4pm', 'Add milk to the shopping list', 'Remind me to call Mum at 6pm', "What's on tomorrow?"],
     notes: [],
     errors: [],
   };
@@ -597,4 +673,157 @@ function listIntent(items: { name: string; quantity: string | null }[], pick: Re
   const notes = pick.note ? [pick.note] : [];
   const errors = items.length ? [] : ['What should I add?'];
   return { type: 'list', draft: { listId: pick.listId, listName: pick.listName, items }, notes, errors };
+}
+
+// ---------------------------------------------------------------------------
+// More readings
+
+const DAY_NAMES_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH_NAMES_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Greetings, thanks and the time or date: answered straight away. */
+function smallTalk(lower: string, ctx: Context): Extract<Intent, { type: 'chat' }> | null {
+  const l = lower.replace(/[!.?,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const chat = (reply: string, suggestions: string[] = []) => ({ type: 'chat' as const, reply, suggestions, notes: [] as [], errors: [] as [] });
+  if (/^(?:hi|hey|hello|hiya|yo|salam|salaam|assalamu? ?alaikum|good (?:morning|afternoon|evening))(?: there)?(?: one ?home(?: ai)?)?$/.test(l)) {
+    const h = ctx.now.getHours();
+    const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    return chat(`${part}! What can I do for you?`, h >= 17 ? ["What's on tomorrow?", 'Remind me to put the bins out at 8pm', "What's for dinner?"] : ["What's on today?", 'What tasks do I have?', 'Add milk to the shopping list']);
+  }
+  if (/^(?:thanks?|thank you|thank u|thx|ty|cheers|great|perfect|nice|awesome|brilliant|lovely|cool|ok(?:ay)?|got it|good job|well done)(?: (?:so much|very much|a lot))?(?: one ?home(?: ai)?)?$/.test(l)) {
+    return chat('You’re welcome! Anything else?');
+  }
+  if (/^(?:what(?:'s| is) the time|what time is it|time|what(?:'s| is) the time now|tell me the time)(?: now)?$/.test(l)) {
+    return chat(`It’s ${shortTime(ctx.now)}.`);
+  }
+  if (/^(?:what(?:'s| is) (?:the date|today's date|the date today|today)|what day is (?:it|today)|what(?:'s| is) today|which day is (?:it|today)|today's date|date)(?: today)?$/.test(l)) {
+    const d = ctx.now;
+    return chat(`Today is ${DAY_NAMES_LONG[d.getDay()]} ${d.getDate()} ${MONTH_NAMES_LONG[d.getMonth()]} ${d.getFullYear()}.`, ["What's on today?"]);
+  }
+  if (/^(?:who are you|what are you|are you (?:a )?(?:robot|ai|real|human)|what is one ?home ai)$/.test(l)) {
+    return chat('I’m OneHome AI. I work on this phone to add events, tasks, reminders and shopping for your family, and to answer questions about your plans. Nothing you say is sent to an AI company.', ['Help']);
+  }
+  return null;
+}
+
+const FACT_WORDS = /\b(password|passcode|pass\s*code|code|pin|wi-?fi|wifi|network|combination|login|username|user\s*name|account\s+(?:number|no)|reference|policy\s+number|membership|number|plate|registration|reg|size|sizes|shoe\s+size|blood\s+type|allerg\w*|locker|gate|alarm\s+code)\b/i;
+
+/** "The door code is 4512", "Layla is allergic to peanuts", "Zain's shoe size is 13". No date or time in it. */
+function looksLikeFact(t: string, ctx: Context): boolean {
+  const m = /^(?:the\s+|our\s+|my\s+)?(.{2,60}?)\s+(?:is|are|=)\s+(.+)$/i.exec(t);
+  if (!m) return false;
+  const subject = m[1]!;
+  const allergic = /^(?:allergic|intolerant)\b/i.test(m[2]!) && findMembers(subject, ctx.members).length > 0;
+  if (!allergic && !FACT_WORDS.test(subject)) return false;
+  const w = parseWhen(t, ctx.now, { dayFirst: ctx.dayFirst });
+  return !w.hasDate && !w.hasTime && w.recurrence === 'none';
+}
+
+/** "Remove milk from the shopping list", "cross eggs off the list", "I bought milk and bread". */
+function tickOffIntent(t: string, ctx: Context): Intent | null {
+  const fromList =
+    /^(?:remove|delete|take|cross|tick|check|strike|scratch)\s+(.+?)\s+(?:off|from|out\s+of)\s+(?:the\s+|my\s+|our\s+)?(.*?)\s*lists?$/i.exec(t) ??
+    /^(?:cross|tick|check|strike)\s+off\s+(.+?)\s+(?:on|from|in)\s+(?:the\s+|my\s+|our\s+)?(.*?)\s*lists?$/i.exec(t);
+  const bought = /^(?:i(?:'ve|\s+have)?\s+|we(?:'ve|\s+have)?\s+)?(?:just\s+)?(?:bought|got|picked\s+up|have\s+bought)\s+(?:the\s+)?(.+?)(?:\s+(?:already|now|today))?$/i.exec(t);
+  let names: string[] = [];
+  let target: string | null = null;
+  if (fromList) {
+    names = splitItems(fromList[1]!).map((i) => i.name);
+    target = fromList[2]!.trim() || null;
+  } else if (bought && /^(?:i|we|bought|just)/i.test(t) && !findMembers(bought[1]!, ctx.members).length && !parseWhen(bought[1]!, ctx.now).hasDate && bought[1]!.split(/\s+/).length <= 12) {
+    // "got" alone is too common ("got a dentist appointment"), so it needs a shopping word or "I/we".
+    if (/^(?:i|we)\b.*\bgot\b/i.test(t) || /\bbought\b|\bpicked\s+up\b/i.test(t)) names = splitItems(bought[1]!).map((i) => i.name);
+  }
+  if (!names.length) return null;
+  const pick = pickList(target, ctx.lists);
+  if (!pick.listId) {
+    return { type: 'tickOff', listId: null, listName: pick.listName, names, notes: [], errors: [`There is no ${target ? `“${pick.listName}”` : 'shopping'} list yet.`] };
+  }
+  return { type: 'tickOff', listId: pick.listId, listName: pick.listName, names, notes: [], errors: [] };
+}
+
+const SHIFT_NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 'forty five': 45, 'forty-five': 45, 'a couple of': 2, 'a few': 3 };
+const SHIFT_AMOUNT = String.raw`(?:by\s+)?(half\s+an\s+hour|an\s+hour\s+and\s+a\s+half|(?:\d+(?:\.\d+)?|a\s+couple\s+of|a\s+few|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty[- ]five)\s+(minutes?|mins?|hours?|hrs?|days?|weeks?))`;
+
+function shiftMinutes(amount: string, unit: string | undefined): number | null {
+  if (/^half an hour$/i.test(amount)) return 30;
+  if (/^an hour and a half$/i.test(amount)) return 90;
+  const n = SHIFT_NUM[amount.replace(/\s+(minutes?|mins?|hours?|hrs?|days?|weeks?)$/i, '').toLowerCase()] ?? Number(amount.split(/\s+/)[0]);
+  if (!Number.isFinite(n) || n <= 0 || !unit) return null;
+  const per = /^(hour|hr)/i.test(unit) ? 60 : /^day/i.test(unit) ? 1440 : /^week/i.test(unit) ? 10080 : 1;
+  return Math.round(n * per);
+}
+
+/** "push football back an hour", "move the dentist 30 minutes later", "bring dinner forward by half an hour". */
+function shiftIntent(t: string, ctx: Context): Intent | null {
+  const a = new RegExp(String.raw`^(?:move|push|shift|bump|put|bring|make)\s+(.+?)\s+(back|forward|later|earlier)\s+${SHIFT_AMOUNT}$`, 'i').exec(t);
+  const b = new RegExp(String.raw`^(?:move|push|shift|bump|put|make)\s+(.+?)\s+${SHIFT_AMOUNT}\s+(later|earlier|back|forward)$`, 'i').exec(t);
+  const m = a ? { what: a[1]!, dir: a[2]!, amount: a[3]!, unit: a[4] } : b ? { what: b[1]!, amount: b[2]!, unit: b[3], dir: b[4]! } : null;
+  if (!m) return null;
+  const mins = shiftMinutes(m.amount, m.unit);
+  if (!mins) return null;
+  const sign = /^(forward|earlier)$/i.test(m.dir) ? -1 : 1;
+  const from = parseWhen(m.what, ctx.now, { dayFirst: ctx.dayFirst });
+  const query = tidyTitle(from.rest.replace(/^(?:the|my|our|a|an)\s+/i, ''));
+  const when = parseWhen('', ctx.now);
+  return { type: 'move', query, when, shiftMin: sign * mins, notes: [], errors: query ? [] : ['Which event should I move?'] };
+}
+
+/** Verbs that start a job to do, not an event to attend. */
+const JOB_VERB = /^(?:call|ring|phone|text|email|e-mail|message|whatsapp|pay|clean|tidy|wash|hoover|vacuum|mop|sweep|dust|iron|fold|empty|take\s+out|put\s+out|bring\s+in|fix|repair|mend|replace|order|renew|return|post|send|collect|pick\s+up|drop\s+off|water|feed|walk\s+the\s+dog|mow|cut\s+the\s+grass|sort\s+out|fill\s+in|fill\s+out|sign|submit|finish|check|charge|top\s+up|print|wrap|pack|unpack|change|defrost|cook|bake|prepare|clear\s+out|recycle|vacuum|service|tax|insure|apply\s+for|register|cancel\s+the\s+subscription|write|read|practise|practice|revise|study|do\s+(?:the|my|his|her|their)\b|take\s+the|put\s+the)\b/i;
+
+/** A command to do something: a task, or a reminder when it has a clock time ("call Mum at 6"). */
+function jobIntent(t: string, ctx: Context): Intent | null {
+  if (!JOB_VERB.test(t)) return null;
+  // "Call with the bank at 3" is a meeting, not a job.
+  if (/^(?:call|text|message|email)\s+(?:with|from)\b/i.test(t)) return null;
+  const forEnd = /\s+for\s+(\w+(?:\s+\w+)?)\s*$/i.exec(t);
+  const forHit = forEnd ? findMembers(forEnd[1]!, ctx.members)[0] : undefined;
+  const body = forHit ? t.slice(0, forEnd!.index) : t;
+  const w = parseWhen(body, ctx.now, { dayFirst: ctx.dayFirst });
+  if (!forHit && w.hasTime && w.recurrence === 'none' && w.start && w.start > ctx.now) return buildReminder(body, ctx, 'personal');
+  return buildTask(body, ctx, forHit?.id ?? null);
+}
+
+/** Commands to tap when a short request could mean several things ("eggs", "dentist"). */
+export function suggestionsFor(phrase: string, ctx: Context): string[] {
+  const p = phrase.replace(/[“”"]/g, '').trim();
+  if (!p) return [];
+  const lowerP = p.toLowerCase();
+  const list = ctx.lists.find((l) => l.kind === 'grocery')?.name ?? 'shopping';
+  const looksEvent = guessCategory(p) !== 'general' || /\b(practice|training|lesson|lessons|match|game|club|class|party|meeting|appointment)\b/i.test(p);
+  const out = looksEvent
+    ? [`${p} tomorrow at 9am`, `When is ${/^(the|my|our)\b/i.test(p) ? lowerP : `the ${lowerP}`}?`, `Add a task: ${p}`]
+    : [`Add ${lowerP} to the ${list} list`, `Add a task: ${p}`, `Remind me about ${lowerP} tomorrow at 9am`, `Find ${lowerP}`];
+  return out.map((s) => s.replace(/\s+/g, ' '));
+}
+
+/**
+ * Reads the same words as a different kind of card, for when the person taps
+ * "Task" on an event card and so on. The date and time are read again.
+ */
+export function understandAs(input: string, type: SwitchType, ctx: Context): Intent {
+  let t = stripPolite(normalise(input).replace(/\s+/g, ' ').trim()).replace(/[.!]+$/, '');
+  for (let i = 0; i < 3; i++) {
+    t = t
+      .replace(/^(?:remind\s+(?:me|us|everyone)(?:\s+(?:to|about|that))?|set\s+(?:a|an)\s+reminder(?:\s+(?:to|for|about))?|remember\s+to|don't\s+forget\s+to|dont\s+forget\s+to|(?:i|we)\s+need\s+to|need\s+to|(?:i|we)\s+have\s+to|remember(?:\s+that)?|note(?:\s+that)?|add|schedule|book|create|make|put|new)\s+/i, '')
+      .replace(/^(?:a|an)\s+(?:new\s+)?(?:task|reminder|event|to-?do|note)\s*(?:to|for|about|called|:)?\s*/i, '')
+      .replace(/^(?:task|reminder|event|to-?do|note)\s*(?:to|for|about|:)\s*/i, '')
+      .trim();
+  }
+  t = t.replace(/\s+(?:to|on|in|into)\s+(?:the|my|our)\s+(?:family\s+)?(?:calendar|diary|task\s*list|tasks|to-?do\s*list|to-?dos|shopping\s+list|grocery\s+list|list)\s*$/i, '');
+  switch (type) {
+    case 'event':
+      return buildEvent(t, ctx);
+    case 'task':
+      return buildTask(t, ctx, null);
+    case 'reminder':
+      return buildReminder(t, ctx, 'personal');
+    case 'list': {
+      const w = parseWhen(t, ctx.now, { dayFirst: ctx.dayFirst });
+      return listIntent(splitItems(w.rest), pickList(null, ctx.lists));
+    }
+    case 'note':
+      return buildNote(t);
+  }
 }
