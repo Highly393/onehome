@@ -33,7 +33,7 @@ Last updated: 3 December 2026
 - **Push notifications:** new chat messages and household updates via Expo's free push service, with per-person on/off settings. Pushes never contain message text (end-to-end encryption). Works in Expo Go on iPhone; Android builds need Firebase credentials (free) added to EAS.
 - **Security & privacy:** optional Face ID / fingerprint app lock, app-switcher privacy cover, write rate limits, download-my-data, delete account, in-app privacy policy (also linked from sign-up), sign-out clears reminders and cached data.
 - **Family memories (3 Dec):** a shared album of key moments (a trip, a day out, a birthday): name, date, place, story and up to 30 photos each, grouped by month with an "On this day" section, a full-screen swipeable viewer and hearts. Family only: owner, parents, adults, teens and children can see and share; helpers can't. Words and photos are encrypted on the phone; photos go to a private `family-memories` bucket that only accepts encrypted bytes, in a folder per household and memory. Family gets a notification ("Sara shared a memory", no content), with an on/off setting. Deleting an account deletes the memories that person shared. Migration 13, 29 pgTAP tests, 14 unit tests.
-- **Family library:** notes, links, contacts and document info, search and filters, adults-only items hidden from teens, children and helpers.
+- **Family library:** notes, links, contacts, document info, photos (JPEG/PNG) and PDFs, search and filters, adults-only items hidden from teens, children and helpers. Photos and PDFs are encrypted on the phone before upload (private `library-files` bucket, migration 18); who can download one follows its item, so turning on Adults only hides the file at once. 22 pgTAP tests.
 
 ## Test results (run 30 Nov 2026, local Supabase stack)
 
@@ -62,7 +62,6 @@ Last updated: 3 December 2026
 
 ## Partial
 
-- Library stores text and links only (chat supports photos and voice).
 - AI assistant: screen explains it is not available. No AI provider is connected and no data leaves the app.
 
 ## Not tested

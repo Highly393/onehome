@@ -137,7 +137,7 @@ export const SEALED_FIELDS = {
   reminders: ['title', 'notes'],
   announcements: ['title', 'body'],
   messages: ['body'],
-  library_items: ['title', 'body', 'url'],
+  library_items: ['title', 'body', 'url', 'file_meta'],
   meal_plans: ['recipe_id'],
   memories: ['title', 'note', 'place'],
   // Claims copy the reward's ciphertext, so they open with the rewards.title context.
