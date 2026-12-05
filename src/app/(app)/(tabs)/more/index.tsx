@@ -115,6 +115,8 @@ export default function MoreScreen() {
 
       <GroupLabel>Account</GroupLabel>
       <Card style={{ paddingVertical: 0 }}>
+        <ListRow icon="color-palette" tile={tileColors.indigo} title="Appearance" subtitle="Sky colours, dark mode and weather effects" onPress={() => router.push('/appearance')} />
+        <Divider inset={INSET} />
         <ListRow icon="options" tile={tileColors.red} title="Notification preferences" onPress={() => router.push('/preferences')} />
         <Divider inset={INSET} />
         <ListRow icon="lock-closed" tile={tileColors.blue} title="Security & privacy" subtitle="App lock, your data, delete account" onPress={() => router.push('/security')} />

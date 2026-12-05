@@ -8,8 +8,11 @@ import { useLocationHeartbeat } from '@/features/location/api';
 import { usePushNotifications } from '@/features/notifications/push';
 import { KeyKeeper } from '@/features/security/key-keeper';
 import { syncReminderNotifications } from '@/features/reminders/local-notifications';
+import { useWeather } from '@/features/weather/api';
+import { WeatherEffects } from '@/features/weather/weather-effects';
+import { weatherEffect } from '@/theme/ambient';
 import { fonts } from '@/theme/fonts';
-import { useTheme } from '@/theme/theme-provider';
+import { useAppearance, useTheme } from '@/theme/theme-provider';
 
 function ReminderSync({ householdId }: { householdId: string }) {
   const reminders = useReminders(householdId);
@@ -22,6 +25,14 @@ function ReminderSync({ householdId }: { householdId: string }) {
 function LocationHeartbeat({ householdId, userId }: { householdId: string; userId: string }) {
   useLocationHeartbeat(householdId, userId);
   return null;
+}
+
+/** Rain, snow, heat or haze from today's forecast, drawn faintly over every screen. */
+function AmbientWeather({ timezone }: { timezone: string | null }) {
+  const { effects, preview } = useAppearance();
+  const weather = useWeather(timezone);
+  const effect = preview ?? (effects ? weatherEffect(weather.data?.weather) : 'none');
+  return <WeatherEffects effect={effect} variant="ambient" />;
 }
 
 export default function AppLayout() {
@@ -63,6 +74,7 @@ export default function AppLayout() {
         <Stack.Screen name="household/new" options={{ title: 'New household', presentation: 'modal' }} />
         <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
         <Stack.Screen name="preferences" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
         <Stack.Screen name="chat/index" options={{ title: 'Chat' }} />
         <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
         <Stack.Screen name="library/index" options={{ title: 'Family library' }} />
@@ -87,6 +99,7 @@ export default function AppLayout() {
         <Stack.Screen name="assistant" options={{ title: 'OneHome AI' }} />
         <Stack.Screen name="scan" options={{ title: 'Snap a document', presentation: 'modal' }} />
       </Stack>
+      {current ? <AmbientWeather timezone={current.timezone} /> : null}
     </KeyKeeper>
   );
 }

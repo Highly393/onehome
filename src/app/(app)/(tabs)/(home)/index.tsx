@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, AvatarStack, Card, Divider, DotField, DotMeter, DotRule, Icon, LiveDot, PressableScale, SectionHeader, Skeleton, Text, type IconName } from '@/components/ui';
+import { Avatar, AvatarStack, Card, Divider, DotField, DotMeter, DotRule, Icon, LiveDot, PressableScale, SectionHeader, Skeleton, Text, Wash, type IconName } from '@/components/ui';
 import { KeyWaitingBanner } from '@/features/security/key-keeper';
 import { useAuth, useUserId } from '@/features/auth/auth-provider';
 import { categoryMeta, useEvents } from '@/features/calendar/api';
@@ -24,6 +24,8 @@ import { useNews } from '@/features/news/api';
 import { NewsRow } from '@/features/news/news-row';
 import { useWeather } from '@/features/weather/api';
 import { describeWeather } from '@/features/weather/weather';
+import { WeatherEffects } from '@/features/weather/weather-effects';
+import { weatherEffect, weatherGradients } from '@/theme/ambient';
 import { can } from '@/features/household/permissions';
 import { useLists } from '@/features/lists/api';
 import { useDigest } from '@/features/digest/use-digest';
@@ -33,7 +35,7 @@ import { useTasks } from '@/features/tasks/api';
 import { TaskItem } from '@/features/tasks/task-item';
 import { addDays, dayKey, endOfDay, formatDateTime, formatTime, isSameDay, startOfDay, timeAgo } from '@/lib/dates';
 import { fonts } from '@/theme/fonts';
-import { useTheme } from '@/theme/theme-provider';
+import { useAppearance, useTheme } from '@/theme/theme-provider';
 import { pageTint, pastel } from '@/theme/tokens';
 import { haptics } from '@/lib/haptics';
 
@@ -408,7 +410,11 @@ function SkyCard({ now, openTasks, overdue, toBuy }: { now: Date; openTasks?: nu
   const { spacing, radius } = useTheme();
   const household = useCurrentHousehold();
   const phase = skyPhase(now);
-  const sky = skyGradients[phase];
+  const { preview } = useAppearance();
+  const forecast = useWeather(household.timezone);
+  const effect = preview ?? weatherEffect(forecast.data?.weather);
+  // Rain, snow, heat and fog repaint the sky; otherwise it follows the clock.
+  const sky = { ...skyGradients[phase], ...weatherGradients[effect]?.[phase === 'night' ? 'night' : 'day'] };
   const people = household.members.map((m) => ({ id: m.user_id, name: m.profile?.display_name, color: m.profile?.avatar_color }));
 
   return (
@@ -418,13 +424,14 @@ function SkyCard({ now, openTasks, overdue, toBuy }: { now: Date; openTasks?: nu
         borderCurve: 'continuous',
         overflow: 'hidden',
         backgroundColor: sky.base,
-        experimental_backgroundImage: sky.gradient,
         padding: spacing.xl,
         gap: spacing.xl,
         boxShadow: '0 10px 30px rgba(0,0,0,0.12)',
       }}>
+      <Wash gradient={sky.gradient} />
       <DotField color="rgba(255,255,255,0.16)" pitch={11} dot={2} />
-      {phase === 'night' ? <Stars /> : null}
+      {phase === 'night' && (effect === 'none' || effect === 'heat' || effect === 'humid') ? <Stars /> : null}
+      <WeatherEffects effect={effect} variant="card" />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <PressableScale
           onPress={() => router.push('/household/settings')}

@@ -14,3 +14,4 @@ export { ToastProvider, useToast } from './toast';
 export { Blob } from './blob';
 export { DotField } from './dot-field';
 export { DotMatrix, DotMeter, DotPulse, DotRule, dotMatrixWidth } from './dots';
+export { Wash } from './wash';
