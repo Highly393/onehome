@@ -1,11 +1,9 @@
 name: Deploy web
 
-# Publishes the web version of OneHome to Expo Hosting (free), on every
-# push to main. Run it by hand from the Expo dashboard or with
+# Publishes the web version of OneHome to Expo Hosting, a free alternative to
+# Vercel. It runs only by hand (it uses Expo's monthly CI minutes): run it from
+# the Expo dashboard or with
 # `npx eas-cli@latest workflow:run .eas/workflows/deploy-web.yml`.
-on:
-  push:
-    branches: ['main']
 
 jobs:
   deploy_web:
