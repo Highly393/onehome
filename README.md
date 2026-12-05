@@ -20,6 +20,8 @@ Some native modules (SecureStore, notifications, date picker) need a development
 npx eas-cli@latest build --profile development --platform android   # or ios
 ```
 
+Shipping an iPhone build to testers: see [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md).
+
 ## Local Supabase
 
 Requires Docker.
