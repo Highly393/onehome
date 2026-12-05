@@ -30,3 +30,6 @@ jest.mock('react-native-reanimated', () => {
     interpolate: (v) => v,
   };
 });
+
+// The theme reads the saved appearance choice from AsyncStorage.
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
