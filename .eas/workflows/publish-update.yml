@@ -2,9 +2,9 @@ name: Publish update
 
 # Publishes the app's JavaScript to Expo Update. Open it in Expo Go on a
 # phone (free) or deliver it over the air to installed builds.
-on:
-  push:
-    branches: ['main']
+# Runs only by hand (it uses Expo's monthly CI minutes); pushes to main are
+# published by .github/workflows/publish-update.yml on GitHub's free minutes.
+# Run it with `npx eas-cli@latest workflow:run .eas/workflows/publish-update.yml`.
 
 jobs:
   publish_update:
