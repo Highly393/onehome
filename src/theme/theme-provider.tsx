@@ -4,7 +4,7 @@ import { useColorScheme } from 'react-native';
 
 import { skyPhase, type SkyPhase } from '@/features/home/day-context';
 
-import { ambientColors, schemeFor, type AppearanceMode, type WeatherEffect } from './ambient';
+import { ambientColors, isSkyChoice, isWeatherChoice, schemeFor, type AppearanceMode, type SkyChoice, type WeatherChoice } from './ambient';
 import { radius, spacing, typography, type ColorScheme, type ThemeColors } from './tokens';
 
 export interface Theme {
@@ -13,7 +13,7 @@ export interface Theme {
   spacing: typeof spacing;
   radius: typeof radius;
   typography: typeof typography;
-  /** The part of the day right now (dawn, day, dusk, night). */
+  /** The part of the day shown: the real one, or the one picked in Appearance. */
   phase: SkyPhase;
 }
 
@@ -23,9 +23,19 @@ export interface Appearance {
   /** Rain, snow, heat and haze drawn over the app from the forecast. */
   effects: boolean;
   setEffects: (on: boolean) => void;
-  /** Try an effect for a few seconds from the Appearance screen. Not saved. */
-  preview: WeatherEffect | null;
-  setPreview: (effect: WeatherEffect | null) => void;
+  /** Live weather from the forecast, or a weather the person picked. Saved per device. */
+  weather: WeatherChoice;
+  setWeather: (choice: WeatherChoice) => void;
+  /** The real time of day, or a fixed sunrise, day, sunset or night. Saved per device. */
+  sky: SkyChoice;
+  setSky: (choice: SkyChoice) => void;
+}
+
+interface Saved {
+  mode: AppearanceMode;
+  effects: boolean;
+  weather: WeatherChoice;
+  sky: SkyChoice;
 }
 
 const ThemeContext = createContext<Theme | null>(null);
@@ -45,40 +55,37 @@ function usePhase(): SkyPhase {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system: ColorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const phase = usePhase();
-  const [mode, setModeState] = useState<AppearanceMode>('sky');
-  const [effects, setEffectsState] = useState(true);
-  const [preview, setPreview] = useState<WeatherEffect | null>(null);
+  const realPhase = usePhase();
+  const [saved, setSaved] = useState<Saved>({ mode: 'sky', effects: true, weather: 'live', sky: 'live' });
+  const { mode, effects, weather, sky } = saved;
+  const phase = sky === 'live' ? realPhase : sky;
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
         if (!raw) return;
-        const saved = JSON.parse(raw) as { mode?: AppearanceMode; effects?: boolean };
-        if (saved.mode && ['sky', 'system', 'light', 'dark'].includes(saved.mode)) setModeState(saved.mode);
-        if (typeof saved.effects === 'boolean') setEffectsState(saved.effects);
+        const raw2 = JSON.parse(raw) as Partial<Saved>;
+        setSaved((cur) => ({
+          mode: raw2.mode && ['sky', 'system', 'light', 'dark'].includes(raw2.mode) ? raw2.mode : cur.mode,
+          effects: typeof raw2.effects === 'boolean' ? raw2.effects : cur.effects,
+          weather: isWeatherChoice(raw2.weather) ? raw2.weather : cur.weather,
+          sky: isSkyChoice(raw2.sky) ? raw2.sky : cur.sky,
+        }));
       })
       .catch(() => undefined);
   }, []);
 
-  const save = useCallback((next: { mode: AppearanceMode; effects: boolean }) => {
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => undefined);
+  const update = useCallback((patch: Partial<Saved>) => {
+    setSaved((cur) => {
+      const next = { ...cur, ...patch };
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => undefined);
+      return next;
+    });
   }, []);
-
-  const setMode = useCallback(
-    (m: AppearanceMode) => {
-      setModeState(m);
-      save({ mode: m, effects });
-    },
-    [effects, save],
-  );
-  const setEffects = useCallback(
-    (on: boolean) => {
-      setEffectsState(on);
-      save({ mode, effects: on });
-    },
-    [mode, save],
-  );
+  const setMode = useCallback((m: AppearanceMode) => update({ mode: m }), [update]);
+  const setEffects = useCallback((on: boolean) => update({ effects: on }), [update]);
+  const setWeather = useCallback((w: WeatherChoice) => update({ weather: w }), [update]);
+  const setSky = useCallback((c: SkyChoice) => update({ sky: c }), [update]);
 
   const scheme = schemeFor(mode, system, phase);
   const theme = useMemo<Theme>(
@@ -86,8 +93,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [mode, scheme, phase],
   );
   const appearance = useMemo<Appearance>(
-    () => ({ mode, setMode, effects, setEffects, preview, setPreview }),
-    [mode, setMode, effects, setEffects, preview],
+    () => ({ mode, setMode, effects, setEffects, weather, setWeather, sky, setSky }),
+    [mode, setMode, effects, setEffects, weather, setWeather, sky, setSky],
   );
 
   return (

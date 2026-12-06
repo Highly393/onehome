@@ -18,14 +18,15 @@ import { categoryMeta, useEvents } from '@/features/calendar/api';
 import { EventItem } from '@/features/calendar/event-item';
 import { expandOccurrences } from '@/features/calendar/recurrence';
 import { useActivity, useAnnouncements, useDashboardCounts, useReminders } from '@/features/home/api';
-import { countdown, dayNote, daysUntil, greetingFor, skyGradients, skyPhase } from '@/features/home/day-context';
+import { countdown, dayNote, daysUntil, greetingFor, skyGradients } from '@/features/home/day-context';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
 import { useNews } from '@/features/news/api';
 import { NewsRow } from '@/features/news/news-row';
 import { useWeather } from '@/features/weather/api';
 import { describeWeather } from '@/features/weather/weather';
+import { useSkyEffect } from '@/features/weather/use-sky-effect';
 import { WeatherEffects } from '@/features/weather/weather-effects';
-import { weatherEffect, weatherGradients } from '@/theme/ambient';
+import { weatherGradients } from '@/theme/ambient';
 import { can } from '@/features/household/permissions';
 import { useLists } from '@/features/lists/api';
 import { useDigest } from '@/features/digest/use-digest';
@@ -35,7 +36,7 @@ import { useTasks } from '@/features/tasks/api';
 import { TaskItem } from '@/features/tasks/task-item';
 import { addDays, dayKey, endOfDay, formatDateTime, formatTime, isSameDay, startOfDay, timeAgo } from '@/lib/dates';
 import { fonts } from '@/theme/fonts';
-import { useAppearance, useTheme } from '@/theme/theme-provider';
+import { useTheme } from '@/theme/theme-provider';
 import { pageTint, pastel } from '@/theme/tokens';
 import { haptics } from '@/lib/haptics';
 
@@ -166,7 +167,7 @@ export default function Home() {
         </Animated.View>
 
         <KeyWaitingBanner />
-        <SkyCard now={now} openTasks={counts.data?.my_open_tasks} overdue={counts.data?.overdue_tasks} toBuy={counts.data?.open_items} />
+        <SkyCard openTasks={counts.data?.my_open_tasks} overdue={counts.data?.overdue_tasks} toBuy={counts.data?.open_items} />
 
         {/* Up next, with a live countdown */}
         {upNext ? (
@@ -405,14 +406,11 @@ function MealCard({ rows, hour, loading }: { rows?: { slot: string; recipe_id: s
   );
 }
 
-/** The signature card: its colours follow the real sky outside. */
-function SkyCard({ now, openTasks, overdue, toBuy }: { now: Date; openTasks?: number; overdue?: number; toBuy?: number }) {
-  const { spacing, radius } = useTheme();
+/** The signature card: its colours follow the sky outside, or the sky picked in Appearance. */
+function SkyCard({ openTasks, overdue, toBuy }: { openTasks?: number; overdue?: number; toBuy?: number }) {
+  const { spacing, radius, phase } = useTheme();
   const household = useCurrentHousehold();
-  const phase = skyPhase(now);
-  const { preview } = useAppearance();
-  const forecast = useWeather(household.timezone);
-  const effect = preview ?? weatherEffect(forecast.data?.weather);
+  const effect = useSkyEffect(household.timezone);
   // Rain, snow, heat and fog repaint the sky; otherwise it follows the clock.
   const sky = { ...skyGradients[phase], ...weatherGradients[effect]?.[phase === 'night' ? 'night' : 'day'] };
   const people = household.members.map((m) => ({ id: m.user_id, name: m.profile?.display_name, color: m.profile?.avatar_color }));
@@ -430,7 +428,7 @@ function SkyCard({ now, openTasks, overdue, toBuy }: { now: Date; openTasks?: nu
       }}>
       <Wash gradient={sky.gradient} />
       <DotField color="rgba(255,255,255,0.16)" pitch={11} dot={2} />
-      {phase === 'night' && (effect === 'none' || effect === 'heat' || effect === 'humid') ? <Stars /> : null}
+      {phase === 'night' && (effect === 'none' || effect === 'clear' || effect === 'heat' || effect === 'humid') ? <Stars /> : null}
       <WeatherEffects effect={effect} variant="card" />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <PressableScale

@@ -1,18 +1,19 @@
-import { useEffect } from 'react';
 import { View } from 'react-native';
 
-import { Card, Chip, ChipRow, DotField, Screen, Segmented, SwitchRow, Text, Wash } from '@/components/ui';
+import { Card, Chip, ChipRow, DotField, ListRow, Screen, Segmented, SwitchRow, Text, Wash } from '@/components/ui';
 import { skyGradients, type SkyPhase } from '@/features/home/day-context';
 import { useCurrentHousehold } from '@/features/household/household-provider';
-import { useWeather } from '@/features/weather/api';
+import { useLocalWeather, useLocationAccess, useWeather } from '@/features/weather/api';
+import { useSkyEffect } from '@/features/weather/use-sky-effect';
 import { WeatherEffects } from '@/features/weather/weather-effects';
-import { APPEARANCE_MODES, PREVIEW_EFFECTS, weatherEffect, weatherGradients, type WeatherEffect } from '@/theme/ambient';
+import { APPEARANCE_MODES, SKY_CHOICES, WEATHER_CHOICES, weatherEffect, weatherGradients, type WeatherEffect } from '@/theme/ambient';
 import { fonts } from '@/theme/fonts';
 import { useAppearance, useTheme } from '@/theme/theme-provider';
 
 const PHASE_WORDS: Record<SkyPhase, string> = { dawn: 'Sunrise', day: 'Daytime', dusk: 'Sunset', night: 'Night' };
 const EFFECT_WORDS: Record<WeatherEffect, string> = {
-  none: 'Clear skies',
+  none: 'Cloudy',
+  clear: 'Clear skies',
   rain: 'Rain',
   storm: 'Thunderstorm',
   snow: 'Snow',
@@ -22,7 +23,7 @@ const EFFECT_WORDS: Record<WeatherEffect, string> = {
 };
 
 const MODE_NOTES = {
-  sky: 'Colours follow the sky outside: warm at sunrise, bright by day, rosy at sunset and dark at night.',
+  sky: 'Colours follow the sky: warm at sunrise, bright by day, rosy at sunset and dark at night.',
   system: 'Light or dark, the same as your phone.',
   light: 'Always light.',
   dark: 'Always dark.',
@@ -30,15 +31,30 @@ const MODE_NOTES = {
 
 export default function AppearanceScreen() {
   const { spacing, radius, phase } = useTheme();
-  const { mode, setMode, effects, setEffects, preview, setPreview } = useAppearance();
+  const { mode, setMode, effects, setEffects, weather, setWeather, sky: skyChoice, setSky } = useAppearance();
   const household = useCurrentHousehold();
   const forecast = useWeather(household.timezone);
+  const access = useLocationAccess();
+  const askLocation = useLocalWeather();
   const live = weatherEffect(forecast.data?.weather);
-  const shown = preview ?? live;
+  const shown = useSkyEffect(household.timezone);
   const sky = { ...skyGradients[phase], ...weatherGradients[shown]?.[phase === 'night' ? 'night' : 'day'] };
 
-  // A preview is only for this screen.
-  useEffect(() => () => setPreview(null), [setPreview]);
+  const caption =
+    weather !== 'live'
+      ? `${EFFECT_WORDS[weather]}, picked by you`
+      : forecast.data
+        ? `${EFFECT_WORDS[live]} in ${forecast.data.place}${effects ? '' : ' (effects off)'}`
+        : 'Waiting for the forecast';
+
+  const locationNote =
+    access.data === 'granted'
+      ? `On. Live weather is for ${forecast.data?.place ?? 'where you are'}.`
+      : access.data === 'denied'
+        ? 'Location is blocked. Turn it on for OneHome in your phone or browser settings to get weather where you are.'
+        : access.data === 'unavailable'
+          ? 'This browser can’t share location, so live weather uses your household’s home city.'
+          : `Live weather uses ${forecast.data?.place ?? 'your household’s home city'} until you allow location.`;
 
   return (
     <Screen>
@@ -50,7 +66,7 @@ export default function AppearanceScreen() {
         <WeatherEffects effect={shown} variant="card" />
         <Text style={{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 30, lineHeight: 34 }}>{PHASE_WORDS[phase]}</Text>
         <Text variant="caption" style={{ color: 'rgba(255,255,255,0.9)' }}>
-          {preview ? `Previewing ${EFFECT_WORDS[preview].toLowerCase()}` : forecast.data ? `${EFFECT_WORDS[live]} in ${forecast.data.place}` : 'Waiting for the forecast'}
+          {caption}
         </Text>
       </View>
 
@@ -62,29 +78,57 @@ export default function AppearanceScreen() {
         </Text>
       </Card>
 
-      <Card style={{ paddingVertical: 4 }}>
-        <SwitchRow
-          title="Weather effects"
-          subtitle="Light rain, snow, heat glow or haze across the app when the forecast says so"
-          value={effects}
-          onChange={setEffects}
-        />
-      </Card>
-
       <View style={{ gap: spacing.sm }}>
         <Text variant="overline" tone="textSecondary">
-          Try an effect
+          Weather
         </Text>
         <ChipRow>
-          <Chip label="Live" icon="radio-button-on" selected={!preview} onPress={() => setPreview(null)} />
-          {PREVIEW_EFFECTS.map((e) => (
-            <Chip key={e.value} label={e.label} selected={preview === e.value} onPress={() => setPreview(preview === e.value ? null : e.value)} />
+          {WEATHER_CHOICES.map((c) => (
+            <Chip key={c.value} label={c.label} icon={c.value === 'live' ? 'radio-button-on' : undefined} selected={weather === c.value} onPress={() => setWeather(c.value)} />
           ))}
         </ChipRow>
         <Text variant="caption" tone="textMuted">
-          Previews last until you leave this screen. If Reduce Motion is on in your phone’s settings, effects stay still.
+          Live follows the real forecast. Pick any other and it stays on this device until you change it. It shows across the whole app.
         </Text>
       </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <Text variant="overline" tone="textSecondary">
+          Time of day
+        </Text>
+        <ChipRow>
+          {SKY_CHOICES.map((c) => (
+            <Chip key={c.value} label={c.label} icon={c.value === 'live' ? 'radio-button-on' : undefined} selected={skyChoice === c.value} onPress={() => setSky(c.value)} />
+          ))}
+        </ChipRow>
+        <Text variant="caption" tone="textMuted">
+          Live follows the clock. Pick a time of day to keep its sky and colours.
+        </Text>
+      </View>
+
+      {weather === 'live' ? (
+        <Card style={{ paddingVertical: 4 }}>
+          <SwitchRow
+            title="Live weather effects"
+            subtitle="Rain, snow, sunshine, stars, heat or haze across the app when the forecast says so"
+            value={effects}
+            onChange={setEffects}
+          />
+        </Card>
+      ) : null}
+
+      <Card style={{ paddingVertical: 0 }}>
+        <ListRow
+          icon="locate"
+          title={access.data === 'granted' ? 'Using your location' : 'Use my location'}
+          subtitle={locationNote}
+          onPress={access.data === 'granted' || access.data === 'unavailable' ? undefined : () => askLocation.mutate()}
+        />
+      </Card>
+
+      <Text variant="caption" tone="textMuted">
+        Only your rough area (about 1 km) is sent, to Open-Meteo, to get the forecast. If Reduce Motion is on, effects stay still.
+      </Text>
     </Screen>
   );
 }
