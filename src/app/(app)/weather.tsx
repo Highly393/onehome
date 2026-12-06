@@ -140,7 +140,7 @@ export default function WeatherScreen() {
         {w.wind !== null ? <ListRow icon="flag" title="Wind" right={<Text tone="textSecondary">{Math.round(w.wind)} km/h</Text>} /> : null}
       </Card>
 
-      {!fromDevice && process.env.EXPO_OS !== 'web' ? (
+      {!fromDevice ? (
         <Card style={{ paddingVertical: 0 }}>
           <ListRow icon="locate" title="Use my location" subtitle={`Showing ${place}, from your household’s time zone`} onPress={() => local.mutate()} />
         </Card>

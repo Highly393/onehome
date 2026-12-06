@@ -8,9 +8,8 @@ import { useLocationHeartbeat } from '@/features/location/api';
 import { usePushNotifications } from '@/features/notifications/push';
 import { KeyKeeper } from '@/features/security/key-keeper';
 import { syncReminderNotifications } from '@/features/reminders/local-notifications';
-import { useWeather } from '@/features/weather/api';
+import { useAskForLocationOnce, useSkyEffect } from '@/features/weather/use-sky-effect';
 import { WeatherEffects } from '@/features/weather/weather-effects';
-import { weatherEffect } from '@/theme/ambient';
 import { fonts } from '@/theme/fonts';
 import { useAppearance, useTheme } from '@/theme/theme-provider';
 
@@ -27,11 +26,14 @@ function LocationHeartbeat({ householdId, userId }: { householdId: string; userI
   return null;
 }
 
-/** Rain, snow, heat or haze from today's forecast, drawn faintly over every screen. */
+/**
+ * The weather across the whole screen, over every page: live from the forecast,
+ * or the one picked in Appearance. It never takes a tap.
+ */
 function AmbientWeather({ timezone }: { timezone: string | null }) {
-  const { effects, preview } = useAppearance();
-  const weather = useWeather(timezone);
-  const effect = preview ?? (effects ? weatherEffect(weather.data?.weather) : 'none');
+  const { weather } = useAppearance();
+  const effect = useSkyEffect(timezone);
+  useAskForLocationOnce(weather === 'live');
   return <WeatherEffects effect={effect} variant="ambient" />;
 }
 

@@ -1,28 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Location from 'expo-location';
 
-import { cityForZone, forecastUrl, parseForecast, roundCoords, type Coords, type Weather } from './weather';
+import { devicePlace, locationAccess, requestLocationAccess } from './device-location';
+import { cityForZone, forecastUrl, parseForecast, type Weather } from './weather';
 
 export interface WeatherResult {
   weather: Weather;
   place: string;
   fromDevice: boolean;
-}
-
-async function devicePlace(): Promise<(Coords & { place: string }) | null> {
-  if (process.env.EXPO_OS === 'web') return null;
-  const perm = await Location.getForegroundPermissionsAsync();
-  if (perm.status !== 'granted') return null;
-  const pos = (await Location.getLastKnownPositionAsync({ maxAge: 30 * 60_000 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }));
-  const coords = roundCoords(pos.coords);
-  let place = 'Your area';
-  try {
-    const [g] = await Location.reverseGeocodeAsync(coords);
-    place = g?.city || g?.subregion || g?.region || place;
-  } catch {
-    // Keep the generic name.
-  }
-  return { ...coords, place };
 }
 
 /** Today's weather where the phone is, or in the household's home city. */
@@ -46,7 +30,15 @@ export function useWeather(timezone: string | null | undefined) {
 export function useLocalWeather() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () => (await Location.requestForegroundPermissionsAsync()).status === 'granted',
-    onSuccess: (ok) => ok && qc.invalidateQueries({ queryKey: ['weather'] }),
+    mutationFn: requestLocationAccess,
+    onSuccess: (ok) => {
+      qc.invalidateQueries({ queryKey: ['location-access'] });
+      if (ok) qc.invalidateQueries({ queryKey: ['weather'] });
+    },
   });
+}
+
+/** Whether this device lets OneHome use its location for the forecast. */
+export function useLocationAccess() {
+  return useQuery({ queryKey: ['location-access'], queryFn: locationAccess, staleTime: 60_000 });
 }

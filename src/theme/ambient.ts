@@ -16,10 +16,18 @@ export const APPEARANCE_MODES: { value: AppearanceMode; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
-/** Which weather is drawn over the app. */
-export type WeatherEffect = 'none' | 'rain' | 'storm' | 'snow' | 'heat' | 'humid' | 'fog';
+/** Which weather is drawn over the app. "clear" is sunshine by day and stars at night. */
+export type WeatherEffect = 'none' | 'clear' | 'rain' | 'storm' | 'snow' | 'heat' | 'humid' | 'fog';
 
-export const PREVIEW_EFFECTS: { value: WeatherEffect; label: string }[] = [
+/** The weather the person picked: the live forecast, or one they like. */
+export type WeatherChoice = 'live' | WeatherEffect;
+/** The time of day the person picked: the real clock, or a fixed part of the day. */
+export type SkyChoice = 'live' | SkyPhase;
+
+export const WEATHER_CHOICES: { value: WeatherChoice; label: string }[] = [
+  { value: 'live', label: 'Live' },
+  { value: 'clear', label: 'Clear' },
+  { value: 'none', label: 'Cloudy' },
   { value: 'rain', label: 'Rain' },
   { value: 'storm', label: 'Storm' },
   { value: 'snow', label: 'Snow' },
@@ -27,6 +35,27 @@ export const PREVIEW_EFFECTS: { value: WeatherEffect; label: string }[] = [
   { value: 'humid', label: 'Humid' },
   { value: 'fog', label: 'Fog' },
 ];
+
+export const SKY_CHOICES: { value: SkyChoice; label: string }[] = [
+  { value: 'live', label: 'Live' },
+  { value: 'dawn', label: 'Sunrise' },
+  { value: 'day', label: 'Day' },
+  { value: 'dusk', label: 'Sunset' },
+  { value: 'night', label: 'Night' },
+];
+
+export function isWeatherChoice(v: unknown): v is WeatherChoice {
+  return typeof v === 'string' && WEATHER_CHOICES.some((c) => c.value === v);
+}
+export function isSkyChoice(v: unknown): v is SkyChoice {
+  return typeof v === 'string' && SKY_CHOICES.some((c) => c.value === v);
+}
+
+/** What is drawn: the picked weather wins over the forecast; switched off draws nothing. */
+export function resolveEffect(choice: WeatherChoice, enabled: boolean, live: WeatherEffect): WeatherEffect {
+  if (choice !== 'live') return choice;
+  return enabled ? live : 'none';
+}
 
 /** Sky mode is light by day and dark at night. */
 export function schemeFor(mode: AppearanceMode, system: ColorScheme, phase: SkyPhase): ColorScheme {
@@ -82,6 +111,7 @@ export function weatherEffect(w: WeatherNow | null | undefined): WeatherEffect {
   if (code === 45 || code === 48) return 'fog';
   if (w.temp >= 35 || w.feelsLike >= 38) return 'heat';
   if (w.humidity !== null && w.humidity >= 80 && w.temp >= 22) return 'humid';
+  if (code <= 1) return 'clear';
   return 'none';
 }
 

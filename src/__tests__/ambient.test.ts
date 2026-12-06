@@ -1,4 +1,4 @@
-import { ambientColors, schemeFor, seeded, weatherEffect } from '@/theme/ambient';
+import { ambientColors, resolveEffect, schemeFor, seeded, weatherEffect } from '@/theme/ambient';
 import { colors } from '@/theme/tokens';
 
 const w = (code: number, temp = 24, feelsLike = temp, humidity: number | null = 50) => ({ code, temp, feelsLike, humidity });
@@ -32,7 +32,9 @@ describe('ambientColors', () => {
 describe('weatherEffect', () => {
   it('maps WMO codes to an effect', () => {
     expect(weatherEffect(null)).toBe('none');
-    expect(weatherEffect(w(0))).toBe('none');
+    expect(weatherEffect(w(0))).toBe('clear');
+    expect(weatherEffect(w(1))).toBe('clear');
+    expect(weatherEffect(w(3))).toBe('none');
     expect(weatherEffect(w(61))).toBe('rain');
     expect(weatherEffect(w(53))).toBe('rain');
     expect(weatherEffect(w(81))).toBe('rain');
@@ -45,9 +47,19 @@ describe('weatherEffect', () => {
     expect(weatherEffect(w(0, 41))).toBe('heat');
     expect(weatherEffect(w(1, 33, 39))).toBe('heat');
     expect(weatherEffect(w(1, 30, 33, 85))).toBe('humid');
-    expect(weatherEffect(w(1, 15, 15, 90))).toBe('none');
+    expect(weatherEffect(w(1, 15, 15, 90))).toBe('clear');
+    expect(weatherEffect(w(2, 15, 15, 90))).toBe('none');
     // Rain wins over heat.
     expect(weatherEffect(w(63, 36))).toBe('rain');
+  });
+});
+
+describe('resolveEffect', () => {
+  it('a picked weather wins over the forecast, even with live effects off', () => {
+    expect(resolveEffect('snow', true, 'rain')).toBe('snow');
+    expect(resolveEffect('snow', false, 'rain')).toBe('snow');
+    expect(resolveEffect('live', true, 'rain')).toBe('rain');
+    expect(resolveEffect('live', false, 'rain')).toBe('none');
   });
 });
 
