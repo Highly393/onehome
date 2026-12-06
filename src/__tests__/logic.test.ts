@@ -67,6 +67,15 @@ describe('errors', () => {
   it('detects offline', () => {
     expect(toUserMessage(new TypeError('Network request failed'))).toMatch(/offline/);
   });
+  it('explains the sign-up email limit honestly', () => {
+    expect(toUserMessage({ code: 'over_email_send_rate_limit', message: 'email rate limit exceeded', status: 429 })).toMatch(/in an hour/);
+  });
+  it('explains an expired email link', () => {
+    expect(toUserMessage({ code: 'otp_expired', message: 'Email link is invalid or has expired' })).toMatch(/expired or was already used/);
+  });
+  it('explains a blocked sign-in pop-up instead of a generic error', () => {
+    expect(toUserMessage({ code: 'ERR_WEB_BROWSER_BLOCKED', message: 'x'.repeat(200) })).toMatch(/Safari or Chrome/);
+  });
 });
 
 describe('permissions mirror', () => {

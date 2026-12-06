@@ -39,7 +39,7 @@ export default function SignUp() {
   if (confirmSent) {
     return (
       <Screen edgeTop>
-        <ScreenTitle title="Check your inbox" subtitle={`We sent a confirmation link to ${email.trim()}. Open it on this phone to continue.`} />
+        <ScreenTitle title="Check your inbox" subtitle={`We sent a confirmation link to ${email.trim()}. Open it on this phone, then sign in.`} />
         <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
           <Icon name="mail-unread-outline" size={24} color={colors.primary} />
           <Text tone="textSecondary" style={{ flex: 1 }}>
