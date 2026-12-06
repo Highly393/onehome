@@ -10,8 +10,8 @@ import { AppState, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ToastProvider } from '@/components/ui';
-import { exchangeCodeFromUrl } from '@/features/auth/api';
+import { ToastProvider, useToast } from '@/components/ui';
+import { authErrorFromUrl, clearAuthParamsFromAddressBar, exchangeCodeFromUrl } from '@/features/auth/api';
 import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
 import { HouseholdProvider, useHousehold } from '@/features/household/household-provider';
 import { configureNotifications } from '@/features/reminders/local-notifications';
@@ -75,6 +75,7 @@ function RootNavigator() {
   const theme = useTheme();
   const url = Linking.useLinkingURL();
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   // Drop every cached household record as soon as the session ends.
   // Wait until the session check finishes so the offline cache isn't wiped on launch.
@@ -84,9 +85,23 @@ function RootNavigator() {
   }, [initializing, userId, queryClient]);
 
   // Email confirmation / password recovery links carry a PKCE code.
+  // On the web, the address bar is the only place a link's error shows up, so surface it.
   useEffect(() => {
-    if (url && /[?&]code=/.test(url)) exchangeCodeFromUrl(url).catch(() => undefined);
-  }, [url]);
+    if (!url) return;
+    const linkError = authErrorFromUrl(url);
+    if (linkError) {
+      toast.error(linkError);
+      clearAuthParamsFromAddressBar();
+      return;
+    }
+    if (/[?&]code=/.test(url)) {
+      exchangeCodeFromUrl(url).catch(() => {
+        // Usually a confirmation link opened in a different browser (e.g. Gmail opens
+        // Safari, but they signed up inside Instagram). The email is confirmed anyway.
+        if (Platform.OS === 'web') toast.show('Your email is confirmed. Please sign in to continue.', 'info');
+      });
+    }
+  }, [url, toast]);
 
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const ready = (fontsLoaded || !!fontError) && !initializing && (!session || (!profileLoading && !householdsLoading));

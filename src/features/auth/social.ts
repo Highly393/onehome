@@ -49,10 +49,34 @@ export async function signInWithApple(): Promise<void> {
 }
 
 /**
- * Google through Supabase's OAuth flow in a secure in-app browser, finished
- * with the same PKCE code exchange as email links.
+ * True inside the browsers built into Instagram, Facebook, TikTok and similar
+ * apps. Google refuses to sign people in there, and pop-ups are blocked.
+ */
+export function isInAppBrowser(): boolean {
+  if (process.env.EXPO_OS !== 'web' || typeof navigator === 'undefined') return false;
+  return /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat|LinkedInApp|Line\/|; wv\)/i.test(navigator.userAgent);
+}
+
+/**
+ * Google through Supabase's OAuth flow, finished with the same PKCE code
+ * exchange as email links. Native apps use a secure in-app browser; the web
+ * app leaves the page and comes back with ?code=, which the root layout handles.
  */
 export async function signInWithGoogle(): Promise<void> {
+  if (process.env.EXPO_OS === 'web') {
+    if (isInAppBrowser()) {
+      throw new Error('Google sign-in doesn’t work inside this app’s browser. Tap ••• and choose “Open in browser”, then try again.');
+    }
+    // A full-page redirect: pop-ups are blocked on most phones.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } },
+    });
+    if (error) throw error;
+    // The browser is now leaving the page; keep the button busy until it does.
+    await new Promise(() => undefined);
+  }
+
   const redirectTo = Linking.createURL('/');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',

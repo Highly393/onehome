@@ -11,7 +11,11 @@ const AUTH_MESSAGES: Record<string, string> = {
   email_not_confirmed: 'Please confirm your email address first. Check your inbox for the link.',
   user_already_exists: 'An account with this email already exists. Try signing in instead.',
   weak_password: 'Choose a stronger password (at least 8 characters, mixing letters and numbers).',
-  over_email_send_rate_limit: 'Too many emails sent. Please wait a minute and try again.',
+  over_email_send_rate_limit: 'We can’t send any more sign-up emails right now. Please try again in an hour, or continue with Google.',
+  email_address_invalid: 'That email address doesn’t look right. Please check it and try again.',
+  signup_disabled: 'New sign-ups are paused right now. Please try again later.',
+  otp_expired: 'That email link has expired or was already used. Sign in, or ask for a new link.',
+  flow_state_not_found: 'That link was opened in a different browser. Open it in the browser you signed up in, or just sign in.',
   over_request_rate_limit: 'Too many attempts. Please wait a moment and try again.',
   same_password: 'Your new password must be different from the old one.',
 };
@@ -37,6 +41,9 @@ export function toUserMessage(error: unknown): string {
   if (code && AUTH_MESSAGES[code]) return AUTH_MESSAGES[code];
   if (message && /provider is not enabled|unsupported provider/i.test(message)) {
     return 'This sign-in option isn’t switched on yet. Please use email for now.';
+  }
+  if (code === 'ERR_WEB_BROWSER_BLOCKED') {
+    return 'Your browser blocked the sign-in window. Open this page in Safari or Chrome and try again.';
   }
   if (message && /network request failed|fetch failed/i.test(message)) {
     return 'You appear to be offline. Check your connection and try again.';
