@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { keysReady, openJson, sealJson } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
@@ -49,12 +49,62 @@ function useLocationsQuery(householdId: string, refetchInterval?: number) {
 }
 
 export class LocationPermissionDenied extends Error {
-  constructor() {
-    super('Location access is off for OneHome. You can turn it on in Settings.');
+  constructor(message = 'Location access is off for OneHome. You can turn it on in Settings.') {
+    super(message);
   }
 }
 
+const isWeb = Platform.OS === 'web';
+const isAppleBrowser = isWeb && typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+
+/**
+ * In a browser, ask navigator.geolocation directly. expo-location's web
+ * version first queries navigator.permissions, which Safari on iPhone often
+ * reports wrongly or not at all, and its errors are raw browser codes, so
+ * sharing failed on phones with an unhelpful message.
+ */
+function readWebPosition(): Promise<Location.LocationObject> {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      reject(new Error('This browser can’t share your location. Try the OneHome app, or Safari or Chrome.'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) =>
+        resolve({
+          timestamp: p.timestamp,
+          coords: {
+            latitude: p.coords.latitude,
+            longitude: p.coords.longitude,
+            altitude: p.coords.altitude,
+            accuracy: p.coords.accuracy,
+            altitudeAccuracy: p.coords.altitudeAccuracy,
+            heading: p.coords.heading,
+            speed: p.coords.speed,
+          },
+        }),
+      (e) => {
+        if (e.code === e.PERMISSION_DENIED) {
+          reject(
+            new LocationPermissionDenied(
+              isAppleBrowser
+                ? 'Your browser isn’t allowed to share your location. On iPhone: Settings > Privacy & Security > Location Services > Safari Websites > While Using the App, then tap “aA” in the address bar > Website Settings > Location > Allow.'
+                : 'Your browser isn’t allowed to share your location. Click the location or lock icon in the address bar, allow location for this site, then try again.',
+            ),
+          );
+        } else if (e.code === e.TIMEOUT) {
+          reject(new Error('Finding your location took too long. Check that Location Services are on and try again.'));
+        } else {
+          reject(new Error('Your location isn’t available right now. Check that Location Services are on and try again.'));
+        }
+      },
+      { enableHighAccuracy: false, timeout: 20_000, maximumAge: 60_000 },
+    );
+  });
+}
+
 async function readPosition(ask: boolean) {
+  if (isWeb) return readWebPosition();
   const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
   if (perm.status !== 'granted') throw new LocationPermissionDenied();
   return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -64,11 +114,14 @@ const LOCATION_CTX = 'member_locations.sealed';
 
 async function upsertPosition(householdId: string, userId: string, precise: boolean, pos: Location.LocationObject) {
   let place: string | null = null;
-  try {
-    const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-    place = placeLabel(g);
-  } catch {
-    // The place name is a nice-to-have.
+  // Browsers have no place-name lookup; the map still shows the dot.
+  if (!isWeb) {
+    try {
+      const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      place = placeLabel(g);
+    } catch {
+      // The place name is a nice-to-have.
+    }
   }
   unwrap(
     await supabase
@@ -125,6 +178,17 @@ export function useLocationHeartbeat(householdId: string, userId: string) {
       }
     };
     const start = async () => {
+      if (isWeb) {
+        // Never pop up a permission prompt by itself: only refresh once it's allowed.
+        const state = await navigator.permissions?.query({ name: 'geolocation' }).then((p) => p.state).catch(() => 'unknown');
+        if (state === 'denied' || state === 'prompt' || cancelled) return;
+        // Browsers don't keep watching reliably in the background; refresh on
+        // open, when the tab comes back, and every few minutes while it's open.
+        send();
+        const timer = setInterval(() => send(), 120_000);
+        sub = { remove: () => clearInterval(timer) } as Location.LocationSubscription;
+        return;
+      }
       const perm = await Location.getForegroundPermissionsAsync();
       if (perm.status !== 'granted' || cancelled) return;
       send();

@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { File, Paths } from 'expo-file-system';
 
 import { blobBytes, formatFileSize, safeFileName } from '@/features/chat/api';
 import { newFileId } from '@/features/memories/logic';
 import { keysReady, openFile, sealFile } from '@/lib/e2ee/keyring';
+import { cachedFileUri, readPickedBytes } from '@/lib/local-file';
 import type { LibraryItem } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
@@ -79,7 +79,7 @@ export function fileLabel(meta: LibraryFileMeta): string {
 
 /** Reads a picked file, encrypts it on the phone and uploads only ciphertext. */
 export async function uploadLibraryFile(householdId: string, itemId: string, file: PickedFile): Promise<{ path: string; version: number; size: number }> {
-  const plain = await new File(file.uri).bytes();
+  const plain = await readPickedBytes(file.uri);
   if (plain.byteLength > MAX_LIBRARY_FILE_BYTES) throw new Error('That file is too large (15 MB limit).');
   if (plain.byteLength === 0) throw new Error('That file is empty.');
   const sealed = sealFile(plain, householdId);
@@ -118,15 +118,7 @@ export function useLibraryFile(item: Pick<LibraryItem, 'file_path' | 'file_key_v
     gcTime: 30 * 60_000,
     queryFn: async () => {
       const folder = item!.file_path!.replace(/[^A-Za-z0-9.-]/g, '_');
-      const file = new File(Paths.cache, 'library', folder, meta?.name ?? 'file');
-      if (file.exists && (file.size ?? 0) > 0) return file.uri;
-      const plain = await libraryFileBytes(item!);
-      const part = new File(Paths.cache, 'library', folder, `${meta?.name ?? 'file'}.part`);
-      part.create({ intermediates: true, overwrite: true });
-      await part.write(plain);
-      if (file.exists) file.delete();
-      await part.move(file);
-      return file.uri;
+      return cachedFileUri(['library', folder, meta?.name ?? 'file'], () => libraryFileBytes(item!), meta?.mimeType);
     },
   });
 }

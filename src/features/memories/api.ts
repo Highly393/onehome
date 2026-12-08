@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { File, Paths } from 'expo-file-system';
 
 import { keysReady, openFile, openRow, openRows, sealFields, sealFile } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
+import { blobBytes, cachedFileUri, readPickedBytes } from '@/lib/local-file';
 import type { MemoryPhoto } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
@@ -64,7 +64,8 @@ export function useMemory(id: string | null) {
  * Local file URI for a memory photo. The encrypted file is downloaded,
  * decrypted on the phone and kept in the app's cache, so it opens instantly
  * next time. The file is written in full before it's used, so a cut-off
- * download never leaves a broken photo behind.
+ * download never leaves a broken photo behind. On the web the copy is kept
+ * in memory instead.
  */
 export function useMemoryPhoto(photo: Pick<MemoryPhoto, 'path' | 'key_version' | 'household_id'> | null) {
   return useQuery({
@@ -74,26 +75,19 @@ export function useMemoryPhoto(photo: Pick<MemoryPhoto, 'path' | 'key_version' |
     gcTime: 30 * 60_000,
     queryFn: async () => {
       const p = photo!;
-      const file = new File(Paths.cache, `mem-${p.path.replace(/[^A-Za-z0-9.-]/g, '_')}.jpg`);
-      if (file.exists && (file.size ?? 0) > 0) return file.uri;
-      await keysReady(p.household_id);
-      const { data, error } = await supabase.storage.from(MEMORIES_BUCKET).download(p.path);
-      if (error) throw error;
-      const plain = openFile(new Uint8Array(await data.arrayBuffer()), p.key_version, p.household_id);
-      const part = new File(Paths.cache, `${file.name}.part`);
-      if (part.exists) part.delete();
-      part.create();
-      await part.write(plain);
-      if (file.exists) file.delete();
-      await part.move(file);
-      return file.uri;
+      return cachedFileUri([`mem-${p.path.replace(/[^A-Za-z0-9.-]/g, '_')}-v${p.key_version}.jpg`], async () => {
+        await keysReady(p.household_id);
+        const { data, error } = await supabase.storage.from(MEMORIES_BUCKET).download(p.path);
+        if (error) throw error;
+        return openFile(await blobBytes(data), p.key_version, p.household_id);
+      }, 'image/jpeg');
     },
   });
 }
 
 /** Reads a picked photo, encrypts it on the phone and uploads only ciphertext. */
 async function uploadPhoto(householdId: string, memoryId: string, photo: PickedPhoto) {
-  const plain = await new File(photo.uri).bytes();
+  const plain = await readPickedBytes(photo.uri);
   if (plain.byteLength > MAX_PHOTO_BYTES) throw new Error('One of the photos is too large (15 MB limit).');
   const sealed = sealFile(plain, householdId);
   const path = memoryPhotoPath(householdId, memoryId, newFileId());

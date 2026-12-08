@@ -5,6 +5,7 @@ import { File, Paths } from 'expo-file-system';
 
 import { getKeyState, keysReady, openFile, openJson, openRow, openRows, sealFields, sealFile, sealJson } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
+import { blobBytes, cachedFileUri, readPickedBytes } from '@/lib/local-file';
 import type { Json } from '@/lib/database.types';
 import type { Conversation, Message } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -30,6 +31,12 @@ const EXT: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic',
   'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/webm': 'webm',
 };
+
+/** MIME type for a stored attachment, from its extension (the web needs it to show the file). */
+function mediaMime(path: string): string {
+  const ext = path.split('.').pop()?.toLowerCase();
+  return Object.keys(EXT).find((m) => EXT[m] === ext) ?? 'application/octet-stream';
+}
 
 /**
  * Documents people can share in chat, by MIME type. The picker filters to
@@ -137,10 +144,11 @@ export function attachmentPath(conversationId: string, mimeType: string, id: str
   return `${conversationId}/${id}.${ext}`;
 }
 
+export { blobBytes };
+
 /** Encrypts the file on the phone and uploads only ciphertext. Returns the path and key version. */
 async function uploadAttachment(conversationId: string, a: Attachment): Promise<{ path: string; version: number }> {
-  // Read the picked or recorded file straight from disk; fetch(file://) is unreliable on Android.
-  const plain = await new File(a.uri).bytes();
+  const plain = await readPickedBytes(a.uri);
   if (plain.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('That file is too large to send (10 MB limit).');
   const sealed = sealFile(plain);
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -168,35 +176,13 @@ export function useAttachmentUrl(path: string | null, keyVersion?: number | null
         if (error) throw error;
         return data.signedUrl;
       }
-      const file = new File(Paths.cache, `m-${path!.replace(/[^A-Za-z0-9.-]/g, '_')}`);
-      // An empty file is left over from an earlier failed save: fetch it again.
-      if (file.exists && file.size > 0) return file.uri;
-      await keysReady();
-      const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path!);
-      if (error) throw error;
-      const plain = openFile(await blobBytes(data), keyVersion);
-      file.create({ overwrite: true });
-      // write() is async: the image must not load until the bytes are on disk.
-      await file.write(plain);
-      return file.uri;
+      return cachedFileUri([`m-${path!.replace(/[^A-Za-z0-9.-]/g, '_')}`], async () => {
+        await keysReady();
+        const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path!);
+        if (error) throw error;
+        return openFile(await blobBytes(data), keyVersion);
+      }, mediaMime(path!));
     },
-  });
-}
-
-/**
- * Bytes of a Blob. React Native's Blob has no arrayBuffer() (that call threw,
- * so every encrypted photo and voice note failed to open), so this falls
- * back to FileReader, which React Native does support.
- */
-export function blobBytes(blob: Blob): Promise<Uint8Array> {
-  if (typeof (blob as { arrayBuffer?: unknown }).arrayBuffer === 'function') {
-    return blob.arrayBuffer().then((b) => new Uint8Array(b));
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-    reader.onerror = () => reject(reader.error ?? new Error('Couldn’t read the download.'));
-    reader.readAsArrayBuffer(blob);
   });
 }
 

@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 
 const TABLE_KEYS: Record<string, string[]> = {
+  // Someone joined, left or changed role: every member list, picker and count follows.
+  household_members: ['members', 'households', 'rewards'],
   tasks: ['tasks', 'dashboard', 'activity'],
   events: ['events', 'dashboard', 'activity'],
   shopping_items: ['items', 'lists', 'dashboard'],
@@ -13,6 +15,9 @@ const TABLE_KEYS: Record<string, string[]> = {
   meal_votes: ['meal-votes'],
   memories: ['memories'],
   memory_photos: ['memories'],
+  point_entries: ['rewards'],
+  reward_claims: ['rewards'],
+  rewards: ['rewards'],
 };
 
 /**
