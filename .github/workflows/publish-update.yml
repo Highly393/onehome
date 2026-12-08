@@ -1,0 +1,48 @@
+name: Publish update
+
+# Publishes the app's JavaScript to Expo Update on every push to main, so the
+# installed OneHome app (channel "main") and Expo Go pick up the latest code.
+# Runs on GitHub's free minutes, not Expo's CI minutes.
+# Needs a repository secret EXPO_TOKEN (expo.dev > Account settings > Access tokens).
+# Can also be run by hand from the Actions tab.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-update
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check for the Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add an EXPO_TOKEN repository secret (expo.dev > Account settings > Access tokens)."
+            exit 1
+          fi
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Publish to the main channel
+        env:
+          MESSAGE: ${{ github.event.head_commit.message || 'OneHome update' }}
+        run: eas update --channel main --environment preview --message "$(printf '%s' "$MESSAGE" | head -n 1)" --non-interactive

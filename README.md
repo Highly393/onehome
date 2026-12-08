@@ -49,7 +49,7 @@ In the Supabase dashboard, under Authentication > URL configuration, add `onehom
 
 ## Try it on a phone (free)
 
-Every push to `main` publishes an update with the EAS workflow in `.eas/workflows/publish-update.yml`. Install **Expo Go** from the App Store or Play Store, sign in with the Expo account, and open the OneHome update from the project page on expo.dev.
+Every push to `main` publishes an update to the `main` channel with the GitHub Actions workflow in `.github/workflows/publish-update.yml` (needs an `EXPO_TOKEN` repository secret). The installed preview APK picks it up on its next restart or two. Install **Expo Go** from the App Store or Play Store, sign in with the Expo account, and open the OneHome update from the project page on expo.dev.
 
 ## Builds
 
