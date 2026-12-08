@@ -38,7 +38,7 @@ export default function FamilyMapScreen() {
         toast.show(precise ? 'Your family can see where you are' : 'Sharing your rough area');
       },
       onError: (e) => {
-        if (e instanceof LocationPermissionDenied) {
+        if (e instanceof LocationPermissionDenied && Platform.OS !== 'web') {
           Alert.alert('Location is off', e.message, [
             { text: 'Not now', style: 'cancel' },
             { text: 'Open Settings', onPress: () => Linking.openSettings() },

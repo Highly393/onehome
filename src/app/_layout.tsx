@@ -18,12 +18,14 @@ import { configureNotifications } from '@/features/reminders/local-notifications
 import { AppLockProvider } from '@/features/security/app-lock';
 import { installCrashReporting, setCrashScreen } from '@/lib/crash-report';
 import { CACHE_MAX_AGE, CACHE_VERSION, queryPersister, shouldPersist } from '@/lib/query-cache';
+import { installWebAlert } from '@/lib/web-alert';
 import { FONT_FILES } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureNotifications();
 installCrashReporting();
+installWebAlert();
 
 // Refetch when the app returns to the foreground.
 focusManager.setEventListener((handleFocus) => {
