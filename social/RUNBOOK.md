@@ -16,7 +16,7 @@ branch `claude/project-thread-po1fxh` of highly393/onehome
 - Never change account credentials, bio-link security or any security setting.
 - Nothing misleading or off-brand: no fake reviews, no invented user numbers or
   awards, no claims about features OneHome does not have, no medical/financial claims.
-- At most 1 Trial Reel and 1 feed post per day. Never post the same item twice.
+- At most 1 post per day. Never post the same item twice.
 - Do not post the "v2" ad film (Fazil stopped it on 2026-12-09).
 - Anything outside this (brand deals, paid offers, legal/press requests, partnerships,
   account problems) is NOT decided here: write it in the run's final summary under
@@ -24,41 +24,50 @@ branch `claude/project-thread-po1fxh` of highly393/onehome
 
 ## Each run, in order
 
+Known platform limits (checked 2026-12-09): Windsor.ai is on a **Trial** plan, so
+reads only reach the last 30 days and data is cached (no force refresh). Windsor
+cannot read or answer Instagram DMs (no messaging permission). Trial Reels are refused
+until the account has more followers. If Windsor stops working altogether (trial
+ended, sign-in expired), do NOT pay or upgrade: stop and report it under "For Fazil".
+
 1. **Read state.** `get_data` connector `instagram`, fields
-   `media_id, media_caption, timestamp, media_type, media_product_type, media_permalink, media_reach, media_views, media_like_count, media_comments_count, media_saved, media_shares`,
-   `date_preset: last_2years`. An item in the queue counts as posted when the first
-   line of its caption matches the first line of any existing media caption.
+   `media_id, media_caption, timestamp, media_permalink, media_reach, media_views, media_like_count, media_comments_count, media_saved, media_shares, followers_count`,
+   `date_preset: last_30dT`. An item counts as posted when the first line of its
+   caption matches the first line of an existing caption, or it has a `posted` field.
 2. **Reply to comments.** Fields `media_id, comment_id, comment_parent_id, comment_text, comment_username, comment_timestamp`,
-   `date_preset: last_2years` (comment rows are dated by the post's date). For each
-   top-level comment not written by onehome491 and with no reply from onehome491 yet,
-   `reply_to_comment`. Warm, short (1 to 2 sentences), human, answers the actual
-   question, at most one emoji. If they ask when it launches or where to get it, say
-   it's coming soon and to follow for the launch (unless the bio or a newer post
-   gives a real link). Spam, scams or abuse: `hide_comment`, never reply.
-   Never argue. Never promise dates, prices or features.
-3. **Reply to DMs.** Fields `conversation_id, message_id, message_from_id, message_from_username, message_text, message_timestamp, message_to_username`,
-   `date_preset: last_7d`. For each conversation whose latest message is from someone
-   else and is under 24 hours old (Instagram only allows replies inside 24 hours),
-   `reply_to_message` with `recipient_id` = their `message_from_id`. Same tone as
-   comments. Creator or brand collab interest: thank them warmly, say the team will
-   follow up, and list them under "For Fazil". Never agree to payments or terms.
-   Instagram does not let the API start a new DM, so no cold outreach.
-4. **Trial Reel (every day).** Take the first `trial_reels` item not yet posted.
-   `create_video_post` with `video_url`, `caption`, `share_to_feed: false`,
-   `trial_params: {"graduation_strategy": "SS_PERFORMANCE"}`. Skip if one was
-   already posted today (Asia/Dubai).
-5. **Feed post (Mon, Wed, Fri, Asia/Dubai).** Take the first `feed_posts` item not
-   yet posted. `kind: video` → `create_video_post` (`video_url`, `caption`,
-   `share_to_feed: true`). `kind: carousel` → `create_carousel_post` with `image_urls`
-   and `caption`. Skip if a feed post went out today.
-6. **Weekly review (Mondays).** Compare reach, views, saves, shares and comments per
-   post over the last 28 days, plus `followers_count`. Note which features and hooks
-   do best. Lean future fresh content toward the winners.
-7. If a publish fails because a URL can't be fetched, try the next item and report it.
+   `date_preset: last_30dT`. For each top-level comment not written by onehome491
+   with no reply from onehome491 yet, `reply_to_comment`. Warm, short (1 to 2
+   sentences), human, answers the actual question, at most one emoji. Asked when it
+   launches or where to get it: it's coming soon, follow for the launch (unless the
+   bio or a newer post gives a real link). Creator or brand collab interest: thank
+   them, invite them to DM @onehome491, and list them under "For Fazil". Spam, scams
+   or abuse: `hide_comment`, never reply. Never argue, never promise dates, prices
+   or features, never agree to payments or terms.
+3. **DMs.** Try reading `conversation_id, message_from_id, message_from_username, message_text, message_timestamp`
+   (`last_7dT`). If it errors (it did on 2026-12-09), skip. If it works, reply with
+   `reply_to_message` to conversations whose latest message is from someone else and
+   under 24 hours old, same tone and rules as comments. The API cannot start a DM.
+4. **Post today's item.** In `queue.json` `posts`, take the item whose `date` is today
+   (Asia/Dubai); if none, the oldest item dated in the last 3 days that is not posted.
+   Never post more than one queue item per day, never an item dated more than 3 days
+   ago that you can't confirm unposted, never a duplicate.
+   - `kind: video` → `create_video_post` (`video_url`, `caption`, `share_to_feed: true`).
+     For ids starting `trial-`, first try with `share_to_feed: false` and
+     `trial_params: {"graduation_strategy": "SS_PERFORMANCE"}`; if refused for too
+     few followers, post it as a normal Reel.
+   - `kind: carousel` → `create_carousel_post` with `image_urls` and `caption`.
+   - `trial_reels_only` items: post only as Trial Reels, on a day with no queue post,
+     once Trial Reels work. Never as normal Reels (they repeat the v8 film).
+5. **Weekly review (Mondays).** Compare reach, views, saves, shares and comments per
+   post over the last 30 days, plus `followers_count`. Note which features and hooks
+   do best and lean fresh content toward them. Include the numbers in the summary.
+6. If a publish fails because a URL can't be fetched, report it; don't retry more
+   than twice.
 
 ## When the queue runs out: fresh content
 
-Keep about 3 feed posts a week and up to 1 Trial Reel a day, rotating features:
+After the last dated item (2027-01-13), post 3 times a week on Mon, Wed and Fri
+(Asia/Dubai), alternating a carousel and a Reel, rotating features:
 tasks, lists, calendar, meals and family vote, chore rewards, chat with documents,
 snap a document, memories, family map, weather, OneHome AI, encryption and safe phrase.
 
