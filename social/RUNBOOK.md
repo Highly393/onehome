@@ -17,7 +17,7 @@ branch `claude/project-thread-po1fxh` of highly393/onehome
 - Nothing misleading or off-brand: no fake reviews, no invented user numbers or
   awards, no claims about features OneHome does not have, no medical/financial claims.
 - At most 1 post per day. Never post the same item twice.
-- Do not post the "v2" ad film (Fazil stopped it on 2026-12-09).
+- All 7 ad film versions (v2 to v8) are approved: Fazil asked for all of them on 2026-12-09.
 - Anything outside this (brand deals, paid offers, legal/press requests, partnerships,
   account problems) is NOT decided here: write it in the run's final summary under
   "For Fazil" and leave it.
@@ -61,8 +61,6 @@ in the evening run. Either way, never more than one post per day.
      `trial_params: {"graduation_strategy": "SS_PERFORMANCE"}`; if refused for too
      few followers, post it as a normal Reel.
    - `kind: carousel` → `create_carousel_post` with `image_urls` and `caption`.
-   - `trial_reels_only` items: post only as Trial Reels, on a day with no queue post,
-     once Trial Reels work. Never as normal Reels (they repeat the v8 film).
 5. **Weekly review (Mondays).** Compare reach, views, saves, shares and comments per
    post over the last 30 days, plus `followers_count`. Note which features and hooks
    do best and lean fresh content toward them. Include the numbers in the summary.
@@ -71,7 +69,7 @@ in the evening run. Either way, never more than one post per day.
 
 ## When the queue runs out: fresh content
 
-After the last dated item (2027-01-13), post 3 times a week on Mon, Wed and Fri
+After the last dated item (2027-01-11), post 3 times a week on Mon, Wed and Fri
 (Asia/Dubai), alternating a carousel and a Reel, rotating features:
 tasks, lists, calendar, meals and family vote, chore rewards, chat with documents,
 snap a document, memories, family map, weather, OneHome AI, encryption and safe phrase.
