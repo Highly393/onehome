@@ -47,6 +47,11 @@ ended, sign-in expired), do NOT pay or upgrade: stop and report it under "For Fa
    (`last_7dT`). If it errors (it did on 2026-12-09), skip. If it works, reply with
    `reply_to_message` to conversations whose latest message is from someone else and
    under 24 hours old, same tone and rules as comments. The API cannot start a DM.
+**Timing.** Two scheduled runs exist: every day at 7:41 pm Dubai, and Sat/Sun at
+9:41 am Dubai (when UAE families scroll most on weekends). On Sat and Sun, post in
+the morning run; the evening run then only replies to comments. On Mon to Fri, post
+in the evening run. Either way, never more than one post per day.
+
 4. **Post today's item.** In `queue.json` `posts`, take the item whose `date` is today
    (Asia/Dubai); if none, the oldest item dated in the last 3 days that is not posted.
    Never post more than one queue item per day, never an item dated more than 3 days
