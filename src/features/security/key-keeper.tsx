@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/components/brand';
 import { Button, Card, Icon, Text, TextField } from '@/components/ui';
-import { can } from '@/features/household/permissions';
 import { safePhraseProblem, SAFE_PHRASE_MIN_WORDS, setRandomSource } from '@/lib/e2ee/crypto';
 import {
   loadIdentity,
@@ -22,7 +21,6 @@ import {
 import { getKeyState, resetKeys, subscribeKeys, updateKeys } from '@/lib/e2ee/keyring';
 import { lockExistingContent } from '@/lib/e2ee/lock-existing';
 import { toUserMessage as errorMessage } from '@/lib/errors';
-import type { Role } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -39,24 +37,23 @@ const SYNC_EVERY_MS = 5 * 60_000;
 /**
  * Loads this phone's keys, keeps the family key in sync (sharing it with new
  * members, rotating it after someone leaves) and locks older readable data.
- * Shows the unlock screen when needed, asks a grown-up to set the family safe
- * phrase if nobody has yet, and otherwise renders the app.
+ * Never asks for anything up front: the family safe phrase is optional (set
+ * it under Security). A new phone only shows the unlock screen when the
+ * family chose to set a phrase; otherwise it gets a new key and the family's
+ * data arrives as soon as a family member opens OneHome.
  */
 export function KeyKeeper({
   userId,
   householdId,
-  role,
   children,
 }: {
   userId: string;
   householdId: string | null;
-  role: Role | null;
   children: ReactNode;
 }) {
   const qc = useQueryClient();
   const keys = useKeys();
   const locked = useRef(new Set<string>());
-  const [phraseLater, setPhraseLater] = useState<string | null>(null);
 
   // Identity
   useEffect(() => {
@@ -132,15 +129,6 @@ export function KeyKeeper({
 
   if (keys.status === 'needs-restore') return <UnlockScreen userId={userId} />;
   if (keys.status === 'error') return <KeyErrorScreen message={keys.error} userId={userId} />;
-  const needsPhrase =
-    ready && !!householdId && keys.safePhrases.get(householdId) === null && can.setSafePhrase(role) && phraseLater !== householdId;
-  if (needsPhrase) {
-    return (
-      <FullScreen>
-        <SafePhraseForm householdId={householdId} firstTime onDone={() => undefined} onCancel={() => setPhraseLater(householdId)} />
-      </FullScreen>
-    );
-  }
   return <>{children}</>;
 }
 
@@ -158,8 +146,7 @@ function FullScreen({ children }: { children: ReactNode }) {
 }
 
 /**
- * Pick or change the family safe phrase. Shown to grown-ups once when the
- * family has none, and from Security.
+ * Pick or change the optional family safe phrase, from Security.
  */
 export function SafePhraseForm({
   householdId,
@@ -256,12 +243,17 @@ function UnlockScreen({ userId }: { userId: string }) {
 
   useEffect(() => {
     myBackupKind()
-      .then(setKind)
+      .then(async (k) => {
+        // No phrase saved: nothing to type, so carry straight on with a new key.
+        // The family's shared data comes back as soon as a family member opens OneHome.
+        if (k === 'none') await startFresh(userId);
+        else setKind(k);
+      })
       .catch((e) => {
-        setKind('safe-phrase');
+        setKind('none');
         setError(errorMessage(e));
       });
-  }, []);
+  }, [userId]);
 
   const unlock = async () => {
     setBusy('unlock');
@@ -297,7 +289,7 @@ function UnlockScreen({ userId }: { userId: string }) {
         <Text variant="title" align="center">Unlock on this phone</Text>
         <Text tone="textSecondary" align="center">
           {kind === 'none'
-            ? 'Your family’s data is end-to-end encrypted, and no safe phrase has been saved for your account yet.'
+            ? 'Your family’s data is end-to-end encrypted. Couldn’t get it ready on this phone.'
             : isCode
               ? 'Your family’s data is end-to-end encrypted. Enter the recovery key you saved to read it on this phone.'
               : 'Your family’s data is end-to-end encrypted. Enter your family’s safe phrase to read it on this phone.'}
@@ -330,18 +322,18 @@ function UnlockScreen({ userId }: { userId: string }) {
       <Card style={{ gap: 8, marginTop: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Icon name="help-circle-outline" size={20} color={colors.textSecondary} />
-          <Text variant="bodyStrong">{kind === 'none' ? 'Get back in' : isCode ? 'Lost your recovery key?' : 'Forgot the safe phrase?'}</Text>
+          <Text variant="bodyStrong">{kind === 'none' ? 'Get back in' : isCode ? 'Lost your recovery key?' : 'Don’t know the safe phrase?'}</Text>
         </View>
         <Text tone="textSecondary">
           {isCode || kind === 'none'
-            ? 'Start fresh with a new key.'
-            : 'Ask a grown-up in your family: they can see it in OneHome under Security. Or start fresh with a new key.'}{' '}
+            ? 'Continue without it.'
+            : 'Ask a grown-up in your family: they can see it in OneHome under Security. Or continue without it.'}{' '}
           Your family’s shared data comes back as soon as a family member opens OneHome. Your own food profile can’t be recovered.
         </Text>
         {confirmFresh ? (
-          <Button label="Yes, start fresh" variant="danger" onPress={fresh} loading={busy === 'fresh'} disabled={!!busy} />
+          <Button label="Yes, continue without it" variant="danger" onPress={fresh} loading={busy === 'fresh'} disabled={!!busy} />
         ) : (
-          <Button label="Start fresh" variant="secondary" onPress={() => setConfirmFresh(true)} disabled={!!busy} />
+          <Button label="Continue without it" variant="secondary" onPress={() => setConfirmFresh(true)} disabled={!!busy} />
         )}
       </Card>
     </FullScreen>
