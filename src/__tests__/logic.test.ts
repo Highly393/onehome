@@ -195,6 +195,18 @@ describe('security helpers', () => {
   });
 });
 
+describe('swipe up to open', () => {
+  it('opens after a long enough swipe or a quick upward flick', () => {
+    const { shouldOpen, OPEN_AT } = jest.requireActual<typeof import('@/features/security/swipe-to-open')>('@/features/security/swipe-to-open');
+    expect(shouldOpen(-800 * OPEN_AT, 0, 800)).toBe(true);
+    expect(shouldOpen(-800 * OPEN_AT + 1, 0, 800)).toBe(false);
+    expect(shouldOpen(-40, -1500, 800)).toBe(true);
+    expect(shouldOpen(-5, -1500, 800)).toBe(false);
+    expect(shouldOpen(60, 2000, 800)).toBe(false);
+    expect(shouldOpen(-500, 0, 0)).toBe(false);
+  });
+});
+
 describe('chat upgrade helpers', () => {
   const chat = jest.requireActual<typeof import('@/features/chat/api')>('@/features/chat/api');
 

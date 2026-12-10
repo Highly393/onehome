@@ -66,7 +66,7 @@ What your family writes in OneHome is end-to-end encrypted: event, task, list an
 
 To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo, voice note or document (and a document’s size), and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.
 
-Each family picks a safe phrase of a few words that everyone in the family knows. It unlocks your data on a new phone. The phrase is stored encrypted with your family’s key, so we can’t see it or reset it for you. If nobody remembers it, a family member’s phone can share the family’s data with you again, but anything only you could read (your food profile) can’t be recovered.
+You don’t need a password or phrase to open your data. When you sign in on a new phone, a family member’s phone shares the family’s data with it the next time they open OneHome. Anything only you could read (your food profile) starts over on the new phone. If your family wants that kept too, a grown-up can set an optional safe phrase under Security: it is stored encrypted with your family’s key, so we can’t see it or reset it for you, and typing it on a new phone brings everything back.
 
 When someone leaves a household, the family’s key is replaced so they can’t read anything written after they left.
 

@@ -2,6 +2,8 @@
 process.env.EXPO_PUBLIC_SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321';
 process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'test-anon-key';
 
+// Gesture Handler's own native-module stand-in.
+require('react-native-gesture-handler/jestSetup');
 jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
 // Minimal Reanimated stand-in: tests check behaviour, not animation.
 jest.mock('react-native-reanimated', () => {

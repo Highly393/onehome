@@ -103,17 +103,18 @@ export default function SecurityScreen() {
           </Text>
         ) : null}
       </Card>
-      <SectionHeader title="Family safe phrase" />
+      <SectionHeader title="Family safe phrase (optional)" />
       <Card style={{ gap: 8 }}>
         <Text tone="textSecondary">
-          The words your family types to unlock OneHome on a new phone. Every phone in the family uses the same phrase.
+          You don’t need one to use OneHome. Without a phrase, a new phone gets your family’s data as soon as a family member opens
+          OneHome, but your own food profile starts over. With one, typing it on a new phone brings everything back.
         </Text>
         {phrase ? (
           <Text variant="bodyStrong" selectable testID="safe-phrase-value">
             {showPhrase ? `“${phrase}”` : '•••• •••• ••••'}
           </Text>
         ) : (
-          <Text variant="bodyStrong">{phrase === null ? 'Not set yet' : 'Loading…'}</Text>
+          <Text variant="bodyStrong">{phrase === null ? 'Not set' : 'Loading…'}</Text>
         )}
         {phrase ? (
           <Button
@@ -127,13 +128,11 @@ export default function SecurityScreen() {
         {canSetPhrase ? (
           <Button
             label={phrase ? 'Change safe phrase' : 'Set safe phrase'}
-            variant={phrase ? 'secondary' : 'primary'}
+            variant="secondary"
             size="sm"
             onPress={() => setChangingPhrase(true)}
             testID="safe-phrase-change"
           />
-        ) : phrase === null ? (
-          <Text variant="caption" tone="textMuted">Ask a grown-up in your family to set one.</Text>
         ) : null}
       </Card>
 
