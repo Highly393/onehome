@@ -67,6 +67,14 @@ in the evening run. Either way, never more than one post per day.
 6. If a publish fails because a URL can't be fetched, report it; don't retry more
    than twice.
 
+## What the data says so far (2026-12-12)
+
+Short, hook-first Reels win: the 12-second Tasks clip reached 27 accounts (52 views),
+the 55 to 70 second films reached 4 to 22. For fresh content, prefer 7 to 15 second
+Reels with a bold text hook in the first second (see `social/video/hook-*.mp4`, made
+with ffmpeg drawtext, Inter Display Bold, white line plus a #8FC0FF line near the top).
+Re-check this on every Monday review and follow whatever the numbers say.
+
 ## When the queue runs out: fresh content
 
 After the last dated item (2027-01-11), post 3 times a week on Mon, Wed and Fri
