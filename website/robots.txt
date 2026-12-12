@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://onehome-website.vercel.app/sitemap.xml

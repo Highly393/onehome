@@ -1,0 +1,14 @@
+# OneHome website
+
+The marketing site for OneHome. Plain HTML, CSS and JavaScript with no build step.
+
+- `index.html`, `styles.css`, `app.js`: the page
+- `assets/`: screens, film, fonts, icons
+- `vercel.json`: caching, security headers and short links (`/app`, `/android`, `/privacy`)
+
+Preview locally: `python3 -m http.server -d website 8080`.
+
+Deployed as its own Vercel project (`onehome-website`) with the root directory set to `website`.
+
+When the Android APK is published, restore the download button in the "Get" section of `index.html`
+and point `/android` in `vercel.json` at the release asset.
