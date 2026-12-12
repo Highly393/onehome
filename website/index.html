@@ -80,6 +80,7 @@
         <figure class="phone">
           <img id="heroScreen" src="/assets/screens/home.webp" alt="OneHome home screen: a greeting, the family card with tasks and shopping counts, the next appointment and the meal planner." width="540" height="1169" fetchpriority="high">
         </figure>
+        <div class="shadow3d" aria-hidden="true"></div>
         <div class="float f1" aria-hidden="true"><span class="av av-l">L</span><div><b>Layla</b><small>finished Tidy your room</small></div><em>+20 ★</em></div>
         <div class="float f2" aria-hidden="true"><span class="av av-o">O</span><div><b>Omar</b><small>voted yes to biryani</small></div></div>
       </div>
@@ -206,7 +207,7 @@
       </div>
       <p class="fine">Effects stay still if your device asks for reduced motion, in the app and here.</p>
     </div>
-    <div class="wx-card sky" id="wxCard">
+    <div class="wx-card sky" id="wxCard" data-tilt data-tilt-max="7">
       <canvas class="stars" aria-hidden="true"></canvas>
       <canvas class="fx" id="fx" aria-hidden="true"></canvas>
       <div class="wx-card-in">
@@ -262,7 +263,7 @@
       </ul>
       <a class="link" href="https://onehome-family.vercel.app/privacy" rel="noopener">Read the privacy policy</a>
     </div>
-    <div class="cipher" aria-labelledby="cipherLabel">
+    <div class="cipher" data-tilt data-tilt-max="5" aria-labelledby="cipherLabel">
       <label id="cipherLabel" for="cipherIn">Write a message to the family</label>
       <input id="cipherIn" type="text" maxlength="80" value="Pick up Adam at 4, then pizza?" autocomplete="off">
       <p class="cipher-cap">What our server receives</p>
@@ -275,21 +276,22 @@
 <!-- Get it -->
 <section class="get" id="get" aria-labelledby="getTitle">
   <div class="wrap">
+    <div class="logo3d" id="logo3d" aria-hidden="true"><div class="logo3d-in" id="logo3dIn"></div><div class="logo3d-shadow"></div></div>
     <h2 id="getTitle" class="dot">Bring everyone home.</h2>
     <p class="sub">Free. One person sets up the home and invites the rest with a link or a code.</p>
     <div class="get-grid">
-      <article class="get-item get-web">
+      <article class="get-item get-web" data-tilt>
         <h3>In your browser</h3>
         <p>Works on any computer, tablet or phone. On iPhone, tap Share then Add to Home Screen to keep it like an app.</p>
         <a class="btn btn-ink" href="https://onehome-family.vercel.app" rel="noopener">Open the web app</a>
         <img class="qr" src="/assets/qr-web.svg" alt="QR code for the OneHome web app" width="120" height="120" loading="lazy">
       </article>
-      <article class="get-item get-android">
+      <article class="get-item get-android" data-tilt>
         <h3>On Android</h3>
         <p>The Android app is almost ready to download from this page. Until then, open the web app in Chrome and tap Install app to put it on your home screen.</p>
         <span class="btn btn-ink is-soon" aria-disabled="true">Android download coming soon</span>
       </article>
-      <article class="get-item get-ios">
+      <article class="get-item get-ios" data-tilt>
         <h3>On iPhone</h3>
         <p>The App Store version is on its way. Until then, the web app has everything the family needs.</p>
         <a class="btn btn-ghost" href="https://onehome-family.vercel.app" rel="noopener">Use the web app on iPhone</a>
