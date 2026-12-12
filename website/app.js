@@ -278,5 +278,111 @@
   cin.addEventListener('input', encrypt);
   encrypt();
 
+  /* ---------- 3D ---------- */
+  const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  // Pointer tilt with glare on cards
+  if (!reduce) $$('[data-tilt]').forEach(el => {
+    const max = +el.dataset.tiltMax || 9;
+    el.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      const r = el.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+      el.classList.add('tilting');
+      el.style.setProperty('--ty', ((px - 0.5) * 2 * max).toFixed(2) + 'deg');
+      el.style.setProperty('--tx', ((0.5 - py) * 2 * max).toFixed(2) + 'deg');
+      el.style.setProperty('--gx', (px * 100).toFixed(1) + '%');
+      el.style.setProperty('--gy', (py * 100).toFixed(1) + '%');
+    });
+    el.addEventListener('pointerleave', () => {
+      el.classList.remove('tilting');
+      el.style.setProperty('--tx', '0deg'); el.style.setProperty('--ty', '0deg');
+    });
+  });
+
+  // Hero phone: follows the pointer, sways on its own otherwise
+  const hp = $('.hero .phone');
+  let mx = 0, my = 0, hx = 0, hy = 0, heroVisible = true, t0 = performance.now();
+  if (fine) addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, { passive: true });
+  new IntersectionObserver(es => { heroVisible = es[0].isIntersecting; if (heroVisible) requestAnimationFrame(heroLoop); }).observe(hero);
+  function heroLoop(now) {
+    if (!heroVisible || reduce) return;
+    const t = (now - t0) / 1000;
+    const idleY = Math.sin(t * 0.6) * 6, idleX = Math.cos(t * 0.45) * 3;
+    const sp = Math.min(Math.max(scrollY / innerHeight - 1, 0), 1);
+    const ty = -14 + idleY + mx * 26 + sp * 18, tx = 6 + idleX - my * 16 - sp * 6;
+    hy += (ty - hy) * 0.08; hx += (tx - hx) * 0.08;
+    hp.style.setProperty('--ry', hy.toFixed(2) + 'deg');
+    hp.style.setProperty('--rx', hx.toFixed(2) + 'deg');
+    hp.style.setProperty('--gx', (50 + hy * 2.2).toFixed(1) + '%');
+    hp.style.setProperty('--gy', (25 - hx * 2.4).toFixed(1) + '%');
+    requestAnimationFrame(heroLoop);
+  }
+  hy = -14; hx = 6;
+  if (reduce) { hp.style.setProperty('--ry', '-8deg'); hp.style.setProperty('--rx', '4deg'); } else requestAnimationFrame(heroLoop);
+
+  // Lock screen orb leans toward the pointer
+  const orb = $('.orb');
+  if (fine && !reduce) lock.addEventListener('pointermove', e => {
+    const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
+    orb.style.transform = `rotateY(${(x * 36).toFixed(1)}deg) rotateX(${(-y * 36).toFixed(1)}deg)`;
+  });
+
+  // Film rises into place: tipped back and small, then flat as it reaches the middle
+  const filmFrame = $('#filmFrame');
+  function filmDepth() {
+    if (reduce) return;
+    const r = filmFrame.getBoundingClientRect();
+    const p = clamp((r.top - innerHeight * 0.12) / (innerHeight * 0.8), 0, 1);
+    filmFrame.style.setProperty('--fp', p.toFixed(3));
+  }
+
+  // Day stage phone turns slowly as you scroll between moments
+  const stagePhone = $('.phone-stage');
+  function stageTurn() {
+    if (reduce || !wide.matches) return;
+    const mid = innerHeight / 2;
+    let best = 0, bd = 1e9;
+    moments.forEach((m, i) => { const r = m.getBoundingClientRect(); const d = (r.top + r.height / 2) - mid; if (Math.abs(d) < Math.abs(bd)) { bd = d; best = i; } });
+    const k = clamp(bd / (innerHeight * 0.6), -1, 1);
+    stagePhone.style.setProperty('--dy', (k * -26).toFixed(2) + 'deg');
+    stagePhone.style.setProperty('--dx', (Math.abs(k) * 5).toFixed(2) + 'deg');
+  }
+
+  // Extruded logo: stacked slices give it real thickness
+  const l3 = $('#logo3dIn');
+  if (l3) {
+    const N = 16;
+    for (let i = 0; i < N; i++) {
+      const im = new Image(); im.src = '/assets/mark-ink-lg.webp'; im.alt = ''; im.width = 480; im.height = 395; im.loading = 'lazy';
+      const z = (i - N / 2) * 2.2;
+      im.style.transform = `translateZ(${z}px)`;
+      if (i < N - 1) im.style.filter = `brightness(${(0.55 + i / N * 0.35).toFixed(2)}) saturate(1.1)`;
+      l3.appendChild(im);
+    }
+    let lx = 8, ly = -20, lmx = 0, lmy = 0, lvis = false;
+    if (fine) addEventListener('pointermove', e => { lmx = e.clientX / innerWidth - 0.5; lmy = e.clientY / innerHeight - 0.5; }, { passive: true });
+    new IntersectionObserver(es => { lvis = es[0].isIntersecting; if (lvis) requestAnimationFrame(logoLoop); }).observe($('#logo3d'));
+    function logoLoop(now) {
+      if (!lvis) return;
+      const t = now / 1000;
+      const ty = reduce ? -18 : Math.sin(t * 0.8) * 28 + lmx * 50, tx = reduce ? 8 : 8 + Math.cos(t * 0.6) * 6 - lmy * 24;
+      ly += (ty - ly) * 0.07; lx += (tx - lx) * 0.07;
+      l3.style.setProperty('--ly', ly.toFixed(2) + 'deg'); l3.style.setProperty('--lx', lx.toFixed(2) + 'deg');
+      if (!reduce) requestAnimationFrame(logoLoop);
+    }
+  }
+
+  // Feature phones shift with the pointer
+  const shots = $('.more-shots');
+  if (fine && !reduce) $('.more').addEventListener('pointermove', e => {
+    const r = shots.getBoundingClientRect();
+    shots.style.setProperty('--mx', clamp((e.clientX - r.left) / r.width - 0.5, -1, 1).toFixed(2));
+    shots.style.setProperty('--my', clamp((e.clientY - r.top) / r.height - 0.5, -1, 1).toFixed(2));
+  });
+
+  addEventListener('scroll', () => { filmDepth(); stageTurn(); }, { passive: true });
+  filmDepth(); stageTurn();
   onScroll();
 })();
