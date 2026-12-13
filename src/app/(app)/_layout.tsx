@@ -98,6 +98,7 @@ export default function AppLayout() {
         <Stack.Screen name="rewards/index" options={{ title: 'Rewards' }} />
         <Stack.Screen name="rewards/edit" options={{ title: 'Reward', presentation: 'modal' }} />
         <Stack.Screen name="rewards/give" options={{ title: 'Give points', presentation: 'modal' }} />
+        <Stack.Screen name="hub" options={{ headerShown: false, title: 'Family Hub' }} />
         <Stack.Screen name="assistant" options={{ title: 'OneHome AI' }} />
         <Stack.Screen name="scan" options={{ title: 'Snap a document', presentation: 'modal' }} />
       </Stack>

@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Alert, View } from 'react-native';
+import { Alert, Platform, View } from 'react-native';
 
 import { TabScreen } from '@/components/tab-screen';
 import { Avatar, Card, Divider, Icon, ListRow, Text } from '@/components/ui';
@@ -14,6 +14,8 @@ import { useTheme } from '@/theme/theme-provider';
 import { pastel, tileColors } from '@/theme/tokens';
 
 const INSET = 42;
+/** Phone-only features (push, camera, biometrics) are left out of the web app. */
+const NATIVE = Platform.OS !== 'web';
 
 export default function MoreScreen() {
   const { colors } = useTheme();
@@ -55,6 +57,8 @@ export default function MoreScreen() {
 
       <GroupLabel>Family</GroupLabel>
       <Card style={{ paddingVertical: 0 }}>
+        <ListRow icon="tv" tile={tileColors.indigo} title="Family Hub" subtitle="A wall screen for a TV or tablet: the day, chores, dinner and stars" onPress={() => router.push('/hub')} />
+        <Divider inset={INSET} />
         <ListRow icon="chatbubbles" tile={tileColors.teal} title="Chat" subtitle="Family and private messages" onPress={() => router.push('/chat')} right={badge(unreadChats)} />
         <Divider inset={INSET} />
         <ListRow icon="location" tile={tileColors.blue} title="Family map" subtitle="See who’s where, only if they share" onPress={() => router.push('/family-map')} />
@@ -87,9 +91,13 @@ export default function MoreScreen() {
         <Divider inset={INSET} />
         <ListRow icon="notifications" tile={tileColors.pink} title="Notifications" onPress={() => router.push('/notifications')} right={badge(counts.data?.unread_notifications)} />
         <Divider inset={INSET} />
-        <ListRow icon="scan" tile={tileColors.purple} title="Snap a document" subtitle="Letters and bills into dates and to-dos, read on your phone" onPress={() => router.push('/scan')} />
-        <Divider inset={INSET} />
-        <ListRow icon="sparkles" tile={tileColors.purple} title="OneHome AI" subtitle="Type or say what you need · works on your phone" onPress={() => router.push('/assistant')} />
+        {NATIVE ? (
+          <>
+            <ListRow icon="scan" tile={tileColors.purple} title="Snap a document" subtitle="Letters and bills into dates and to-dos, read on your phone" onPress={() => router.push('/scan')} />
+            <Divider inset={INSET} />
+          </>
+        ) : null}
+        <ListRow icon="sparkles" tile={tileColors.purple} title="OneHome AI" subtitle={NATIVE ? 'Type or say what you need · works on your phone' : 'Type what you need and OneHome does it'} onPress={() => router.push('/assistant')} />
       </Card>
 
       <GroupLabel>Household</GroupLabel>
@@ -117,8 +125,12 @@ export default function MoreScreen() {
       <Card style={{ paddingVertical: 0 }}>
         <ListRow icon="color-palette" tile={tileColors.indigo} title="Appearance" subtitle="Sky colours, dark mode and weather effects" onPress={() => router.push('/appearance')} />
         <Divider inset={INSET} />
-        <ListRow icon="options" tile={tileColors.red} title="Notification preferences" onPress={() => router.push('/preferences')} />
-        <Divider inset={INSET} />
+        {NATIVE ? (
+          <>
+            <ListRow icon="options" tile={tileColors.red} title="Notification preferences" onPress={() => router.push('/preferences')} />
+            <Divider inset={INSET} />
+          </>
+        ) : null}
         <ListRow icon="lock-closed" tile={tileColors.blue} title="Security & privacy" subtitle="App lock, your data, delete account" onPress={() => router.push('/security')} />
         <Divider inset={INSET} />
         <ListRow icon="log-out-outline" title="Sign out" destructive onPress={confirmSignOut} />

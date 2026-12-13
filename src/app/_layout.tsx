@@ -149,6 +149,7 @@ function RootNavigator() {
         <Stack.Protected guard={signedIn && !recovering && !needsOnboarding}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
+        <Stack.Screen name="demo" options={{ headerShown: false }} />
         <Stack.Screen name="privacy" options={{ presentation: 'modal', headerShown: true, title: 'Privacy policy' }} />
         <Stack.Protected guard={signedIn && !recovering}>
           <Stack.Screen name="join" options={{ presentation: 'modal', headerShown: true, title: 'Join a household' }} />
