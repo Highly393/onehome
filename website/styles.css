@@ -303,3 +303,13 @@ h1,h2,h3,p{margin:0}
   *,*::before,*::after{animation:none!important;transition:none!important}
   html{scroll-behavior:auto}
 }
+
+/* Family Hub section */
+.wall{padding:120px 0;text-align:center}
+.wall h2{font-size:clamp(40px,5vw,76px);margin:0 auto;max-width:14ch}
+.wall .sub{max-width:62ch;margin:18px auto 40px}
+.wall-frame{margin:0 auto 36px;max-width:1040px;border-radius:22px;padding:10px;background:#111;box-shadow:0 40px 90px -30px rgba(0,0,0,.5);transform-style:preserve-3d}
+.wall-frame img{display:block;width:100%;height:auto;border-radius:14px}
+.wall .hero-cta{justify-content:center;display:flex;gap:14px;flex-wrap:wrap}
+.wall-note{margin:26px auto 0;max-width:60ch;font-size:14px;opacity:.7}
+.wall .eyebrow{font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin:0 0 14px}

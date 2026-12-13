@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert, Platform, Share } from 'react-native';
 
 import { Button, Card, Divider, ListRow, Screen, SectionHeader, SwitchRow, Text, useToast } from '@/components/ui';
 import { signOutEverywhere } from '@/features/auth/api';
@@ -136,6 +136,8 @@ export default function SecurityScreen() {
         ) : null}
       </Card>
 
+      {Platform.OS !== 'web' ? (
+        <>
       <SectionHeader title="On this device" />
       <Card style={{ paddingVertical: spacing.xs }}>
         <SwitchRow
@@ -147,6 +149,8 @@ export default function SecurityScreen() {
           }}
         />
       </Card>
+        </>
+      ) : null}
       <Card style={{ paddingVertical: spacing.xs }}>
         <ListRow
           icon="phone-portrait-outline"
