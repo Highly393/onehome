@@ -26,6 +26,19 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="progress" id="progress" aria-hidden="true"><i></i></div>
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="loader-in">
+    <img src="/assets/mark-white.png" alt="" width="72" height="59">
+    <p class="loader-word">One<b>Home</b></p>
+    <p class="loader-count dot"><span id="loaderCount">0</span>%</p>
+  </div>
+  <div class="loader-line"><i id="loaderLine"></i></div>
+</div>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="egg" id="egg" role="status" aria-live="polite"></div>
+<div class="wipe" id="wipe" aria-hidden="true"><img src="/assets/mark-white.png" alt="" width="120" height="99"><span id="wipeLabel"></span></div>
 
 <!-- Lock screen: the first thing you see, like the app -->
 <div class="lock" id="lock" aria-label="Welcome">
@@ -51,10 +64,11 @@
     <img src="/assets/mark-ink.webp" alt="" width="30" height="25">
     <span>One<b>Home</b></span>
   </a>
-  <nav aria-label="Main">
+  <nav aria-label="Main" id="navLinks"><span class="nav-ink" aria-hidden="true"></span>
     <a href="#day">Features</a>
+    <a href="#devices">Devices</a>
     <a href="#hub">Wall screen</a>
-    <a href="#film">Film</a>
+    <a href="#soon">Coming soon</a>
     <a href="#privacy">Privacy</a>
     <a href="#get">Download</a>
   </nav>
@@ -67,9 +81,11 @@
 <div class="opening" id="top">
   <section class="hero sky" id="hero">
     <canvas class="stars" aria-hidden="true"></canvas>
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="hero-grid">
       <div class="hero-copy">
-        <h1 class="dot">One family.<br>One home.</h1>
+        <a class="soon-pill" href="#soon"><i aria-hidden="true"></i>Android app coming soon</a>
+        <h1 class="dot hero-title"><span class="ln"><span>One family.</span></span><span class="ln"><span>One home.</span></span></h1>
         <p class="lede">Calendar, chores, meals, chat and memories for everyone under your roof. Private by design, and free.</p>
         <div class="cta">
           <a class="btn btn-ink" href="https://onehome-family.vercel.app" rel="noopener">Open the web app</a>
@@ -89,6 +105,26 @@
   </section>
 </div>
 
+<!-- Step inside: a doorway that opens into the film -->
+<section class="portal" id="portal" aria-labelledby="portalTitle">
+  <div class="portal-pin">
+    <p class="portal-kicker">Your family, in one place</p>
+    <h2 id="portalTitle" class="portal-title dot"><span class="pw">Step</span> <span class="pw">inside</span><br><span class="pw">your</span> <span class="pw">home.</span></h2>
+    <div class="portal-door" id="portalDoor">
+      <div class="room sky" id="room">
+        <canvas class="stars" aria-hidden="true"></canvas>
+        <figure class="fl fl1" style="--sp:1.3;--rz:-8deg"><img src="/assets/screens/calendar.webp" alt="" width="540" height="1169" loading="lazy"></figure>
+        <figure class="fl fl2" style="--sp:.8;--rz:5deg"><img src="/assets/screens/tasks.webp" alt="" width="540" height="1169" loading="lazy"></figure>
+        <figure class="fl fl3" style="--sp:1;--rz:0deg"><img src="/assets/screens/home.webp" alt="" width="540" height="1169" loading="lazy"></figure>
+        <figure class="fl fl4" style="--sp:.9;--rz:-4deg"><img src="/assets/screens/votes.webp" alt="" width="540" height="1169" loading="lazy"></figure>
+        <figure class="fl fl5" style="--sp:1.4;--rz:7deg"><img src="/assets/screens/memories.webp" alt="" width="540" height="1169" loading="lazy"></figure>
+        <p class="room-line">Calendar, chores, dinner, lists and memories. <b>One place for everyone.</b></p>
+      </div>
+      <p class="portal-cue">Keep scrolling<span aria-hidden="true">↓</span></p>
+    </div>
+  </div>
+</section>
+
 <!-- Film -->
 <section class="film" id="film" aria-labelledby="filmTitle">
   <div class="wrap">
@@ -103,12 +139,21 @@
         <span>Play film</span>
       </button>
     </div>
+    <p class="film-ratio" aria-hidden="true"><span id="filmRatio">2.39 : 1</span><span>OneHome · 0:30</span></p>
   </div>
 </section>
 
+
+<!-- Feature ticker -->
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track" id="tickerTrack">
+    <span>Shared calendar</span><i></i><span>Chores with stars</span><i></i><span>Meal votes</span><i></i><span>One shopping list</span><i></i><span>Family chat</span><i></i><span>Family map</span><i></i><span>Memories</span><i></i><span>End-to-end encrypted</span><i></i><span>Works offline</span><i></i><span>Free</span><i></i>
+  </div>
+</div>
+
 <!-- A day with OneHome: scrolling moves the clock and the sky -->
 <section class="day" id="day" aria-labelledby="dayTitle">
-  <div class="day-sky sky" id="daySky"><canvas class="stars" aria-hidden="true"></canvas></div>
+  <div class="day-sky" id="daySky"><div class="day-sky-in sky"><canvas class="stars" aria-hidden="true"></canvas></div></div>
   <div class="day-head wrap">
     <h2 id="dayTitle" class="dot">A day at home.</h2>
     <p class="sub">Scroll from breakfast to bedtime and watch what OneHome takes off your plate.</p>
@@ -126,63 +171,101 @@
         <time>06:45</time>
         <h3>Wake up to the day ahead.</h3>
         <p>A one-line brief of today: who's doing what, what's next and whether to take an umbrella. Swipe up and the whole family's day is there.</p>
-        <img class="m-shot" src="/assets/screens/home.webp" alt="Home screen with today's brief" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/home.webp" alt="Home screen with today's brief" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="07:30" data-h="7.5" data-screen="calendar">
         <time>07:30</time>
         <h3>The school run, sorted.</h3>
         <p>One calendar for appointments, birthdays and pick-ups. Month, week or agenda view, with repeats that look after themselves.</p>
-        <img class="m-shot" src="/assets/screens/calendar.webp" alt="Shared family calendar" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/calendar.webp" alt="Shared family calendar" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="08:10" data-h="8.2" data-screen="snap">
         <time>08:10</time>
         <h3>That letter in the school bag.</h3>
         <p>Snap a school letter, bill or invitation. OneHome reads it on your phone, finds the dates and amounts, and suggests the events and to-dos to add.</p>
-        <img class="m-shot" src="/assets/screens/snap.webp" alt="A school letter turned into suggested calendar events" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/snap.webp" alt="A school letter turned into suggested calendar events" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="16:00" data-h="16" data-screen="tasks">
         <time>16:00</time>
         <h3>Chores that pay in stars.</h3>
         <p>Put points on a chore. When a child finishes it, a parent gives the OK and the stars count toward a reward you picked together.</p>
-        <img class="m-shot" src="/assets/screens/tasks.webp" alt="Task list with star points on chores" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/tasks.webp" alt="Task list with star points on chores" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="17:15" data-h="17.25" data-screen="rewards">
         <time>17:15</time>
         <h3>Thirty minutes of screen time, earned.</h3>
         <p>Kids see their points, what's waiting for a parent and how close they are to the next reward. Parents approve, send back or add a bonus.</p>
-        <img class="m-shot" src="/assets/screens/rewards.webp" alt="Rewards screen with points and rewards to claim" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/rewards.webp" alt="Rewards screen with points and rewards to claim" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="18:00" data-h="18" data-screen="votes">
         <time>18:00</time>
         <h3>What's for dinner? Put it to a vote.</h3>
         <p>Everyone suggests dishes and votes, kids included. When most of the family says yes, it goes into the week's plan, fitted to everyone's diet and allergies.</p>
-        <img class="m-shot" src="/assets/screens/votes.webp" alt="Meal plan with family votes" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/votes.webp" alt="Meal plan with family votes" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="18:30" data-h="18.5" data-screen="shop">
         <time>18:30</time>
         <h3>The week's food, one list.</h3>
         <p>The meal plan becomes a merged shopping list. Whoever is at the shop ticks things off and everyone sees it at once.</p>
-        <img class="m-shot" src="/assets/screens/shop.webp" alt="Shopping list built from the meal plan" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/shop.webp" alt="Shopping list built from the meal plan" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="19:10" data-h="19.15" data-screen="map">
         <time>19:10</time>
         <h3>Where is everyone?</h3>
         <p>Family members who choose to share show up on the map, exact or approximate. It only updates while the app is open and keeps no history.</p>
-        <img class="m-shot" src="/assets/screens/map.webp" alt="Family map with members nearby" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/map.webp" alt="Family map with members nearby" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="21:00" data-h="21" data-screen="memories-dark">
         <time>21:00</time>
         <h3>Keep the good bits.</h3>
         <p>A shared album for trips, birthdays and days out, with an "On this day" look back. Photos are encrypted before they leave the phone.</p>
-        <img class="m-shot" src="/assets/screens/memories-dark.webp" alt="Family memories album" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/memories-dark.webp" alt="Family memories album" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="22:30" data-h="22.5" data-screen="home-dark">
         <time>22:30</time>
         <h3>Lights out.</h3>
         <p>OneHome follows the sky outside: warm at sunrise, bright by day, rosy at sunset and dark at night. Tomorrow is already planned.</p>
-        <img class="m-shot" src="/assets/screens/home-dark.webp" alt="Home screen at night" loading="lazy" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/home-dark.webp" alt="Home screen at night" decoding="async" width="540" height="1169">
       </li>
     </ol>
+  </div>
+</section>
+
+<!-- Every screen -->
+<section class="devices" id="devices" aria-labelledby="devTitle">
+  <div class="wrap">
+    <p class="eyebrow" data-reveal>Phone, tablet, computer</p>
+    <h2 id="devTitle" class="dot">One home. Every screen.</h2>
+    <p class="sub" data-reveal>The same family, the same lists and the same day, on whatever is closest. Change something on the phone and the tablet in the hallway shows it a moment later.</p>
+    <div class="dev-tabs" role="tablist" aria-label="Choose a device" data-reveal>
+      <span class="dev-ink" aria-hidden="true"></span>
+      <button type="button" role="tab" id="tab-phone" aria-selected="true" aria-controls="devStage" data-dev="phone">Phone</button>
+      <button type="button" role="tab" id="tab-tablet" aria-selected="false" aria-controls="devStage" data-dev="tablet" tabindex="-1">Tablet</button>
+      <button type="button" role="tab" id="tab-desktop" aria-selected="false" aria-controls="devStage" data-dev="desktop" tabindex="-1">Computer and TV</button>
+    </div>
+    <div class="dev-stage" id="devStage" role="tabpanel" aria-labelledby="tab-phone" data-dev="phone" data-reveal="scale">
+      <div class="device">
+        <div class="device-screen">
+          <img class="on" data-for="phone" src="/assets/screens/home.webp" alt="OneHome on a phone: the home screen with today's brief, the family card and the next appointment" width="540" height="1169" loading="lazy">
+          <img data-for="tablet" src="/assets/devices/tablet.webp" alt="OneHome on a tablet: the Family Hub with the clock, weather, today's agenda and the chore board" width="1180" height="820" loading="lazy">
+          <img data-for="desktop" src="/assets/devices/desktop.webp" alt="OneHome on a computer screen: the Family Hub at night with rain, agenda, chores and star leaderboard" width="1440" height="900" loading="lazy">
+          <span class="device-glare" aria-hidden="true"></span>
+        </div>
+        <i class="device-cam" aria-hidden="true"></i>
+      </div>
+      <div class="device-base" aria-hidden="true"><i></i></div>
+      <div class="device-shadow" aria-hidden="true"></div>
+    </div>
+    <div class="dev-copy" aria-live="polite">
+      <div class="dev-say on" data-for="phone"><h3>In your pocket</h3><p>The whole app on your phone: calendar, chores, meal votes, lists, chat, the map and memories. It opens instantly and works without signal.</p></div>
+      <div class="dev-say" data-for="tablet"><h3>On the kitchen counter</h3><p>Prop a tablet in the hallway or kitchen and open the Family Hub. Everyone sees today's plan, the chore board and dinner at a glance.</p></div>
+      <div class="dev-say" data-for="desktop"><h3>On the big screen</h3><p>Plan the week in any browser, or put the hub on the TV. It updates by itself and keeps the screen awake.</p></div>
+    </div>
+    <ul class="dev-facts" data-stagger>
+      <li data-reveal><b class="dot" data-count="1">1</b><span>family, kept in step on every device</span></li>
+      <li data-reveal><b class="dot" data-count="3">3</b><span>kinds of screen: phone, tablet and computer</span></li>
+      <li data-reveal><b class="dot" data-count="0">0</b><span>things to install on a computer or TV</span></li>
+    </ul>
   </div>
 </section>
 
@@ -266,6 +349,22 @@
   </div>
 </section>
 
+<!-- Set up in a minute -->
+<section class="steps" id="steps" aria-labelledby="stepsTitle">
+  <div class="wrap">
+    <div class="steps-head">
+      <p class="eyebrow" data-reveal>Set up in a minute</p>
+      <h2 id="stepsTitle" class="dot">From one phone to the whole house.</h2>
+    </div>
+    <ol class="steps-list" data-stagger>
+      <li data-reveal><span class="steps-n dot">01</span><i class="steps-line" aria-hidden="true"></i><h3>Create your home</h3><p>Sign up with your email and give your home a name. It takes less time than making a cup of tea.</p></li>
+      <li data-reveal><span class="steps-n dot">02</span><i class="steps-line" aria-hidden="true"></i><h3>Invite the family</h3><p>Send a link or share a short code. Everyone joins with their own account.</p></li>
+      <li data-reveal><span class="steps-n dot">03</span><i class="steps-line" aria-hidden="true"></i><h3>Give everyone a role</h3><p>Owner, adult, teen, child or helper. Each person sees what fits them.</p></li>
+      <li data-reveal><span class="steps-n dot">04</span><i class="steps-line" aria-hidden="true"></i><h3>Run the house together</h3><p>Calendar, chores, dinner votes and lists, all in step on every phone.</p></li>
+    </ol>
+  </div>
+</section>
+
 <!-- Privacy -->
 <section class="privacy" id="privacy" aria-labelledby="privTitle">
   <div class="wrap priv-grid">
@@ -287,6 +386,43 @@
       <p class="cipher-cap">What our server receives</p>
       <output id="cipherOut" class="cipher-out" for="cipherIn" aria-live="off">…</output>
       <p class="fine">Encrypted right here in your browser with a fresh key each time you type. OneHome uses XChaCha20-Poly1305 on the phone.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Coming soon -->
+<section class="soon" id="soon" aria-labelledby="soonTitle">
+  <div class="soon-led" aria-hidden="true"><div class="soon-led-track" id="soonLed"></div></div>
+  <div class="wrap">
+    <p class="eyebrow" data-reveal>On the way</p>
+    <h2 id="soonTitle" class="dot">Coming soon.</h2>
+    <p class="sub" data-reveal>OneHome already works in any browser. Here's what we're getting ready next.</p>
+    <div class="soon-grid" data-stagger>
+      <article class="soon-card" data-reveal data-tilt data-tilt-max="6">
+        <span class="soon-tag"><i></i>In testing</span>
+        <svg class="soon-ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="4" width="24" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 38h8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+        <h3>The Android app</h3>
+        <p>Download it straight from this page and install it on any Android phone. Until then, the web app installs from Chrome in one tap.</p>
+        <div class="soon-bar" aria-hidden="true"><i style="--to:.85"></i></div>
+      </article>
+      <article class="soon-card" data-reveal data-tilt data-tilt-max="6">
+        <span class="soon-tag"><i></i>On its way</span>
+        <svg class="soon-ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="7" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="36" r="2" fill="currentColor"/></svg>
+        <h3>iPhone and iPad on the App Store</h3>
+        <p>OneHome as a native app for iPhone and iPad, with Face ID lock and notifications. Use the web app on iPhone in the meantime.</p>
+        <div class="soon-bar" aria-hidden="true"><i style="--to:.6"></i></div>
+      </article>
+      <article class="soon-card" data-reveal data-tilt data-tilt-max="6">
+        <span class="soon-tag"><i></i>Almost there</span>
+        <svg class="soon-ic" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="18" r="8" fill="none" stroke="currentColor" stroke-width="3"/><path d="M9 42c2-8 8-12 15-12s13 4 15 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+        <h3>Sign in with Google or Apple</h3>
+        <p>Skip the password. The buttons are built and waiting to be switched on.</p>
+        <div class="soon-bar" aria-hidden="true"><i style="--to:.92"></i></div>
+      </article>
+    </div>
+    <div class="soon-cta" data-reveal>
+      <a class="btn btn-light" href="https://www.instagram.com/onehome491/" rel="noopener">Follow on Instagram for the launch</a>
+      <a class="btn btn-ghost-dark" href="https://onehome-family.vercel.app" rel="noopener">Use the web app today</a>
     </div>
   </div>
 </section>
@@ -346,7 +482,7 @@
       <a href="https://onehome-family.vercel.app/privacy" rel="noopener">Privacy</a>
       <a href="https://www.instagram.com/onehome491/" rel="noopener">Instagram</a>
     </nav>
-    <p class="copy">© 2026 OneHome</p>
+    <p class="copy">© 2026 OneHome · <span class="foot-clock" id="footClock"></span></p>
   </div>
 </footer>
 

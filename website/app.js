@@ -83,9 +83,13 @@
   $('#heroNote').textContent = `It's ${pod} where you are, so this page is too. The app does the same.`;
   $('#lockGreet').textContent = pod === 'night' ? 'Good night' : pod === 'sunrise' || pod === 'morning' ? 'Good morning' : pod === 'afternoon' ? 'Good afternoon' : 'Good evening';
 
+  let firstTick = true;
   const tick = () => {
     const d = new Date();
-    $('#lockTime').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    if (firstTick && !reduce) $('#lockTime').innerHTML = [...t].map((c, i) => `<span class="dg" style="--i:${i}">${c}</span>`).join('');
+    else $('#lockTime').textContent = t;
+    firstTick = false;
     $('#lockDate').textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   };
   tick(); setInterval(tick, 10000);
@@ -304,6 +308,7 @@
   // Hero phone: follows the pointer, sways on its own otherwise
   const hp = $('.hero .phone');
   let mx = 0, my = 0, hx = 0, hy = 0, heroVisible = true, t0 = performance.now();
+  let spin = 0, spinDrag = false;
   if (fine) addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, { passive: true });
   new IntersectionObserver(es => { heroVisible = es[0].isIntersecting; if (heroVisible) requestAnimationFrame(heroLoop); }).observe(hero);
   function heroLoop(now) {
@@ -311,8 +316,9 @@
     const t = (now - t0) / 1000;
     const idleY = Math.sin(t * 0.6) * 6, idleX = Math.cos(t * 0.45) * 3;
     const sp = Math.min(Math.max(scrollY / innerHeight - 1, 0), 1);
-    const ty = -14 + idleY + mx * 26 + sp * 18, tx = 6 + idleX - my * 16 - sp * 6;
-    hy += (ty - hy) * 0.08; hx += (tx - hx) * 0.08;
+    if (!spinDrag) spin += (0 - spin) * 0.05;
+    const ty = -14 + idleY + mx * 26 + sp * 18 + spin, tx = 6 + idleX - my * 16 - sp * 6;
+    hy += (ty - hy) * (spinDrag ? 0.35 : 0.08); hx += (tx - hx) * 0.08;
     hp.style.setProperty('--ry', hy.toFixed(2) + 'deg');
     hp.style.setProperty('--rx', hx.toFixed(2) + 'deg');
     hp.style.setProperty('--gx', (50 + hy * 2.2).toFixed(1) + '%');
@@ -336,6 +342,7 @@
     const r = filmFrame.getBoundingClientRect();
     const p = clamp((r.top - innerHeight * 0.12) / (innerHeight * 0.8), 0, 1);
     filmFrame.style.setProperty('--fp', p.toFixed(3));
+    const fr = $('#filmRatio'); if (fr) fr.textContent = p > 0.5 ? '2.39 : 1' : p > 0.08 ? '1.90 : 1' : '1.78 : 1';
   }
 
   // Day stage phone turns slowly as you scroll between moments
@@ -384,5 +391,442 @@
 
   addEventListener('scroll', () => { filmDepth(); stageTurn(); }, { passive: true });
   filmDepth(); stageTurn();
+
+  /* ================= Motion system ================= */
+  const root = document.documentElement;
+
+  // Scroll progress
+  const bar = $('#progress');
+  // Hero entrance once the lock lifts
+  const heroEl = $('#hero');
+  const enterHero = () => heroEl.classList.add('enter');
+  if (root.classList.contains('no-lock') || reduce) enterHero();
+
+  // Reveal on scroll, with stagger inside lists
+  const autoReveal = [
+    ['.film .sub', ''], ['.wall .sub', ''], ['.wall .eyebrow', ''], ['.wall-frame', 'scale'], ['.wall .hero-cta', ''], ['.wall-note', ''],
+    ['.weather .sub', ''], ['.chips', ''], ['.wx-card', 'right'], ['.weather .fine', ''],
+    ['.more-shots', 'left'], ['.feats > div', ''], ['.privacy .sub', ''], ['.priv-list li', 'left'], ['.privacy .link', ''], ['.cipher', 'right'],
+    ['.get .sub', ''], ['.get-item', 'scale'], ['.faq-list details', ''], ['.foot-grid', 'blur'], ['.logo3d', 'scale'], ['.day-head .sub', ''], ['.film-frame', 'blur'],
+  ];
+  autoReveal.forEach(([sel, kind]) => $$(sel).forEach(el => { if (!el.hasAttribute('data-reveal')) el.setAttribute('data-reveal', kind); }));
+  $$('[data-reveal]').forEach(el => {
+    const sibs = [...el.parentElement.children].filter(c => c.hasAttribute('data-reveal'));
+    if (sibs.length > 1) el.style.setProperty('--i', String(Math.min(sibs.indexOf(el), 6)));
+  });
+
+  // Dot-matrix headlines light up letter by letter
+  $$('h2.dot:not(.portal-title)').forEach(h2 => {
+    const text = h2.textContent.trim();
+    h2.setAttribute('aria-label', text);
+    let n = 0;
+    const words = text.split(/\s+/).map(w => `<span class="w">${[...w].map(c => { const d = n++ * 26 + Math.round(Math.random() * 140); return `<span class="ch" style="--d:${d}ms">${c.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`; }).join('')}</span>`);
+    h2.innerHTML = `<span aria-hidden="true">${words.join(' ')}</span>`;
+    h2.classList.add('split');
+  });
+
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in');
+    io.unobserve(e.target);
+  }), { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+  if (reduce) $$('[data-reveal], .split').forEach(el => el.classList.add('in'));
+  else $$('[data-reveal], .split').forEach(el => io.observe(el));
+
+  // Nav: sliding ink under the section you're reading
+  const navLinks = $$('#navLinks a'), ink = $('.nav-ink');
+  const sections = navLinks.map(a => $(a.getAttribute('href'))).filter(Boolean);
+  function moveInk(a) {
+    navLinks.forEach(l => l.classList.toggle('active', l === a));
+    if (!a) { ink.classList.remove('on'); return; }
+    ink.classList.add('on');
+    ink.style.width = (a.offsetWidth + 22) + 'px';
+    ink.style.transform = `translateX(${a.offsetLeft - 11}px)`;
+  }
+  function activeSection() {
+    const mid = innerHeight * 0.4;
+    let hit = null;
+    sections.forEach((sec, i) => { const r = sec.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) hit = navLinks[i]; });
+    moveInk(hit);
+  }
+
+  // Dark sections open out from a rounded card (pointer devices only, see CSS)
+  const curtains = fine && !reduce ? $$('.film, .privacy, .soon') : [];
+  curtains.forEach(el => el.setAttribute('data-curtain', ''));
+  function curtainsUpdate() {
+    curtains.forEach(el => {
+      const r = el.getBoundingClientRect();
+      const c = clamp((r.top - innerHeight * 0.1) / (innerHeight * 0.75), 0, 1);
+      el.style.setProperty('--c', c.toFixed(3));
+    });
+  }
+
+  // Spotlight follows the pointer on dark sections
+  if (fine && !reduce) $$('.film, .privacy, .soon').forEach(el => el.addEventListener('pointermove', e => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--sx', (e.clientX - r.left) + 'px');
+    el.style.setProperty('--sy', (e.clientY - r.top) + 'px');
+  }));
+
+  // Magnetic buttons
+  if (fine && !reduce) $$('.btn').forEach(b => {
+    b.addEventListener('pointermove', e => {
+      const r = b.getBoundingClientRect();
+      b.style.setProperty('--bx', ((e.clientX - r.left - r.width / 2) * 0.18).toFixed(1) + 'px');
+      b.style.setProperty('--by', ((e.clientY - r.top - r.height / 2) * 0.3).toFixed(1) + 'px');
+    });
+    b.addEventListener('pointerleave', () => { b.style.setProperty('--bx', '0px'); b.style.setProperty('--by', '0px'); });
+  });
+
+  // Ticker: drifts on its own, leans and speeds up with your scroll
+  const track = $('#tickerTrack');
+  if (track) {
+    track.innerHTML += track.innerHTML;
+    let x = 0, vel = 0, lastY = scrollY, tvis = false, sk = 0;
+    new IntersectionObserver(es => { tvis = es[0].isIntersecting; if (tvis && !reduce) requestAnimationFrame(tickLoop); }).observe(track);
+    function tickLoop() {
+      if (!tvis) return;
+      const dy = scrollY - lastY; lastY = scrollY;
+      vel += (dy - vel) * 0.1;
+      x -= 0.6 + Math.abs(vel) * 0.35;
+      const half = track.scrollWidth / 2;
+      if (-x >= half) x += half;
+      sk += (clamp(vel * -0.25, -10, 10) - sk) * 0.12;
+      track.style.setProperty('--tx', x.toFixed(1) + 'px');
+      track.style.setProperty('--sk', sk.toFixed(2) + 'deg');
+      requestAnimationFrame(tickLoop);
+    }
+  }
+
+  // FAQ opens and closes smoothly
+  if (!reduce) $$('.faq-list details').forEach(d => {
+    const sum = $('summary', d), body = $('p', d);
+    sum.addEventListener('click', e => {
+      e.preventDefault();
+      if (d.open) {
+        const a = body.animate([{ height: body.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        a.onfinish = () => { d.open = false; };
+      } else {
+        d.open = true;
+        body.animate([{ height: '0px', opacity: 0 }, { height: body.offsetHeight + 'px', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+    });
+  });
+
+  // Weather: a circular wipe from the chip you pressed
+  if (document.startViewTransition && !reduce) {
+    $$('[data-tod], [data-fx]').forEach(b => b.addEventListener('click', e => {
+      e.stopImmediatePropagation();
+      const r = card.getBoundingClientRect(), br = b.getBoundingClientRect();
+      root.style.setProperty('--vx', (br.left + br.width / 2 - r.left) + 'px');
+      root.style.setProperty('--vy', (br.top + br.height / 2 - r.top) + 'px');
+      document.startViewTransition(() => { if (b.dataset.tod) setTod(+b.dataset.tod); else setFx(b.dataset.fx); });
+    }, true));
+  }
+
+  /* ---------- Devices: one frame that morphs between screens ---------- */
+  const stage = $('#devStage');
+  if (stage) {
+    const tabs = $$('.dev-tabs [role=tab]'), dink = $('.dev-ink');
+    const order = tabs.map(t => t.dataset.dev);
+    let cur = 'phone', auto = true, timer = 0, dvis = false;
+    const placeInk = t => { dink.style.width = t.offsetWidth + 'px'; dink.style.transform = `translateX(${t.offsetLeft}px)`; };
+    function show(dev, focus) {
+      if (dev === cur) return;
+      cur = dev;
+      stage.dataset.dev = dev;
+      tabs.forEach(t => { const on = t.dataset.dev === dev; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on) { placeInk(t); stage.setAttribute('aria-labelledby', t.id); if (focus) t.focus(); } });
+      $$('.device-screen img', stage).forEach(i => i.classList.toggle('on', i.dataset.for === dev));
+      $$('.dev-say').forEach(d => d.classList.toggle('on', d.dataset.for === dev));
+      stage.classList.remove('swap'); void stage.offsetWidth; stage.classList.add('swap');
+    }
+    const stopAuto = () => { auto = false; clearInterval(timer); };
+    tabs.forEach(t => t.addEventListener('click', () => { stopAuto(); show(t.dataset.dev); }));
+    $('.dev-tabs').addEventListener('keydown', e => {
+      const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!k) return;
+      e.preventDefault(); stopAuto();
+      show(order[(order.indexOf(cur) + k + order.length) % order.length], true);
+    });
+    requestAnimationFrame(() => placeInk(tabs[0]));
+    addEventListener('resize', () => placeInk(tabs.find(t => t.dataset.dev === cur)));
+    // Preload the other screens once the section is near
+    new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { $$('.device-screen img', stage).forEach(i => { i.loading = 'eager'; }); o.disconnect(); } }, { rootMargin: '600px' }).observe(stage);
+    new IntersectionObserver(es => {
+      dvis = es[0].isIntersecting;
+      clearInterval(timer);
+      if (dvis && auto && !reduce) timer = setInterval(() => show(order[(order.indexOf(cur) + 1) % order.length]), 3800);
+    }, { threshold: 0.25 }).observe(stage);
+    // Gentle tilt toward the pointer
+    const dev = $('.device', stage);
+    if (fine && !reduce) {
+      stage.addEventListener('pointermove', e => {
+        const r = stage.getBoundingClientRect();
+        dev.style.setProperty('--dry', (((e.clientX - r.left) / r.width - 0.5) * 12).toFixed(2) + 'deg');
+        dev.style.setProperty('--drx', ((0.5 - (e.clientY - r.top) / r.height) * 8).toFixed(2) + 'deg');
+      });
+      stage.addEventListener('pointerleave', () => { dev.style.setProperty('--dry', '0deg'); dev.style.setProperty('--drx', '0deg'); });
+    }
+  }
+
+  /* ---------- Coming soon: an LED sign ---------- */
+  const led = $('#soonLed');
+  if (led) {
+    const msg = 'COMING SOON  \u2022  ANDROID  \u2022  IPHONE AND IPAD  \u2022  ';
+    const make = () => {
+      const fs = 14, cell = innerWidth < 560 ? 4 : 6;
+      const off = document.createElement('canvas'), oc = off.getContext('2d');
+      oc.font = `700 ${fs}px Poppins, sans-serif`;
+      const w = Math.ceil(oc.measureText(msg).width), hgt = fs + 4;
+      off.width = w; off.height = hgt;
+      oc.font = `700 ${fs}px Poppins, sans-serif`; oc.fillStyle = '#fff'; oc.textBaseline = 'top';
+      oc.fillText(msg, 0, 1);
+      const px = oc.getImageData(0, 0, w, hgt).data;
+      const cv = document.createElement('canvas'), dpr = Math.min(devicePixelRatio || 1, 2);
+      cv.width = w * cell * dpr; cv.height = hgt * cell * dpr;
+      cv.style.width = w * cell + 'px'; cv.style.height = hgt * cell + 'px';
+      const c = cv.getContext('2d'); c.scale(dpr, dpr);
+      for (let y = 0; y < hgt; y++) for (let x = 0; x < w; x++) {
+        const a = px[(y * w + x) * 4 + 3] / 255;
+        c.fillStyle = a > 0.45 ? '#9DBBFF' : 'rgba(157,187,255,.08)';
+        c.beginPath(); c.arc(x * cell + cell / 2, y * cell + cell / 2, cell * 0.36, 0, Math.PI * 2); c.fill();
+      }
+      return cv;
+    };
+    const build = () => { led.innerHTML = ''; const a = make(); led.append(a, a.cloneNode()); const ctx = led.lastChild.getContext('2d'); ctx.drawImage(a, 0, 0); };
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(build);
+    let lw = innerWidth; addEventListener('resize', () => { if ((lw < 560) !== (innerWidth < 560)) { lw = innerWidth; build(); } });
+  }
+
+  /* ---------- One scroll handler for the motion bits ---------- */
+  let mTick = false;
+  function motionScroll() {
+    mTick = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.setProperty('--p', (max > 0 ? scrollY / max : 0).toFixed(4));
+    if (!heroEl.classList.contains('enter') && scrollY / innerHeight > 0.5) enterHero();
+    activeSection();
+    curtainsUpdate();
+  }
+  addEventListener('scroll', () => { if (!mTick) { mTick = true; requestAnimationFrame(motionScroll); } }, { passive: true });
+  addEventListener('resize', motionScroll);
+  motionScroll();
+
+
+  /* ---------- Opening loader ---------- */
+  const loader = $('#loader');
+  const finishLoad = () => { root.classList.add('loaded'); if (loader) { loader.classList.add('done'); setTimeout(() => loader.classList.add('gone'), 1100); } };
+  if (!loader || reduce || root.classList.contains('no-lock')) { if (loader) loader.classList.add('gone'); root.classList.add('loaded'); }
+  else {
+    const cnt = $('#loaderCount'), line = $('#loaderLine'), start = performance.now();
+    let ready = false, shown = 0;
+    Promise.all([document.fonts ? document.fonts.ready : 0, new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true }))]).then(() => { ready = true; });
+    setTimeout(() => { ready = true; }, 3500);
+    (function step(now) {
+      const t = now - start;
+      const target = ready ? 100 : Math.min(90, t / 12);
+      shown += (Math.max(target, Math.min(100, t / 11)) - shown) * 0.12;
+      if (ready && t > 1000 && shown > 99.4) shown = 100;
+      cnt.textContent = String(Math.round(shown));
+      line.style.transform = `scaleX(${(shown / 100).toFixed(3)})`;
+      if (shown >= 100) setTimeout(finishLoad, 180); else requestAnimationFrame(step);
+    })(start);
+  }
+
+  /* ---------- Cursor follower ---------- */
+  const cur = $('#cursor');
+  if (cur && fine && !reduce) {
+    let tx = -50, ty = -50;
+    addEventListener('pointermove', e => {
+      tx = e.clientX; ty = e.clientY;
+      cur.style.setProperty('--cx', tx + 'px'); cur.style.setProperty('--cy', ty + 'px');
+      cur.classList.add('on');
+      cur.classList.toggle('big', !!e.target.closest('a, button, [data-tilt], .phone, summary, input'));
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => cur.classList.remove('on'));
+  }
+
+  /* ---------- Sliding-label buttons ---------- */
+  const arrow = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12L12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $$('.btn').forEach(b => {
+    if (b.classList.contains('is-soon') || b.querySelector('.bl')) return;
+    const label = b.textContent.trim();
+    if (!label) return;
+    b.setAttribute('aria-label', b.getAttribute('aria-label') || label);
+    b.innerHTML = `<span class="bl" aria-hidden="true"><span>${label}</span><span>${label}</span></span>`;
+    if (/btn-(ink|light|primary)/.test(b.className) && !b.classList.contains('btn-sm')) b.insertAdjacentHTML('beforeend', `<i class="ba" aria-hidden="true">${arrow}${arrow}</i>`);
+  });
+
+  /* ---------- Hero phone: thickness, a back, and drag to spin ---------- */
+  if (!reduce) {
+    for (let i = 1; i <= 14; i++) { const e = document.createElement('i'); e.className = 'phone-edge'; e.style.transform = `translateZ(${-i}px)`; hp.prepend(e); }
+    hp.insertAdjacentHTML('beforeend', '<div class="phone-back" aria-hidden="true"><i></i><img src="/assets/mark-white.png" alt="" width="120" height="99"><span>OneHome</span></div>');
+    if (fine) $('.hero-phone').insertAdjacentHTML('beforeend', '<p class="hero-spin" aria-hidden="true">Drag the phone to spin it</p>');
+    let lastX = 0;
+    hp.addEventListener('pointerdown', e => { spinDrag = true; lastX = e.clientX; hp.classList.add('dragging'); hp.setPointerCapture(e.pointerId); });
+    hp.addEventListener('pointermove', e => { if (!spinDrag) return; spin = clamp(spin + (e.clientX - lastX) * 0.7, -200, 200); lastX = e.clientX; });
+    const endSpin = () => { spinDrag = false; hp.classList.remove('dragging'); };
+    hp.addEventListener('pointerup', endSpin); hp.addEventListener('pointercancel', endSpin);
+    hp.addEventListener('dragstart', e => e.preventDefault());
+  }
+
+  /* ---------- Step inside: the doorway opens as you scroll ---------- */
+  const portal = $('#portal'), words = $$('.portal-title .pw');
+  if ($('#room')) paintSky($('#room'), h);
+  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function portalUpdate() {
+    if (!portal || reduce) return;
+    const r = portal.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    const q = clamp(1 - r.top / innerHeight, 0, 1);
+    words.forEach((w, i) => w.style.setProperty('--w', clamp(q * 1.8 - i * 0.18, 0, 1).toFixed(3)));
+    const p = clamp(-r.top / (r.height - innerHeight), 0, 1);
+    const e = ease(clamp((p - 0.08) / 0.78, 0, 1));
+    const narrow = innerWidth < 700;
+    const s = portal.style;
+    s.setProperty('--p', e.toFixed(4));
+    s.setProperty('--dt', ((narrow ? 56 : 58) * (1 - e)).toFixed(2));
+    s.setProperty('--db', (6 * (1 - e)).toFixed(2));
+    s.setProperty('--dx', ((narrow ? 30 : 40) * (1 - e)).toFixed(2));
+    s.setProperty('--dr', (300 * (1 - e)).toFixed(1));
+    s.setProperty('--dr2', (18 * (1 - e)).toFixed(1));
+  }
+  addEventListener('scroll', portalUpdate, { passive: true });
+  addEventListener('resize', portalUpdate);
+  portalUpdate();
+
+
+  /* ---------- Everything else: sideways cards ---------- */
+  const more = $('.more'), feats = $('.more .feats');
+  const sideways = matchMedia('(min-width: 981px) and (min-height: 680px)');
+  function moreUpdate() {
+    if (!more || reduce) return;
+    if (!sideways.matches) { feats.style.setProperty('--hx', '0px'); return; }
+    const r = more.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    const p = clamp(-r.top / (r.height - innerHeight), 0, 1);
+    const travel = Math.max(0, feats.scrollWidth - feats.parentElement.clientWidth);
+    feats.style.setProperty('--hx', (-travel * ease(p)).toFixed(1) + 'px');
+  }
+  addEventListener('scroll', moreUpdate, { passive: true });
+  addEventListener('resize', moreUpdate);
+  moreUpdate();
+
+
+  /* ---------- Small things, for people who look closely ---------- */
+  const egg = $('#egg');
+  let eggT = 0;
+  function toast(html) { egg.innerHTML = html; egg.classList.add('show'); clearTimeout(eggT); eggT = setTimeout(() => egg.classList.remove('show'), 4200); }
+  function starShower(n = 36) {
+    if (reduce) return;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('span'); s.className = 'star-fall'; s.textContent = '★'; s.setAttribute('aria-hidden', 'true');
+      s.style.left = Math.random() * 100 + 'vw'; s.style.fontSize = 14 + Math.random() * 20 + 'px';
+      s.style.animationDuration = 2.2 + Math.random() * 2.4 + 's'; s.style.animationDelay = Math.random() * 0.8 + 's';
+      document.body.appendChild(s); setTimeout(() => s.remove(), 6000);
+    }
+  }
+  // 1. The Konami code pays out in stars, like a finished chore
+  const code = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
+  let ci = 0;
+  // 2. Typing "home" anywhere turns the lights on
+  let typed = '';
+  addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase();
+    ci = k === code[ci] ? ci + 1 : (k === code[0] ? 1 : 0);
+    if (ci === code.length) { ci = 0; starShower(60); toast('<span class="av av-l">L</span><span>Layla approved it. <b>+50 ★</b> for finding the secret.</span>'); }
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    typed = (typed + k).slice(-4);
+    if (typed === 'home') { starShower(18); toast('<span class="av av-s">S</span><span>Welcome home. <b>Dinner is at 7.</b></span>'); }
+  });
+  // 3. Tap the lock-screen clock five times: a whole day passes in six seconds
+  let taps = 0, tapT = 0;
+  $('#lockTime').addEventListener('click', () => {
+    taps++; clearTimeout(tapT); tapT = setTimeout(() => { taps = 0; }, 1200);
+    if (taps < 5 || reduce) return;
+    taps = 0;
+    const t0 = performance.now(), from = nowHour();
+    toast('<span class="av av-o">O</span><span>A whole day, in <b>six seconds</b>.</span>');
+    (function lapse(now) {
+      const k = Math.min((now - t0) / 6000, 1), hr = from + k * 24;
+      paintSky(lock, hr); paintSky(hero, hr);
+      const H = Math.floor(hr % 24), M = Math.floor((hr % 1) * 60);
+      $('#lockTime').textContent = `${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`;
+      if (k < 1) requestAnimationFrame(lapse); else { paintSky(lock, nowHour()); paintSky(hero, nowHour()); tick(); }
+    })(t0);
+  });
+  // 4. Leave the tab and it asks you to come back
+  const baseTitle = document.title;
+  document.addEventListener('visibilitychange', () => { document.title = document.hidden ? 'Come home soon · OneHome' : baseTitle; });
+  // 5. The footer knows how long until bedtime
+  const fc = $('#footClock');
+  const bed = () => {
+    const d = new Date(), mins = (21 * 60 + 30) - (d.getHours() * 60 + d.getMinutes());
+    if (mins > 0 && d.getHours() >= 6) fc.innerHTML = `<b>${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m</b> until the kids' bedtime`;
+    else fc.innerHTML = '<b>Lights out.</b> Sleep well';
+  };
+  if (fc) { bed(); setInterval(bed, 30000); }
+  // 6. A note for the people who open the console
+  console.log('%c\u2302 OneHome', 'font:700 28px Poppins,sans-serif;color:#3B7BF6');
+  console.log('%cBuilt for every family under one roof. Curious? Try the Konami code, type "home", or tap the lock-screen clock five times.', 'font:14px Poppins,sans-serif;color:#4A5063');
+
+
+  /* ---------- High-end motion ---------- */
+  // Inertial scrolling for mouse wheels on desktop (trackpads and touch keep their own feel)
+  if (fine && !reduce) {
+    let target = scrollY, cur = scrollY, running = false, lastWheel = 0;
+    root.classList.add('lenis');
+    const maxY = () => document.documentElement.scrollHeight - innerHeight;
+    function run() {
+      cur += (target - cur) * 0.1;
+      if (Math.abs(target - cur) < 0.4) { cur = target; running = false; }
+      window.scrollTo(0, cur);
+      if (running) requestAnimationFrame(run);
+    }
+    addEventListener('wheel', e => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      // Small, frequent deltas come from trackpads: leave those native
+      const now = performance.now(), mouse = e.deltaMode === 1 || Math.abs(e.deltaY) >= 50;
+      if (!mouse && !running) return;
+      if (e.target.closest && e.target.closest('input, textarea, select')) return;
+      e.preventDefault();
+      if (!running) { target = scrollY; cur = scrollY; }
+      const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+      target = clamp(target + d, 0, maxY());
+      lastWheel = now;
+      if (!running) { running = true; requestAnimationFrame(run); }
+    }, { passive: false });
+    addEventListener('scroll', () => { if (!running) { target = scrollY; cur = scrollY; } }, { passive: true });
+    addEventListener('keydown', () => { running = false; });
+    addEventListener('pointerdown', () => { running = false; });
+  }
+
+  // Depth in the hero, pictures drifting inside frames
+  const wallImg = $('.wall-frame img');
+  function depth() {
+    if (reduce) return;
+    const r = heroEl.getBoundingClientRect();
+    const hp = clamp(-r.top / innerHeight, 0, 1);
+    heroEl.style.setProperty('--hp', root.classList.contains('no-lock') || innerWidth <= 980 ? hp.toFixed(3) : clamp((scrollY / innerHeight - 1) * 1, 0, 1).toFixed(3));
+    if (wallImg) { const w = wallImg.parentElement.getBoundingClientRect(); if (w.bottom > 0 && w.top < innerHeight) wallImg.style.setProperty('--ip', (((w.top + w.height / 2) - innerHeight / 2) * -0.06).toFixed(1) + 'px'); }
+  }
+  addEventListener('scroll', depth, { passive: true }); depth();
+
+  // A curtain between sections when you jump from the menu
+  const wipe = $('#wipe'), wipeLabel = $('#wipeLabel');
+  if (!reduce) $$('#navLinks a, .soon-pill, .cta a[href^="#"], .hero-cta a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+    const id = a.getAttribute('href'); const t = id && id.startsWith('#') && $(id);
+    if (!t) return;
+    e.preventDefault();
+    wipeLabel.textContent = a.textContent.trim();
+    wipe.classList.remove('out'); wipe.classList.add('in');
+    setTimeout(() => {
+      const y = t.getBoundingClientRect().top + scrollY - (id === '#day' ? 0 : 70);
+      window.scrollTo({ top: y, behavior: 'instant' });
+      history.replaceState(null, '', id);
+      setTimeout(() => { wipe.classList.add('out'); wipe.classList.remove('in'); }, 260);
+    }, 600);
+  }));
+
   onScroll();
 })();
