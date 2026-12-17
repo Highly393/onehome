@@ -60,11 +60,11 @@
    "date": "2026-12-17"
   },
   {
-   "id": "trial-lists",
-   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-lists.mp4",
-   "caption": "One shopping list. Everyone adds to it. Whoever's at the shop gets it all. 🛒\n\nNo more \"can you grab milk\" texts that get lost.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #GroceryList",
+   "id": "feed-film-v16",
    "kind": "video",
-   "date": "2026-12-18"
+   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/video/film-v16.mp4",
+   "date": "2026-12-18",
+   "caption": "Six people. Twelve chats. Zero idea who's doing dinner. 😵\n\nMeet Family Hub: everyone's day, chores with stars, dinner decided and live weather, on your wall, in your pocket and on the web.\n\nWhere would you put yours? 👇\n\nFamily Hub · Coming soon. Follow @onehome491 for the launch ✨\n\n#OneHome #FamilyHub #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #ComingSoon"
   },
   {
    "id": "feed-carousel-ai",
@@ -179,6 +179,13 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/chatdocs/3.jpg"
    ],
    "date": "2026-12-30"
+  },
+  {
+   "id": "trial-lists",
+   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-lists.mp4",
+   "caption": "One shopping list. Everyone adds to it. Whoever's at the shop gets it all. 🛒\n\nNo more \"can you grab milk\" texts that get lost.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #GroceryList",
+   "kind": "video",
+   "date": "2026-12-31"
   },
   {
    "id": "feed-carousel-home",

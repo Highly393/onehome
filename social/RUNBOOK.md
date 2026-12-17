@@ -129,5 +129,4 @@ posts (Tasks clip and the launch overview, ~52 reach, 61 to 65% skip) open with 
 plain relatable line; the cinematic films that open on logos or slow reveals skip
 worst (v3: 95%). Average watch time is 2 to 6 seconds. So for fresh Reels: open on
 the problem in big text in frame 1, show the app by second 2, keep it 7 to 12 seconds.
-Followers 28 (2026-12-17). Do not post films v9 to v16 from the project files: they
-use an unlicensed music track.
+Followers 28 (2026-12-17). Fazil cleared the music on films v9 to v16 (2026-12-17); v16 (Family Hub) is queued. Do not post v15 (Fazil rejected it).
