@@ -342,6 +342,7 @@
     const r = filmFrame.getBoundingClientRect();
     const p = clamp((r.top - innerHeight * 0.12) / (innerHeight * 0.8), 0, 1);
     filmFrame.style.setProperty('--fp', p.toFixed(3));
+    const fr = $('#filmRatio'); if (fr) fr.textContent = p > 0.5 ? '2.39 : 1' : p > 0.08 ? '1.90 : 1' : '1.78 : 1';
   }
 
   // Day stage phone turns slowly as you scroll between moments
@@ -710,6 +711,64 @@
   addEventListener('scroll', moreUpdate, { passive: true });
   addEventListener('resize', moreUpdate);
   moreUpdate();
+
+
+  /* ---------- Small things, for people who look closely ---------- */
+  const egg = $('#egg');
+  let eggT = 0;
+  function toast(html) { egg.innerHTML = html; egg.classList.add('show'); clearTimeout(eggT); eggT = setTimeout(() => egg.classList.remove('show'), 4200); }
+  function starShower(n = 36) {
+    if (reduce) return;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('span'); s.className = 'star-fall'; s.textContent = '★'; s.setAttribute('aria-hidden', 'true');
+      s.style.left = Math.random() * 100 + 'vw'; s.style.fontSize = 14 + Math.random() * 20 + 'px';
+      s.style.animationDuration = 2.2 + Math.random() * 2.4 + 's'; s.style.animationDelay = Math.random() * 0.8 + 's';
+      document.body.appendChild(s); setTimeout(() => s.remove(), 6000);
+    }
+  }
+  // 1. The Konami code pays out in stars, like a finished chore
+  const code = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
+  let ci = 0;
+  // 2. Typing "home" anywhere turns the lights on
+  let typed = '';
+  addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase();
+    ci = k === code[ci] ? ci + 1 : (k === code[0] ? 1 : 0);
+    if (ci === code.length) { ci = 0; starShower(60); toast('<span class="av av-l">L</span><span>Layla approved it. <b>+50 ★</b> for finding the secret.</span>'); }
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    typed = (typed + k).slice(-4);
+    if (typed === 'home') { starShower(18); toast('<span class="av av-s">S</span><span>Welcome home. <b>Dinner is at 7.</b></span>'); }
+  });
+  // 3. Tap the lock-screen clock five times: a whole day passes in six seconds
+  let taps = 0, tapT = 0;
+  $('#lockTime').addEventListener('click', () => {
+    taps++; clearTimeout(tapT); tapT = setTimeout(() => { taps = 0; }, 1200);
+    if (taps < 5 || reduce) return;
+    taps = 0;
+    const t0 = performance.now(), from = nowHour();
+    toast('<span class="av av-o">O</span><span>A whole day, in <b>six seconds</b>.</span>');
+    (function lapse(now) {
+      const k = Math.min((now - t0) / 6000, 1), hr = from + k * 24;
+      paintSky(lock, hr); paintSky(hero, hr);
+      const H = Math.floor(hr % 24), M = Math.floor((hr % 1) * 60);
+      $('#lockTime').textContent = `${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`;
+      if (k < 1) requestAnimationFrame(lapse); else { paintSky(lock, nowHour()); paintSky(hero, nowHour()); tick(); }
+    })(t0);
+  });
+  // 4. Leave the tab and it asks you to come back
+  const baseTitle = document.title;
+  document.addEventListener('visibilitychange', () => { document.title = document.hidden ? 'Come home soon · OneHome' : baseTitle; });
+  // 5. The footer knows how long until bedtime
+  const fc = $('#footClock');
+  const bed = () => {
+    const d = new Date(), mins = (21 * 60 + 30) - (d.getHours() * 60 + d.getMinutes());
+    if (mins > 0 && d.getHours() >= 6) fc.innerHTML = `<b>${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m</b> until the kids' bedtime`;
+    else fc.innerHTML = '<b>Lights out.</b> Sleep well';
+  };
+  if (fc) { bed(); setInterval(bed, 30000); }
+  // 6. A note for the people who open the console
+  console.log('%c\u2302 OneHome', 'font:700 28px Poppins,sans-serif;color:#3B7BF6');
+  console.log('%cBuilt for every family under one roof. Curious? Try the Konami code, type "home", or tap the lock-screen clock five times.', 'font:14px Poppins,sans-serif;color:#4A5063');
 
   onScroll();
 })();

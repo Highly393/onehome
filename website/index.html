@@ -36,6 +36,8 @@
   <div class="loader-line"><i id="loaderLine"></i></div>
 </div>
 <div class="cursor" id="cursor" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="egg" id="egg" role="status" aria-live="polite"></div>
 
 <!-- Lock screen: the first thing you see, like the app -->
 <div class="lock" id="lock" aria-label="Welcome">
@@ -135,6 +137,7 @@
         <span>Play film</span>
       </button>
     </div>
+    <p class="film-ratio" aria-hidden="true"><span id="filmRatio">2.39 : 1</span><span>OneHome · 0:30</span></p>
   </div>
 </section>
 
@@ -477,7 +480,7 @@
       <a href="https://onehome-family.vercel.app/privacy" rel="noopener">Privacy</a>
       <a href="https://www.instagram.com/onehome491/" rel="noopener">Instagram</a>
     </nav>
-    <p class="copy">© 2026 OneHome</p>
+    <p class="copy">© 2026 OneHome · <span class="foot-clock" id="footClock"></span></p>
   </div>
 </footer>
 

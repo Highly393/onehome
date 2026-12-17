@@ -641,3 +641,24 @@ h1,h2,h3,p{margin:0}
 .float small,.stat small{font-size:13px}
 .soon-tag{font-size:14px}
 @media (min-width:981px) and (min-height:680px){.more-grid{height:100svh}}
+
+/* ================= Finishing details ================= */
+::selection{background:#FFB86B;color:#151823}
+/* Film grain: barely there, like a print */
+.grain{position:fixed;inset:-50%;z-index:94;pointer-events:none;opacity:.055;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(6) infinite;mix-blend-mode:overlay}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-4%)}60%{transform:translate(-4%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+@media (hover:none){.grain{animation:none}}
+/* Film opens from widescreen to the full frame as it settles, like a cut to IMAX */
+.film-frame{clip-path:inset(calc(var(--fp,0)*12.6%) 0 calc(var(--fp,0)*12.6%) 0 round var(--r-lg))}
+.film-frame.playing{clip-path:inset(0 round var(--r-lg))}
+.film-ratio{display:flex;justify-content:space-between;margin-top:14px;font:700 13px/1 Doto,monospace;letter-spacing:.08em;color:rgba(255,255,255,.55)}
+/* Easter egg toast and stars */
+.egg{position:fixed;left:50%;bottom:28px;z-index:97;translate:-50% 140%;display:flex;align-items:center;gap:12px;padding:12px 18px 12px 12px;border-radius:18px;background:rgba(21,24,35,.92);color:#fff;font-size:15px;box-shadow:0 20px 50px -18px rgba(13,19,48,.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:translate .6s var(--ease);max-width:calc(100vw - 32px)}
+.egg.show{translate:-50% 0}
+.egg b{color:#FFC56E}
+.egg .av{flex:none}
+.star-fall{position:fixed;top:-40px;z-index:96;pointer-events:none;font-size:22px;color:#FFC56E;text-shadow:0 0 12px rgba(255,197,110,.8);animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.2}}
+.foot-clock{font:900 15px Doto,monospace;color:var(--ink-2);letter-spacing:.04em}
+.foot-clock b{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.grain{animation:none}.film-frame{clip-path:none}}
