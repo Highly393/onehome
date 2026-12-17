@@ -1,22 +1,32 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  interpolate,
-  useAnimatedRef,
-  useAnimatedStyle,
-  useReducedMotion,
-  useScrollViewOffset,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, interpolate, useAnimatedRef, useAnimatedStyle, useReducedMotion, useScrollViewOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, AvatarStack, Card, Divider, DotField, DotMeter, DotRule, Icon, LiveDot, PressableScale, SectionHeader, Skeleton, Text, Wash, type IconName } from '@/components/ui';
+import {
+  Avatar,
+  AvatarStack,
+  Card,
+  Divider,
+  Reveal,
+  DotField,
+  DotMeter,
+  DotRule,
+  Icon,
+  LiveDot,
+  PressableScale,
+  SectionHeader,
+  Skeleton,
+  Text,
+  Wash,
+  type IconName,
+} from '@/components/ui';
 import { KeyWaitingBanner } from '@/features/security/key-keeper';
 import { useAuth, useUserId } from '@/features/auth/auth-provider';
-import { categoryMeta, useEvents } from '@/features/calendar/api';
+import { categoryMeta, useEvents, type EventWithMembers } from '@/features/calendar/api';
 import { EventItem } from '@/features/calendar/event-item';
-import { expandOccurrences } from '@/features/calendar/recurrence';
+import { expandOccurrences, type Occurrence as OccurrenceOf } from '@/features/calendar/recurrence';
 import { useActivity, useAnnouncements, useDashboardCounts, useReminders } from '@/features/home/api';
 import { countdown, dayNote, daysUntil, greetingFor, skyGradients } from '@/features/home/day-context';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
@@ -39,6 +49,10 @@ import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
 import { pageTint, pastel } from '@/theme/tokens';
 import { haptics } from '@/lib/haptics';
+import { finalCountdown, momentFor } from '@/features/delight/moments';
+import { ShootingStar } from '@/features/delight/shooting-star';
+import { SpinningTop } from '@/features/delight/spinning-top';
+import { useCountUp } from '@/features/delight/use-count-up';
 
 const IOS = process.env.EXPO_OS === 'ios';
 
@@ -112,15 +126,32 @@ export default function Home() {
 
   const firstName = profile?.display_name.split(' ')[0] ?? '';
   const dateLine = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  const note = dayNote(now);
-  const ledDate = `${now.toLocaleDateString('en-GB', { weekday: 'short' })} ${now.getDate()} ${now.toLocaleDateString('en-GB', { month: 'short' })}`.toUpperCase();
+  // A rare moment (11:11, a palindrome time, the household's anniversary) outranks the weekly note.
+  const moment = momentFor(now, { householdCreatedAt: household.created_at });
+  const note = moment?.line ?? dayNote(now);
+  const [topOpen, setTopOpen] = useState(false);
+  const ledDate =
+    `${now.toLocaleDateString('en-GB', { weekday: 'short' })} ${now.getDate()} ${now.toLocaleDateString('en-GB', { month: 'short' })}`.toUpperCase();
 
   // A compact bar fades in once the big greeting has scrolled away.
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollViewOffset(scrollRef);
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(offset.value, [56, 96], [0, 1], 'clamp') }));
   const greetStyle = useAnimatedStyle(() =>
-    reduced ? {} : { opacity: interpolate(offset.value, [0, 70], [1, 0], 'clamp'), transform: [{ translateY: interpolate(offset.value, [-80, 0], [16, 0], 'clamp') }] },
+    reduced
+      ? {}
+      : { opacity: interpolate(offset.value, [0, 70], [1, 0], 'clamp'), transform: [{ translateY: interpolate(offset.value, [-80, 0], [16, 0], 'clamp') }] },
+  );
+
+  const skyStyle = useAnimatedStyle(() =>
+    reduced
+      ? {}
+      : {
+          transform: [
+            { translateY: interpolate(offset.value, [-160, 0, 320], [-40, 0, 64], 'clamp') },
+            { scale: interpolate(offset.value, [-160, 0], [1.05, 1], 'clamp') },
+          ],
+        },
   );
 
   const page = pageTint(pastel.peach, scheme);
@@ -140,64 +171,48 @@ export default function Home() {
         }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textMuted} />}>
         {/* Greeting */}
-        <Animated.View style={[{ gap: 2 }, greetStyle]}>
-          <View style={styles.topRow}>
-            <View style={{ flex: 1 }}>
-              <Text accessibilityLabel={dateLine} style={{ color: colors.primary, fontFamily: fonts.dot, fontSize: 19, lineHeight: 22, letterSpacing: 0.5 }}>
-                {ledDate}
-              </Text>
+        <Reveal index={0}>
+          <Animated.View style={[{ gap: 2 }, greetStyle]}>
+            <View style={styles.topRow}>
+              <View style={{ flex: 1 }}>
+                <Text accessibilityLabel={dateLine} style={{ color: colors.primary, fontFamily: fonts.dot, fontSize: 19, lineHeight: 22, letterSpacing: 0.5 }}>
+                  {ledDate}
+                </Text>
+              </View>
+              <BellButton count={counts.data?.unread_notifications ?? 0} />
+              <PressableScale onPress={() => router.push('/profile')} accessibilityLabel="Your profile" scaleTo={0.9} hitSlop={6}>
+                <Avatar name={profile?.display_name} color={profile?.avatar_color} size={34} />
+              </PressableScale>
             </View>
-            <BellButton count={counts.data?.unread_notifications ?? 0} />
-            <PressableScale onPress={() => router.push('/profile')} accessibilityLabel="Your profile" scaleTo={0.9} hitSlop={6}>
-              <Avatar name={profile?.display_name} color={profile?.avatar_color} size={34} />
-            </PressableScale>
-          </View>
-          <Text variant="display" accessibilityRole="header">
-            {greetingFor(now)}
-            {firstName ? `,\n${firstName}` : ''}
-          </Text>
-          {/* The day's digest in one line; tap for the full brief. */}
-          <PressableScale onPress={() => router.push('/digest')} accessibilityLabel={`${digestReady ? digest.headline : 'Today in brief'}. Open the full brief`} scaleTo={0.98} style={styles.digestLine}>
-            <Text tone="textSecondary" style={{ flexShrink: 1 }}>
-              {digestReady ? digest.headline : (note ?? 'Today in brief')}
-              {digestReady && note ? ` ${note}` : ''}
+            <Text variant="display" accessibilityRole="header">
+              {moment?.greeting ?? greetingFor(now)}
+              {firstName ? `,\n${firstName}` : ''}
             </Text>
-            <Icon name="chevron-forward" size={14} color={colors.textMuted} />
-          </PressableScale>
-        </Animated.View>
+            {/* The day's digest in one line; tap for the full brief. */}
+            <PressableScale
+              onPress={() => router.push('/digest')}
+              accessibilityLabel={`${digestReady ? digest.headline : 'Today in brief'}. Open the full brief`}
+              scaleTo={0.98}
+              style={styles.digestLine}>
+              <Text tone="textSecondary" style={{ flexShrink: 1 }}>
+                {digestReady ? digest.headline : (note ?? 'Today in brief')}
+                {digestReady && note ? ` ${note}` : ''}
+              </Text>
+              <Icon name="chevron-forward" size={14} color={colors.textMuted} />
+            </PressableScale>
+          </Animated.View>
+        </Reveal>
 
         <KeyWaitingBanner />
-        <SkyCard openTasks={counts.data?.my_open_tasks} overdue={counts.data?.overdue_tasks} toBuy={counts.data?.open_items} />
-
-        {/* Up next, with a live countdown */}
-        {upNext ? (
-          <Animated.View entering={reduced ? undefined : FadeIn.duration(260)}>
-            <Card
-              onPress={() => router.push({ pathname: '/event/[id]', params: { id: upNext.event.id, at: upNext.start.toISOString() } })}
-              accessibilityLabel={`Up next: ${upNext.event.title}, ${countdown(upNext.start, upNext.end, now)}`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <View style={[styles.upNextIcon, { backgroundColor: categoryMeta[upNext.event.category].color }]}>
-                <Icon name={categoryMeta[upNext.event.category].icon} size={20} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  {countdown(upNext.start, upNext.end, now) === 'now' ? <LiveDot color={colors.primary} size={7} /> : null}
-                  <Text variant="overline" tone="primary">
-                    {countdown(upNext.start, upNext.end, now) === 'now' ? 'Happening now' : `Up next · ${countdown(upNext.start, upNext.end, now)}`}
-                  </Text>
-                </View>
-                <Text variant="heading" numberOfLines={1}>
-                  {upNext.event.title}
-                </Text>
-                <Text variant="caption" tone="textSecondary" numberOfLines={1}>
-                  {formatTime(upNext.start)} – {formatTime(upNext.end)}
-                  {upNext.event.location ? ` · ${upNext.event.location}` : ''}
-                </Text>
-              </View>
-              <Icon name="chevron-forward" size={16} color={colors.textMuted} />
-            </Card>
+        {/* The sky card stretches when Home is pulled down and drifts slower than the page when scrolled. */}
+        <Reveal index={1}>
+          <Animated.View style={skyStyle}>
+            <SkyCard openTasks={counts.data?.my_open_tasks} overdue={counts.data?.overdue_tasks} toBuy={counts.data?.open_items} />
           </Animated.View>
-        ) : null}
+        </Reveal>
+
+        {/* Up next, with a live countdown that ticks by the second in its last ten minutes */}
+        {upNext ? <UpNext occurrence={upNext} reduced={reduced} /> : null}
 
         {/* Birthday reminder */}
         {birthday ? (
@@ -215,15 +230,27 @@ export default function Home() {
           </PressableScale>
         ) : null}
 
-        <MealCard rows={meals.data} hour={now.getHours()} loading={meals.isPending} />
+        <Reveal index={2}>
+          <MealCard rows={meals.data} hour={now.getHours()} loading={meals.isPending} />
+        </Reveal>
 
-        {/* Quick actions */}
+        {/* Quick actions pop in one after another */}
         <View style={styles.actions}>
-          {can.createEvent(household.role) ? <QuickAction icon="calendar" label="Event" href="/event/edit" /> : null}
-          {can.createTask(household.role) ? <QuickAction icon="checkmark-circle" label="Task" href="/task/edit" /> : null}
-          <QuickAction icon="restaurant" label="Meals" href="/meals" />
-          <QuickAction icon="chatbubbles" label="Chat" href="/chat" />
-          {can.createTask(household.role) ? null : <QuickAction icon="alarm" label="Reminder" href="/reminder/edit" />}
+          {(
+            [
+              can.createEvent(household.role) ? { icon: 'calendar', label: 'Event', href: '/event/edit' } : null,
+              can.createTask(household.role) ? { icon: 'checkmark-circle', label: 'Task', href: '/task/edit' } : null,
+              { icon: 'restaurant', label: 'Meals', href: '/meals' },
+              { icon: 'chatbubbles', label: 'Chat', href: '/chat' },
+              can.createTask(household.role) ? null : { icon: 'alarm', label: 'Reminder', href: '/reminder/edit' },
+            ] as ({ icon: IconName; label: string; href: Href } | null)[]
+          )
+            .filter((a) => a !== null)
+            .map((a, i) => (
+              <Reveal key={a.label} index={3 + i} style={{ flex: 1 }}>
+                <QuickAction icon={a.icon} label={a.label} href={a.href} />
+              </Reveal>
+            ))}
         </View>
 
         {/* Unread announcement */}
@@ -351,7 +378,10 @@ export default function Home() {
         <View style={{ alignItems: 'center', gap: 10, paddingTop: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, width: 180 }}>
             <DotRule style={{ flex: 1 }} />
-            <Icon name="home" size={16} color={colors.textMuted} />
+            {/* Hold the little house. */}
+            <PressableScale onLongPress={() => setTopOpen(true)} accessibilityRole="image" accessibilityLabel="OneHome" scaleTo={0.8} hitSlop={12}>
+              <Icon name="home" size={16} color={colors.textMuted} />
+            </PressableScale>
             <DotRule style={{ flex: 1 }} />
           </View>
           <Text variant="caption" tone="textMuted">
@@ -359,18 +389,70 @@ export default function Home() {
           </Text>
         </View>
       </Animated.ScrollView>
+      <SpinningTop visible={topOpen} onClose={() => setTopOpen(false)} />
 
       {/* Compact bar */}
       <Animated.View
         pointerEvents="none"
-        style={[
-          styles.bar,
-          { paddingTop: insets.top, height: insets.top + 44, backgroundColor: page, borderBottomColor: colors.border },
-          barStyle,
-        ]}>
+        style={[styles.bar, { paddingTop: insets.top, height: insets.top + 44, backgroundColor: page, borderBottomColor: colors.border }, barStyle]}>
         <Text variant="heading">{household.name}</Text>
       </Animated.View>
     </View>
+  );
+}
+
+type Occurrence = OccurrenceOf<EventWithMembers>;
+
+/** Up next. In the last ten minutes it switches to a dot-matrix clock that ticks every second. */
+function UpNext({ occurrence: upNext, reduced }: { occurrence: Occurrence; reduced: boolean }) {
+  const { colors, spacing } = useTheme();
+  const [now, setNow] = useState(() => new Date());
+  const ticking = finalCountdown(upNext.start, now);
+  // A slow clock normally; once inside the last ten minutes, every second.
+  const near = upNext.start.getTime() - now.getTime() <= 10 * 60_000 + 30_000;
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), near ? 1000 : 15_000);
+    return () => clearInterval(id);
+  }, [near]);
+  const left = countdown(upNext.start, upNext.end, now);
+  if (!left) return null;
+  const live = left === 'now';
+  return (
+    <Animated.View entering={reduced ? undefined : FadeIn.duration(260)}>
+      <Card
+        onPress={() => router.push({ pathname: '/event/[id]', params: { id: upNext.event.id, at: upNext.start.toISOString() } })}
+        accessibilityLabel={`Up next: ${upNext.event.title}, ${left}`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={[styles.upNextIcon, { backgroundColor: categoryMeta[upNext.event.category].color }]}>
+          <Icon name={categoryMeta[upNext.event.category].icon} size={20} color="#FFFFFF" />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {live ? <LiveDot color={colors.primary} size={7} /> : null}
+            <Text variant="overline" tone="primary">
+              {live ? 'Happening now' : ticking ? 'Up next · starts in' : `Up next · ${left}`}
+            </Text>
+          </View>
+          <Text variant="heading" numberOfLines={1}>
+            {upNext.event.title}
+          </Text>
+          <Text variant="caption" tone="textSecondary" numberOfLines={1}>
+            {formatTime(upNext.start)} – {formatTime(upNext.end)}
+            {upNext.event.location ? ` · ${upNext.event.location}` : ''}
+          </Text>
+        </View>
+        {ticking ? (
+          <Text
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={{ fontFamily: fonts.dot, fontSize: 26, lineHeight: 30, color: colors.primary, fontVariant: ['tabular-nums'] }}>
+            {ticking}
+          </Text>
+        ) : (
+          <Icon name="chevron-forward" size={16} color={colors.textMuted} />
+        )}
+      </Card>
+    </Animated.View>
   );
 }
 
@@ -428,7 +510,12 @@ function SkyCard({ openTasks, overdue, toBuy }: { openTasks?: number; overdue?: 
       }}>
       <Wash gradient={sky.gradient} />
       <DotField color="rgba(255,255,255,0.16)" pitch={11} dot={2} />
-      {phase === 'night' && (effect === 'none' || effect === 'clear' || effect === 'heat' || effect === 'humid') ? <Stars /> : null}
+      {phase === 'night' && (effect === 'none' || effect === 'clear' || effect === 'heat' || effect === 'humid') ? (
+        <>
+          <Stars />
+          <ShootingStar />
+        </>
+      ) : null}
       <WeatherEffects effect={effect} variant="card" />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <PressableScale
@@ -515,7 +602,15 @@ function Stars() {
       {STAR_POSITIONS.map(([left, top, size], i) => (
         <View
           key={i}
-          style={{ position: 'absolute', left: `${left}%`, top: `${top}%`, width: size * 2, height: size * 2, borderRadius: size, backgroundColor: 'rgba(255,255,255,0.6)' }}
+          style={{
+            position: 'absolute',
+            left: `${left}%`,
+            top: `${top}%`,
+            width: size * 2,
+            height: size * 2,
+            borderRadius: size,
+            backgroundColor: 'rgba(255,255,255,0.6)',
+          }}
         />
       ))}
     </View>
@@ -523,9 +618,11 @@ function Stars() {
 }
 
 function SkyStat({ value, label }: { value: number | undefined; label: string }) {
+  // Rolls up like an odometer the first time, and again whenever the count changes.
+  const shown = useCountUp(value);
   return (
-    <View style={{ alignItems: 'flex-end' }}>
-      <Text style={{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 32, lineHeight: 34 }}>{value ?? '–'}</Text>
+    <View style={{ alignItems: 'flex-end' }} accessible accessibilityLabel={`${label}: ${value ?? 'loading'}`}>
+      <Text style={{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 32, lineHeight: 34, fontVariant: ['tabular-nums'] }}>{shown ?? '–'}</Text>
       <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '500' }}>{label}</Text>
     </View>
   );
@@ -578,12 +675,7 @@ function Progress({ done, open }: { done: number; open: number }) {
 function QuickAction({ icon, label, href }: { icon: IconName; label: string; href: Href }) {
   const { colors, scheme } = useTheme();
   return (
-    <PressableScale
-      accessibilityLabel={label}
-      onPress={() => router.push(href)}
-      haptic
-      scaleTo={0.92}
-      style={styles.action}>
+    <PressableScale accessibilityLabel={label} onPress={() => router.push(href)} haptic scaleTo={0.92} style={styles.action}>
       <View
         style={[
           styles.actionIcon,

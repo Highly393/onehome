@@ -15,3 +15,4 @@ export { Blob } from './blob';
 export { DotField } from './dot-field';
 export { DotMatrix, DotMeter, DotPulse, DotRule, dotMatrixWidth } from './dots';
 export { Wash } from './wash';
+export { Reveal, STAGGER } from './reveal';

@@ -6,6 +6,7 @@ import { useHousehold } from '@/features/household/household-provider';
 import { useReminders } from '@/features/home/api';
 import { useLocationHeartbeat } from '@/features/location/api';
 import { usePushNotifications } from '@/features/notifications/push';
+import { WebDelights } from '@/features/delight/web-delights';
 import { KeyKeeper } from '@/features/security/key-keeper';
 import { syncReminderNotifications } from '@/features/reminders/local-notifications';
 import { useAskForLocationOnce, useSkyEffect } from '@/features/weather/use-sky-effect';
@@ -98,11 +99,13 @@ export default function AppLayout() {
         <Stack.Screen name="rewards/index" options={{ title: 'Rewards' }} />
         <Stack.Screen name="rewards/edit" options={{ title: 'Reward', presentation: 'modal' }} />
         <Stack.Screen name="rewards/give" options={{ title: 'Give points', presentation: 'modal' }} />
+        <Stack.Screen name="credits" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', title: 'Credits' }} />
         <Stack.Screen name="hub" options={{ headerShown: false, title: 'Family Hub' }} />
         <Stack.Screen name="assistant" options={{ title: 'OneHome AI' }} />
         <Stack.Screen name="scan" options={{ title: 'Snap a document', presentation: 'modal' }} />
       </Stack>
       {current ? <AmbientWeather timezone={current.timezone} /> : null}
+      <WebDelights />
     </KeyKeeper>
   );
 }

@@ -1,11 +1,11 @@
 import { Stack, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { interpolate, useAnimatedRef, useAnimatedStyle, useReducedMotion, useScrollViewOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Blob, DotField, Icon, PressableScale, Text, type IconName } from '@/components/ui';
+import { Blob, DotField, Icon, PressableScale, Reveal, Text, type IconName } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
 import { fonts } from '@/theme/fonts';
@@ -68,6 +68,21 @@ export function TabScreen({
   const size = Math.min(78, (width * 0.9) / (hero.word.length * 0.66));
   const page = pageTint(hero.color, scheme);
 
+  // Depth on scroll: the big icon drifts slower than the page, the word lifts and fades.
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const offset = useScrollViewOffset(scrollRef);
+  const iconParallax = useAnimatedStyle(() =>
+    reduced ? {} : { transform: [{ translateY: interpolate(offset.value, [-200, 0, 300], [-70, 0, 110], 'clamp') }] },
+  );
+  const wordParallax = useAnimatedStyle(() =>
+    reduced
+      ? {}
+      : {
+          opacity: interpolate(offset.value, [0, 160], [1, 0.25], 'clamp'),
+          transform: [{ translateY: interpolate(offset.value, [-200, 0, 200], [-30, 0, 50], 'clamp') }],
+        },
+  );
+
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle('light');
@@ -76,7 +91,9 @@ export function TabScreen({
   );
 
   return (
-    <ScrollView
+    <Animated.ScrollView
+      ref={scrollRef}
+      scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: page }}
       contentInsetAdjustmentBehavior="never"
       automaticallyAdjustKeyboardInsets
@@ -100,13 +117,21 @@ export function TabScreen({
       <View style={{ backgroundColor: hero.color, paddingTop: insets.top + 8, paddingHorizontal: spacing.xl, paddingBottom: 40, overflow: 'hidden' }}>
         <DotField color="rgba(255,255,255,0.22)" pitch={13} dot={2.2} />
         <Blob size={190} color="rgba(255,255,255,0.16)" secondColor="rgba(255,255,255,0.1)" style={styles.cornerBlob} />
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.cornerIcon,
-            reduced ? null : { animationName: drift, animationDuration: 4200, animationIterationCount: 'infinite', animationDirection: 'alternate', animationTimingFunction: 'ease-in-out' },
-          ]}>
-          <Icon name={hero.icon} size={150} color="rgba(255,255,255,0.28)" />
+        <Animated.View pointerEvents="none" style={[styles.cornerIcon, iconParallax]}>
+          <Animated.View
+            style={
+              reduced
+                ? null
+                : {
+                    animationName: drift,
+                    animationDuration: 4200,
+                    animationIterationCount: 'infinite',
+                    animationDirection: 'alternate',
+                    animationTimingFunction: 'ease-in-out',
+                  }
+            }>
+            <Icon name={hero.icon} size={150} color="rgba(255,255,255,0.28)" />
+          </Animated.View>
         </Animated.View>
         <View style={styles.topRow}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -119,23 +144,29 @@ export function TabScreen({
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>{hero.actions}</View>
         </View>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: size, lineHeight: size * 1.1, marginTop: 14, marginLeft: -2 }, softInk]}>
-          {hero.word}
-        </Text>
-        {hero.stat !== undefined ? (
-          <View style={styles.statRow}>
-            <Text style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 34, lineHeight: 38 }, softInk]}>{hero.stat.value}</Text>
-            <Text variant="overline" style={[{ color: '#FFFFFF', opacity: 0.9 }, softInk]}>
-              {hero.stat.label}
+        <Animated.View style={wordParallax}>
+          <Reveal index={0}>
+            <Text
+              accessibilityRole="header"
+              numberOfLines={1}
+              style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: size, lineHeight: size * 1.1, marginTop: 14, marginLeft: -2 }, softInk]}>
+              {hero.word}
             </Text>
-          </View>
-        ) : null}
+          </Reveal>
+          {hero.stat !== undefined ? (
+            <Reveal index={1} style={styles.statRow}>
+              <Text style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 34, lineHeight: 38 }, softInk]}>{hero.stat.value}</Text>
+              <Text variant="overline" style={[{ color: '#FFFFFF', opacity: 0.9 }, softInk]}>
+                {hero.stat.label}
+              </Text>
+            </Reveal>
+          ) : null}
+        </Animated.View>
       </View>
-      <View style={[styles.sheet, { backgroundColor: page, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
-    </ScrollView>
+      <Reveal index={2}>
+        <View style={[styles.sheet, { backgroundColor: page, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
+      </Reveal>
+    </Animated.ScrollView>
   );
 }
 
@@ -161,7 +192,14 @@ export function HeroPill({ label, onPress, color }: { label: string; onPress: ()
 export function HeaderButton({ icon, label, onPress, testID }: { icon: IconName; label: string; onPress: () => void; testID?: string }) {
   const { colors } = useTheme();
   return (
-    <PressableScale testID={testID} accessibilityLabel={label} onPress={onPress} hitSlop={8} scaleTo={0.9} haptic style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+    <PressableScale
+      testID={testID}
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={8}
+      scaleTo={0.9}
+      haptic
+      style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} size={26} color={colors.primary} />
     </PressableScale>
   );
@@ -174,6 +212,14 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   topRow: { flexDirection: 'row', alignItems: 'center', minHeight: 42 },
   sheet: { marginTop: -26, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: 'continuous' },
-  heroButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(60,40,80,0.16)' },
+  heroButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 4px 12px rgba(60,40,80,0.16)',
+  },
   heroPill: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
 });
