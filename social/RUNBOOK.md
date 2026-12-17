@@ -78,8 +78,8 @@ Re-check this on every Monday review and follow whatever the numbers say.
 
 ## When the queue runs out: fresh content
 
-After the last dated item (2027-01-11), post 3 times a week on Mon, Wed and Fri
-(Asia/Dubai), alternating a carousel and a Reel, rotating features:
+After the last dated item (see queue.json), post 3 times a week on Mon, Wed and Fri
+(Asia/Dubai), mostly image carousels of the app (Fazil asked for more pictures, 2026-12-17): 2 carousels for every 1 Reel, rotating features:
 tasks, lists, calendar, meals and family vote, chore rewards, chat with documents,
 snap a document, memories, family map, weather, OneHome AI, encryption and safe phrase.
 
@@ -131,3 +131,11 @@ plain relatable line; the cinematic films that open on logos or slow reveals ski
 worst (v3: 95%). Average watch time is 2 to 6 seconds. So for fresh Reels: open on
 the problem in big text in frame 1, show the app by second 2, keep it 7 to 12 seconds.
 Followers 28 (2026-12-17). Fazil cleared the music on films v9 to v16 (2026-12-17); v16 (Family Hub) is queued. Do not post v15 (Fazil rejected it).
+
+## More app pictures (Fazil, 2026-12-17)
+
+Fazil wants more image posts about the app, not mostly videos. The queue now runs three
+carousels to every Reel, and Stories are image cards. Keep that ratio: when you add
+content, make carousels first (`social/tools/make_carousels.py`, new angles, true
+features only) and single-screen image posts with `create_image_post` when a carousel
+would be thin.

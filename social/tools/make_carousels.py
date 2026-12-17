@@ -39,6 +39,12 @@ CAROUSELS = {
                  [("calendar", "Everyone's plans, side by side"), ("tasks", "Plus tasks for who's doing what")]),
     "map":      ("FAMILY MAP", ["Know they", "got home."], "See where the family is, only when they choose to share.",
                  [("map", "Exact or approximate, your choice"), ("weather", "Plus the day's forecast with family tips")]),
+    "tasks":    ("TASKS", ["Who's doing", "what? Sorted."], "Everyone's jobs in one place: what's due, what's overdue, what's done.",
+                 [("tasks", "Everyone's jobs, with what's overdue"), ("child", "Kids see their jobs and points")]),
+    "lists":    ("SHARED LISTS", ["One list.", "Everyone shops it."], "No more lost \"grab milk\" texts. Add it once, the whole family sees it.",
+                 [("lists", "One list the whole family adds to"), ("aishop", "Or just tell OneHome AI what to add")]),
+    "weather":  ("WEATHER", ["Know the day", "before it starts."], "The day's forecast with family tips, right in the app.",
+                 [("weather", "The day's forecast with family tips")]),
     "everything": ("ALL IN ONE", ["Ten apps.", "Or OneHome."], "Chat, map, calendar, meals, lists, rewards, memories and more.",
                  [("more", "Everything your family needs"), ("home", "Everyone. One home.")]),
 }

@@ -79,13 +79,6 @@
    "date": "2026-12-19"
   },
   {
-   "id": "trial-calendar",
-   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-calendar.mp4",
-   "caption": "Swimming at 4, dentist at 5, school trip on Friday. 📅\n\nOne family calendar that everyone can actually see.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #FamilyCalendar",
-   "kind": "video",
-   "date": "2026-12-20"
-  },
-  {
    "id": "feed-carousel-vote",
    "kind": "carousel",
    "caption": "The 6pm \"what's for dinner\" debate, solved. 🍽\n\nEveryone suggests, everyone votes, the family decides. Kids included.\n\nWhat's the most-requested dinner in your house? 👇\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #MealPlanning",
@@ -94,14 +87,7 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/vote/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/vote/3.jpg"
    ],
-   "date": "2026-12-21"
-  },
-  {
-   "id": "trial-meals",
-   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-meals.mp4",
-   "caption": "\"What's for dinner?\" answered for the whole week. 🍲\n\nOneHome plans meals that fit everyone's diet, then puts the ingredients on the list.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #MealPlanning",
-   "kind": "video",
-   "date": "2026-12-22"
+   "date": "2026-12-20"
   },
   {
    "id": "feed-carousel-rewards",
@@ -112,14 +98,14 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/rewards/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/rewards/3.jpg"
    ],
-   "date": "2026-12-23"
+   "date": "2026-12-21"
   },
   {
-   "id": "trial-chat",
-   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-chat.mp4",
-   "caption": "A family chat that's just for family. 💬\n\nPrivate, end-to-end encrypted, with lists and plans right next to the conversation.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily",
+   "id": "trial-calendar",
+   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-calendar.mp4",
+   "caption": "Swimming at 4, dentist at 5, school trip on Friday. 📅\n\nOne family calendar that everyone can actually see.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #FamilyCalendar",
    "kind": "video",
-   "date": "2026-12-24"
+   "date": "2026-12-22"
   },
   {
    "id": "feed-carousel-snap",
@@ -130,14 +116,7 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/snap/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/snap/3.jpg"
    ],
-   "date": "2026-12-25"
-  },
-  {
-   "id": "trial-map",
-   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-map.mp4",
-   "caption": "\"Are you home yet?\" 📍\n\nThe OneHome family map shows who got home safe, only when they choose to share.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #FamilySafety",
-   "kind": "video",
-   "date": "2026-12-26"
+   "date": "2026-12-23"
   },
   {
    "id": "feed-carousel-memories",
@@ -148,14 +127,7 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/memories/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/memories/3.jpg"
    ],
-   "date": "2026-12-27"
-  },
-  {
-   "id": "trial-encrypted",
-   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-encrypted.mp4",
-   "caption": "Your family's plans, chats and photos belong to your family. 🔒\n\nOneHome is end-to-end encrypted. Not even we can read it.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #Privacy",
-   "kind": "video",
-   "date": "2026-12-28"
+   "date": "2026-12-24"
   },
   {
    "id": "feed-carousel-privacy",
@@ -167,7 +139,14 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/privacy/3.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/privacy/4.jpg"
    ],
-   "date": "2026-12-29"
+   "date": "2026-12-25"
+  },
+  {
+   "id": "trial-meals",
+   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-meals.mp4",
+   "caption": "\"What's for dinner?\" answered for the whole week. 🍲\n\nOneHome plans meals that fit everyone's diet, then puts the ingredients on the list.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #MealPlanning",
+   "kind": "video",
+   "date": "2026-12-26"
   },
   {
    "id": "feed-carousel-chatdocs",
@@ -178,14 +157,7 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/chatdocs/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/chatdocs/3.jpg"
    ],
-   "date": "2026-12-30"
-  },
-  {
-   "id": "trial-lists",
-   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-lists.mp4",
-   "caption": "One shopping list. Everyone adds to it. Whoever's at the shop gets it all. 🛒\n\nNo more \"can you grab milk\" texts that get lost.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #GroceryList",
-   "kind": "video",
-   "date": "2026-12-31"
+   "date": "2026-12-27"
   },
   {
    "id": "feed-carousel-home",
@@ -196,7 +168,7 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/home/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/home/3.jpg"
    ],
-   "date": "2027-01-01"
+   "date": "2026-12-28"
   },
   {
    "id": "feed-carousel-meals",
@@ -207,7 +179,14 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/meals/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/meals/3.jpg"
    ],
-   "date": "2027-01-04"
+   "date": "2026-12-29"
+  },
+  {
+   "id": "trial-chat",
+   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-chat.mp4",
+   "caption": "A family chat that's just for family. 💬\n\nPrivate, end-to-end encrypted, with lists and plans right next to the conversation.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily",
+   "kind": "video",
+   "date": "2026-12-30"
   },
   {
    "id": "feed-carousel-calendar",
@@ -218,7 +197,7 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/calendar/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/calendar/3.jpg"
    ],
-   "date": "2027-01-06"
+   "date": "2026-12-31"
   },
   {
    "id": "feed-carousel-map",
@@ -229,7 +208,7 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/map/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/map/3.jpg"
    ],
-   "date": "2027-01-08"
+   "date": "2027-01-01"
   },
   {
    "id": "feed-carousel-everything",
@@ -240,7 +219,60 @@
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/everything/2.jpg",
     "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/carousels/everything/3.jpg"
    ],
-   "date": "2027-01-11"
+   "date": "2027-01-02"
+  },
+  {
+   "id": "trial-map",
+   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-map.mp4",
+   "caption": "\"Are you home yet?\" 📍\n\nThe OneHome family map shows who got home safe, only when they choose to share.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #FamilySafety",
+   "kind": "video",
+   "date": "2027-01-03"
+  },
+  {
+   "id": "feed-carousel-tasks",
+   "kind": "carousel",
+   "caption": "\"Who was meant to do that?\" 🙃\n\nOneHome Tasks shows who's doing what, what's overdue and what's done. Kids can see their own jobs and points too. Swipe 👉\n\nWho never does their chores in your house? 👇 #ChoreChart\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily",
+   "image_urls": [
+    "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/carousels/tasks/1.jpg",
+    "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/carousels/tasks/2.jpg",
+    "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/carousels/tasks/3.jpg"
+   ],
+   "date": "2027-01-04"
+  },
+  {
+   "id": "feed-carousel-lists",
+   "kind": "carousel",
+   "caption": "One list. Everyone adds to it. 🛒\n\nWhoever's at the shop sees it all, and you can even tell OneHome AI what to add. Swipe 👉\n\nWhat's always missing from your fridge? 👇 #GroceryList\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily",
+   "image_urls": [
+    "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/carousels/lists/1.jpg",
+    "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/carousels/lists/2.jpg",
+    "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/carousels/lists/3.jpg"
+   ],
+   "date": "2027-01-05"
+  },
+  {
+   "id": "feed-carousel-weather",
+   "kind": "carousel",
+   "caption": "Know the day before it starts. ☀️\n\nThe forecast with tips for the family, like when the UV is high and the kids need shade. Swipe 👉\n\nBeach day or indoor day? 👇 #DubaiWeather\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily",
+   "image_urls": [
+    "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/carousels/weather/1.jpg",
+    "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-nghaaz/social/carousels/weather/2.jpg"
+   ],
+   "date": "2027-01-06"
+  },
+  {
+   "id": "trial-encrypted",
+   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-encrypted.mp4",
+   "caption": "Your family's plans, chats and photos belong to your family. 🔒\n\nOneHome is end-to-end encrypted. Not even we can read it.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #Privacy",
+   "kind": "video",
+   "date": "2027-01-07"
+  },
+  {
+   "id": "trial-lists",
+   "video_url": "https://raw.githubusercontent.com/highly393/onehome/claude/project-thread-po1fxh/social/video/hook-lists.mp4",
+   "caption": "One shopping list. Everyone adds to it. Whoever's at the shop gets it all. 🛒\n\nNo more \"can you grab milk\" texts that get lost.\n\nFollow @onehome491 for the launch ✨\n\n#OneHome #FamilyApp #FamilyOrganizer #FamilyLife #BusyFamily #ParentingHacks #DubaiMoms #DubaiFamily #GroceryList",
+   "kind": "video",
+   "date": "2027-01-08"
   }
  ]
 }
