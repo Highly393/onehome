@@ -628,3 +628,16 @@ h1,h2,h3,p{margin:0}
   .more-grid{position:relative!important;height:auto!important}
   .js .more .feats{flex-wrap:wrap;width:auto!important;transform:none!important}
 }
+
+/* Polish pass */
+.btn{white-space:nowrap}
+.cipher-out{font-variant-numeric:slashed-zero}
+.fl{opacity:1}
+.room{opacity:clamp(0,calc(var(--p,0)*1.6 - .1),1)}
+.fine{font-size:14px;opacity:1}
+.wall-note{font-size:15px;opacity:.85}
+.hero-spin{font-size:14px;opacity:.8}
+.eyebrow{font-size:14px;opacity:.8}
+.float small,.stat small{font-size:13px}
+.soon-tag{font-size:14px}
+@media (min-width:981px) and (min-height:680px){.more-grid{height:100svh}}
