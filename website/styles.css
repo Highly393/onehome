@@ -520,7 +520,7 @@ h1,h2,h3,p{margin:0}
 @media (hover:hover) and (pointer:fine){
   .js .cursor{display:block;position:fixed;left:0;top:0;z-index:96;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;mix-blend-mode:difference;pointer-events:none;transform:translate3d(var(--cx,-50px),var(--cy,-50px),0) scale(var(--cs,1));transition:transform .18s var(--ease),opacity .3s;opacity:0}
   .js .cursor.on{opacity:1}
-  .js .cursor.big{--cs:4.2}
+  .js .cursor.big{--cs:3}
 }
 
 /* ================= Step inside (pinned doorway) ================= */
@@ -662,3 +662,32 @@ h1,h2,h3,p{margin:0}
 .foot-clock{font:900 15px Doto,monospace;color:var(--ink-2);letter-spacing:.04em}
 .foot-clock b{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.grain{animation:none}.film-frame{clip-path:none}}
+
+/* ================= High-end motion ================= */
+/* Moving light in the hero sky */
+.aurora{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;filter:blur(70px) saturate(1.2);opacity:.55}
+.aurora i{position:absolute;width:46vw;height:46vw;border-radius:50%;mix-blend-mode:soft-light}
+.aurora i:nth-child(1){left:-10vw;top:-8vw;background:#FF9FC2;animation:drift1 22s ease-in-out infinite alternate}
+.aurora i:nth-child(2){right:-12vw;top:10vh;background:#8FB8FF;animation:drift2 26s ease-in-out infinite alternate}
+.aurora i:nth-child(3){left:30vw;bottom:-20vw;background:#FFD08A;animation:drift3 30s ease-in-out infinite alternate}
+.sky[data-dark="1"] .aurora{opacity:.4}
+@keyframes drift1{to{transform:translate(18vw,12vh) scale(1.2)}}
+@keyframes drift2{to{transform:translate(-16vw,18vh) scale(.85)}}
+@keyframes drift3{to{transform:translate(-10vw,-22vh) scale(1.15)}}
+@media (hover:none){.aurora{display:none}}
+/* Depth: hero copy and phone move at different speeds */
+.hero-copy{transform:translate3d(0,calc(var(--hp,0)*-90px),0);opacity:calc(1 - var(--hp,0)*.9)}
+.hero-phone{transform:translate3d(0,calc(var(--hp,0)*60px),0)}
+/* Pictures drift inside their frames */
+.wall-frame{overflow:hidden}
+.wall-frame img{transform:scale(1.08) translate3d(0,var(--ip,0px),0);transition:none}
+/* Curtain between sections */
+.wipe{position:fixed;inset:0;z-index:93;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--night);color:#fff;pointer-events:none;clip-path:inset(100% 0 0 0);font:900 clamp(34px,5vw,64px)/1 Doto,monospace}
+.wipe img{width:56px;height:auto;opacity:.9}
+.wipe.in{clip-path:inset(0 0 0 0);transition:clip-path .55s cubic-bezier(.76,0,.24,1)}
+.wipe.out{clip-path:inset(0 0 100% 0);transition:clip-path .65s cubic-bezier(.76,0,.24,1)}
+.wipe span{opacity:0;translate:0 20px;transition:opacity .3s .2s,translate .5s var(--ease) .2s}
+.wipe.in span{opacity:1;translate:0 0}
+.wipe.out span{opacity:0;translate:0 -20px;transition-delay:0s}
+html.lenis{scroll-behavior:auto}
+@media (prefers-reduced-motion:reduce){.aurora{display:none}.hero-copy,.hero-phone,.wall-frame img{transform:none!important;opacity:1!important}.wipe{display:none}}

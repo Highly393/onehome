@@ -770,5 +770,63 @@
   console.log('%c\u2302 OneHome', 'font:700 28px Poppins,sans-serif;color:#3B7BF6');
   console.log('%cBuilt for every family under one roof. Curious? Try the Konami code, type "home", or tap the lock-screen clock five times.', 'font:14px Poppins,sans-serif;color:#4A5063');
 
+
+  /* ---------- High-end motion ---------- */
+  // Inertial scrolling for mouse wheels on desktop (trackpads and touch keep their own feel)
+  if (fine && !reduce) {
+    let target = scrollY, cur = scrollY, running = false, lastWheel = 0;
+    root.classList.add('lenis');
+    const maxY = () => document.documentElement.scrollHeight - innerHeight;
+    function run() {
+      cur += (target - cur) * 0.1;
+      if (Math.abs(target - cur) < 0.4) { cur = target; running = false; }
+      window.scrollTo(0, cur);
+      if (running) requestAnimationFrame(run);
+    }
+    addEventListener('wheel', e => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      // Small, frequent deltas come from trackpads: leave those native
+      const now = performance.now(), mouse = e.deltaMode === 1 || Math.abs(e.deltaY) >= 50;
+      if (!mouse && !running) return;
+      if (e.target.closest && e.target.closest('input, textarea, select')) return;
+      e.preventDefault();
+      if (!running) { target = scrollY; cur = scrollY; }
+      const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+      target = clamp(target + d, 0, maxY());
+      lastWheel = now;
+      if (!running) { running = true; requestAnimationFrame(run); }
+    }, { passive: false });
+    addEventListener('scroll', () => { if (!running) { target = scrollY; cur = scrollY; } }, { passive: true });
+    addEventListener('keydown', () => { running = false; });
+    addEventListener('pointerdown', () => { running = false; });
+  }
+
+  // Depth in the hero, pictures drifting inside frames
+  const wallImg = $('.wall-frame img');
+  function depth() {
+    if (reduce) return;
+    const r = heroEl.getBoundingClientRect();
+    const hp = clamp(-r.top / innerHeight, 0, 1);
+    heroEl.style.setProperty('--hp', root.classList.contains('no-lock') || innerWidth <= 980 ? hp.toFixed(3) : clamp((scrollY / innerHeight - 1) * 1, 0, 1).toFixed(3));
+    if (wallImg) { const w = wallImg.parentElement.getBoundingClientRect(); if (w.bottom > 0 && w.top < innerHeight) wallImg.style.setProperty('--ip', (((w.top + w.height / 2) - innerHeight / 2) * -0.06).toFixed(1) + 'px'); }
+  }
+  addEventListener('scroll', depth, { passive: true }); depth();
+
+  // A curtain between sections when you jump from the menu
+  const wipe = $('#wipe'), wipeLabel = $('#wipeLabel');
+  if (!reduce) $$('#navLinks a, .soon-pill, .cta a[href^="#"], .hero-cta a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+    const id = a.getAttribute('href'); const t = id && id.startsWith('#') && $(id);
+    if (!t) return;
+    e.preventDefault();
+    wipeLabel.textContent = a.textContent.trim();
+    wipe.classList.remove('out'); wipe.classList.add('in');
+    setTimeout(() => {
+      const y = t.getBoundingClientRect().top + scrollY - (id === '#day' ? 0 : 70);
+      window.scrollTo({ top: y, behavior: 'instant' });
+      history.replaceState(null, '', id);
+      setTimeout(() => { wipe.classList.add('out'); wipe.classList.remove('in'); }, 260);
+    }, 600);
+  }));
+
   onScroll();
 })();
