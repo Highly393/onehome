@@ -9,6 +9,7 @@ import {
   AvatarStack,
   Card,
   Divider,
+  DotBurst,
   Reveal,
   DotField,
   DotMeter,
@@ -656,7 +657,11 @@ function Progress({ done, open }: { done: number; open: number }) {
   return (
     <View style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Icon name={allClear ? 'sparkles' : 'checkmark-circle'} size={16} color={allClear ? '#FF9500' : colors.primary} />
+        <View>
+          {/* Clearing the day's last task earns a halftone bloom. */}
+          {allClear && done ? <DotBurst color="#FF9500" size={56} /> : null}
+          <Icon name={allClear ? 'sparkles' : 'checkmark-circle'} size={16} color={allClear ? '#FF9500' : colors.primary} />
+        </View>
         <Text variant="caption" tone="textSecondary" style={{ flex: 1 }}>
           {allClear
             ? done

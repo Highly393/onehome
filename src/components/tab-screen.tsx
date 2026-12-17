@@ -5,7 +5,7 @@ import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-nat
 import Animated, { interpolate, useAnimatedRef, useAnimatedStyle, useReducedMotion, useScrollViewOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Blob, DotField, Icon, PressableScale, Reveal, Text, type IconName } from '@/components/ui';
+import { Blob, DotField, Icon, KineticWord, PressableScale, Reveal, Text, type IconName } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
 import { fonts } from '@/theme/fonts';
@@ -146,12 +146,11 @@ export function TabScreen({
         </View>
         <Animated.View style={wordParallax}>
           <Reveal index={0}>
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: size, lineHeight: size * 1.1, marginTop: 14, marginLeft: -2 }, softInk]}>
-              {hero.word}
-            </Text>
+            <KineticWord
+              word={hero.word}
+              delay={80}
+              style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: size, lineHeight: size * 1.1, marginTop: 14, marginLeft: -2 }, softInk]}
+            />
           </Reveal>
           {hero.stat !== undefined ? (
             <Reveal index={1} style={styles.statRow}>

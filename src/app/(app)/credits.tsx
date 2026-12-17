@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+
+import { EASE_GLIDE } from '@/theme/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text } from '@/components/ui';
+import { KineticWord, Text } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { buildCredits } from '@/features/delight/credits';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -12,6 +14,12 @@ import { useLists } from '@/features/lists/api';
 import { useTasks } from '@/features/tasks/api';
 import { haptics } from '@/lib/haptics';
 import { fonts } from '@/theme/fonts';
+
+const wipe = {
+  '0%': { transform: [{ translateY: 0 }] },
+  '62%': { transform: [{ translateY: 0 }] },
+  '100%': { transform: [{ translateY: -1200 }] },
+};
 
 /** Pixels per second: slow enough to read, quick enough not to drag. */
 const SPEED = 42;
@@ -53,7 +61,8 @@ export default function Credits() {
     }
     y.value = height;
     const distance = height - endAt;
-    y.value = withTiming(endAt, { duration: (distance / SPEED) * 1000, easing: Easing.linear });
+    // Wait for the colour flood to clear before the roll starts.
+    y.value = withDelay(1300, withTiming(endAt, { duration: (distance / SPEED) * 1000, easing: Easing.linear }));
   }, [contentHeight, height, reduced, y]);
 
   useEffect(() => haptics.light(), []);
@@ -80,6 +89,18 @@ export default function Credits() {
           <Text style={styles.heading}>Or is it? Your story continues tomorrow.</Text>
         </View>
       </Animated.View>
+      {/* Opening card: a flood of Hearth orange with the title slammed in, then wiped away upwards. */}
+      {reduced ? null : (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            styles.flood,
+            { animationName: wipe, animationDuration: 1500, animationFillMode: 'forwards', animationTimingFunction: EASE_GLIDE },
+          ]}>
+          <KineticWord word="ONEHOME" stagger={45} style={styles.floodWord} />
+        </Animated.View>
+      )}
       {/* Letterbox bars, because of course. */}
       <View pointerEvents="none" style={[styles.bar, { top: 0, height: insets.top + 28 }]} />
       <View pointerEvents="none" style={[styles.bar, { bottom: 0, height: insets.bottom + 28 }]} />
@@ -95,5 +116,7 @@ const styles = StyleSheet.create({
   heading: { color: 'rgba(255,255,255,0.5)', fontSize: 11, letterSpacing: 2.4, textTransform: 'uppercase', textAlign: 'center', fontWeight: '500' },
   line: { color: '#FFFFFF', fontSize: 19, lineHeight: 26, textAlign: 'center', fontWeight: '500' },
   end: { fontFamily: fonts.dot, fontSize: 34, lineHeight: 38, letterSpacing: 3, color: '#FFFFFF' },
+  flood: { backgroundColor: '#E8613C', alignItems: 'center', justifyContent: 'center' },
+  floodWord: { fontFamily: fonts.dot, fontSize: 52, lineHeight: 58, letterSpacing: 2, color: '#1C1C1E' },
   bar: { position: 'absolute', left: 0, right: 0, backgroundColor: '#000000' },
 });
