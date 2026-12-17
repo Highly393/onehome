@@ -149,7 +149,8 @@ export default function Home() {
       ? {}
       : {
           transform: [
-            { translateY: interpolate(offset.value, [-160, 0, 320], [-40, 0, 64], 'clamp') },
+            // Only on pull-down: moving it down while scrolling would slide it over the cards below.
+            { translateY: interpolate(offset.value, [-160, 0], [-40, 0], 'clamp') },
             { scale: interpolate(offset.value, [-160, 0], [1.05, 1], 'clamp') },
           ],
         },
@@ -205,7 +206,7 @@ export default function Home() {
         </Reveal>
 
         <KeyWaitingBanner />
-        {/* The sky card stretches when Home is pulled down and drifts slower than the page when scrolled. */}
+        {/* The sky card stretches when Home is pulled down. */}
         <Reveal index={1}>
           <Animated.View style={skyStyle}>
             <SkyCard openTasks={counts.data?.my_open_tasks} overdue={counts.data?.overdue_tasks} toBuy={counts.data?.open_items} />
