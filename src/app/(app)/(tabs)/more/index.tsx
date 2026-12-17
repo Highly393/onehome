@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Alert, Platform, View } from 'react-native';
+import { Alert, Platform, Pressable, View } from 'react-native';
 
 import { TabScreen } from '@/components/tab-screen';
 import { Avatar, Card, Divider, Icon, ListRow, Text } from '@/components/ui';
@@ -156,9 +156,12 @@ function Footer() {
       <Text variant="caption" tone="textMuted" align="center">
         Made for families, private by design.
       </Text>
-      <Text variant="caption" tone="textMuted" align="center" style={{ fontSize: 11 }}>
-        OneHome {version}
-      </Text>
+      {/* Hold the version number for the end credits. */}
+      <Pressable onLongPress={() => router.push('/credits')} delayLongPress={600} hitSlop={10} accessibilityLabel={`OneHome version ${version}`}>
+        <Text variant="caption" tone="textMuted" align="center" style={{ fontSize: 11, fontVariant: ['tabular-nums'] }}>
+          OneHome {version}
+        </Text>
+      </Pressable>
     </View>
   );
 }
