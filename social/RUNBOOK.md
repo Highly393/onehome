@@ -103,3 +103,31 @@ snap a document, memories, family map, weather, OneHome AI, encryption and safe 
 
 End with a short summary: what was posted (permalinks), how many comments and DMs
 were answered, follower count, and a "For Fazil" list (empty if none).
+
+## Stories (added 2026-12-17, full takeover)
+
+Fazil approved a full takeover on 2026-12-17: post, reply, moderate and adjust strategy
+without asking, inside the hard limits above. Stories do not count toward the
+1-post-per-day limit (that limit is for feed posts and Reels).
+
+- **Morning story, every day (9:41 am run).** Post the next card from `social/stories/`
+  (`s01-...jpg` to `s14-...jpg`, in order) with `create_story` and `image_url` set to
+  its raw.githubusercontent.com URL on branch `claude/project-thread-nghaaz`. Pick
+  the card by day: index = (days since 2026-12-17) mod 14, so `s01` on 2026-12-17,
+  `s02` on 2026-12-18, and so on, cycling. Check story reads first (`story_id,
+  story_timestamp`, `last_3dT`); skip if a story was already posted today.
+- **Reel story (evening run, after a Reel is posted).** Re-share the new Reel's
+  attention: post the same `video_url` as a story with `create_story` (`video_url`)
+  only if the video is 60 seconds or shorter; otherwise skip.
+- To add more cards, edit `STORIES` in `social/tools/make_stories.py` (new ids,
+  true features only), run it, commit to the working branch, check the URLs return 200.
+
+## Data update (2026-12-17)
+
+Reel skip rates (viewers gone in the first 3 seconds) run 61% to 95%. The two best
+posts (Tasks clip and the launch overview, ~52 reach, 61 to 65% skip) open with a
+plain relatable line; the cinematic films that open on logos or slow reveals skip
+worst (v3: 95%). Average watch time is 2 to 6 seconds. So for fresh Reels: open on
+the problem in big text in frame 1, show the app by second 2, keep it 7 to 12 seconds.
+Followers 28 (2026-12-17). Do not post films v9 to v16 from the project files: they
+use an unlicensed music track.
