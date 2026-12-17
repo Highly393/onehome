@@ -308,6 +308,7 @@
   // Hero phone: follows the pointer, sways on its own otherwise
   const hp = $('.hero .phone');
   let mx = 0, my = 0, hx = 0, hy = 0, heroVisible = true, t0 = performance.now();
+  let spin = 0, spinDrag = false;
   if (fine) addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, { passive: true });
   new IntersectionObserver(es => { heroVisible = es[0].isIntersecting; if (heroVisible) requestAnimationFrame(heroLoop); }).observe(hero);
   function heroLoop(now) {
@@ -315,8 +316,9 @@
     const t = (now - t0) / 1000;
     const idleY = Math.sin(t * 0.6) * 6, idleX = Math.cos(t * 0.45) * 3;
     const sp = Math.min(Math.max(scrollY / innerHeight - 1, 0), 1);
-    const ty = -14 + idleY + mx * 26 + sp * 18, tx = 6 + idleX - my * 16 - sp * 6;
-    hy += (ty - hy) * 0.08; hx += (tx - hx) * 0.08;
+    if (!spinDrag) spin += (0 - spin) * 0.05;
+    const ty = -14 + idleY + mx * 26 + sp * 18 + spin, tx = 6 + idleX - my * 16 - sp * 6;
+    hy += (ty - hy) * (spinDrag ? 0.35 : 0.08); hx += (tx - hx) * 0.08;
     hp.style.setProperty('--ry', hy.toFixed(2) + 'deg');
     hp.style.setProperty('--rx', hx.toFixed(2) + 'deg');
     hp.style.setProperty('--gx', (50 + hy * 2.2).toFixed(1) + '%');
@@ -413,7 +415,7 @@
   });
 
   // Dot-matrix headlines light up letter by letter
-  $$('h2.dot').forEach(h2 => {
+  $$('h2.dot:not(.portal-title)').forEach(h2 => {
     const text = h2.textContent.trim();
     h2.setAttribute('aria-label', text);
     let n = 0;
@@ -608,6 +610,106 @@
   addEventListener('scroll', () => { if (!mTick) { mTick = true; requestAnimationFrame(motionScroll); } }, { passive: true });
   addEventListener('resize', motionScroll);
   motionScroll();
+
+
+  /* ---------- Opening loader ---------- */
+  const loader = $('#loader');
+  const finishLoad = () => { root.classList.add('loaded'); if (loader) { loader.classList.add('done'); setTimeout(() => loader.classList.add('gone'), 1100); } };
+  if (!loader || reduce || root.classList.contains('no-lock')) { if (loader) loader.classList.add('gone'); root.classList.add('loaded'); }
+  else {
+    const cnt = $('#loaderCount'), line = $('#loaderLine'), start = performance.now();
+    let ready = false, shown = 0;
+    Promise.all([document.fonts ? document.fonts.ready : 0, new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true }))]).then(() => { ready = true; });
+    setTimeout(() => { ready = true; }, 3500);
+    (function step(now) {
+      const t = now - start;
+      const target = ready ? 100 : Math.min(90, t / 12);
+      shown += (Math.max(target, Math.min(100, t / 11)) - shown) * 0.12;
+      if (ready && t > 1000 && shown > 99.4) shown = 100;
+      cnt.textContent = String(Math.round(shown));
+      line.style.transform = `scaleX(${(shown / 100).toFixed(3)})`;
+      if (shown >= 100) setTimeout(finishLoad, 180); else requestAnimationFrame(step);
+    })(start);
+  }
+
+  /* ---------- Cursor follower ---------- */
+  const cur = $('#cursor');
+  if (cur && fine && !reduce) {
+    let tx = -50, ty = -50;
+    addEventListener('pointermove', e => {
+      tx = e.clientX; ty = e.clientY;
+      cur.style.setProperty('--cx', tx + 'px'); cur.style.setProperty('--cy', ty + 'px');
+      cur.classList.add('on');
+      cur.classList.toggle('big', !!e.target.closest('a, button, [data-tilt], .phone, summary, input'));
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => cur.classList.remove('on'));
+  }
+
+  /* ---------- Sliding-label buttons ---------- */
+  const arrow = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12L12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $$('.btn').forEach(b => {
+    if (b.classList.contains('is-soon') || b.querySelector('.bl')) return;
+    const label = b.textContent.trim();
+    if (!label) return;
+    b.setAttribute('aria-label', b.getAttribute('aria-label') || label);
+    b.innerHTML = `<span class="bl" aria-hidden="true"><span>${label}</span><span>${label}</span></span>`;
+    if (/btn-(ink|light|primary)/.test(b.className) && !b.classList.contains('btn-sm')) b.insertAdjacentHTML('beforeend', `<i class="ba" aria-hidden="true">${arrow}${arrow}</i>`);
+  });
+
+  /* ---------- Hero phone: thickness, a back, and drag to spin ---------- */
+  if (!reduce) {
+    for (let i = 1; i <= 14; i++) { const e = document.createElement('i'); e.className = 'phone-edge'; e.style.transform = `translateZ(${-i}px)`; hp.prepend(e); }
+    hp.insertAdjacentHTML('beforeend', '<div class="phone-back" aria-hidden="true"><i></i><img src="/assets/mark-white.png" alt="" width="120" height="99"><span>OneHome</span></div>');
+    if (fine) $('.hero-phone').insertAdjacentHTML('beforeend', '<p class="hero-spin" aria-hidden="true">Drag the phone to spin it</p>');
+    let lastX = 0;
+    hp.addEventListener('pointerdown', e => { spinDrag = true; lastX = e.clientX; hp.classList.add('dragging'); hp.setPointerCapture(e.pointerId); });
+    hp.addEventListener('pointermove', e => { if (!spinDrag) return; spin = clamp(spin + (e.clientX - lastX) * 0.7, -200, 200); lastX = e.clientX; });
+    const endSpin = () => { spinDrag = false; hp.classList.remove('dragging'); };
+    hp.addEventListener('pointerup', endSpin); hp.addEventListener('pointercancel', endSpin);
+    hp.addEventListener('dragstart', e => e.preventDefault());
+  }
+
+  /* ---------- Step inside: the doorway opens as you scroll ---------- */
+  const portal = $('#portal'), words = $$('.portal-title .pw');
+  if ($('#room')) paintSky($('#room'), h);
+  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function portalUpdate() {
+    if (!portal || reduce) return;
+    const r = portal.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    const q = clamp(1 - r.top / innerHeight, 0, 1);
+    words.forEach((w, i) => w.style.setProperty('--w', clamp(q * 1.8 - i * 0.18, 0, 1).toFixed(3)));
+    const p = clamp(-r.top / (r.height - innerHeight), 0, 1);
+    const e = ease(clamp((p - 0.08) / 0.78, 0, 1));
+    const narrow = innerWidth < 700;
+    const s = portal.style;
+    s.setProperty('--p', e.toFixed(4));
+    s.setProperty('--dt', ((narrow ? 56 : 58) * (1 - e)).toFixed(2));
+    s.setProperty('--db', (6 * (1 - e)).toFixed(2));
+    s.setProperty('--dx', ((narrow ? 30 : 40) * (1 - e)).toFixed(2));
+    s.setProperty('--dr', (300 * (1 - e)).toFixed(1));
+    s.setProperty('--dr2', (18 * (1 - e)).toFixed(1));
+  }
+  addEventListener('scroll', portalUpdate, { passive: true });
+  addEventListener('resize', portalUpdate);
+  portalUpdate();
+
+
+  /* ---------- Everything else: sideways cards ---------- */
+  const more = $('.more'), feats = $('.more .feats');
+  const sideways = matchMedia('(min-width: 981px) and (min-height: 680px)');
+  function moreUpdate() {
+    if (!more || reduce) return;
+    if (!sideways.matches) { feats.style.setProperty('--hx', '0px'); return; }
+    const r = more.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    const p = clamp(-r.top / (r.height - innerHeight), 0, 1);
+    const travel = Math.max(0, feats.scrollWidth - feats.parentElement.clientWidth);
+    feats.style.setProperty('--hx', (-travel * ease(p)).toFixed(1) + 'px');
+  }
+  addEventListener('scroll', moreUpdate, { passive: true });
+  addEventListener('resize', moreUpdate);
+  moreUpdate();
 
   onScroll();
 })();
