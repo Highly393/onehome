@@ -24,6 +24,7 @@ branch `claude/project-thread-po1fxh` of highly393/onehome
 
 ## Each run, in order
 
+DMs WORK since 2026-12-17 (Fazil added the messaging permission): read and reply every run.
 Known platform limits (checked 2026-12-09): Windsor.ai is on a **Trial** plan, so
 reads only reach the last 30 days and data is cached (no force refresh). Windsor
 cannot read or answer Instagram DMs (no messaging permission). Trial Reels are refused
