@@ -41,7 +41,7 @@ const CUTS={
   cubes:['ONE PLAN.','ONE HOME.'],feats:['ai','cal','chores','dinner','chat','home'],
   phone:'tasks.png',stickers:[['Bins out tonight',CREAM,false],['20 for tidying',YEL,true],['Dentist, 10:00',RED,false]]},
 };
-const CUT=CUTS[Q.get('v')||'morning'];
+const CUT=CUTS[Q.get('v')||'morning'];const ST={morning:'B',plan:'C'}[Q.get('v')||'morning']||'A';
 
 // ---------- maths ----------
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -111,6 +111,7 @@ const IMG={};function load(n){return new Promise(r=>{const i=new Image();i.onloa
 const BEAT=0.5;
 // S1 intro: a ball bounces on a line, then swells to fill the frame
 function sIntro(t){
+  if(ST==='B')return sIntroB(t);if(ST==='C')return sIntroC(t);
   bg(INK);
   const y0=cy+(P?260:190)*s;
   const lx0=P?cx-430*s:cx-760*s,lx1=P?cx+430*s:cx+760*s;
@@ -137,6 +138,34 @@ function sIntro(t){
   if(t>1.66){const q=eIX(pr(t,1.66,2.0));R=lerp(r,Math.hypot(W,H)*0.6,q);[x,y]=[lerp(x,cx,q),lerp(y,cy,q)]}
   g.save();g.translate(x,y+r*(1-sy));g.scale(sx,sy);circ(0,0,R,CUT.bg);g.restore();
 }
+
+// B: a red bar slashes across, three bars stack, then shutter blinds close into red
+function sIntroB(t){
+  bg(INK);
+  const n=6,bh=H/n;
+  const sl=eOX(pr(t,0.1,0.5));const bw=W*0.7*sl;
+  // slash bar with a shake
+  const sh=(t>0.45&&t<0.75)?Math.sin(t*90)*10*s*(1-pr(t,0.45,0.75)):0;
+  g.save();g.translate(cx+sh,cy);g.rotate(-0.18);
+  const bars=[[0,RED,0.1],[-150*s,CREAM,0.5],[150*s,BLUE,0.75]];
+  for(const[dy,c,ti]of bars){const q=eOX(pr(t,ti,ti+0.35));if(q<=0)continue;const ex=eIX(pr(t,1.35,1.6));g.fillStyle=c;g.fillRect(-W*0.7*q+W*1.5*ex,dy-48*s,W*1.4*q,96*s)}
+  g.restore();
+  // tick marks counting up like an alarm
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2-Math.PI/2;const on=t>0.6+i*0.05;if(!on||t>1.5)continue;g.strokeStyle=CREAM;g.lineWidth=8*s;g.lineCap='round';const r0=(P?330:300)*s,r1=r0+40*s;g.beginPath();g.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);g.lineTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);g.stroke()}
+  // blinds close into the type colour
+  for(let i=0;i<n;i++){const q=eIOC(pr(t,1.55+i*0.05,1.85+i*0.05));if(q<=0)continue;g.fillStyle=CUT.bg;g.fillRect(0,i*bh,W,bh*q+1)}
+}
+// C: a yellow square spins in, squashes on the beat, then zooms to fill
+function sIntroC(t){
+  bg(INK);
+  const pin=eOB(pr(t,0.05,0.45));const z=eIX(pr(t,1.45,1.95));
+  let sc=pin;for(const ti of[0.75,1.0,1.25]){const d=Math.abs(t-ti);if(d<0.07)sc*=1+0.18*(1-d/0.07)}
+  const side=180*s*sc+z*Math.hypot(W,H)*1.6;
+  g.save();g.translate(cx,cy);g.rotate((1-pin)*3+t*1.2*(1-z));
+  rr(-side/2,-side/2,side,side,side*0.18*(1-z));g.fillStyle=CUT.bg;g.fill();g.restore();
+  // orbit dots
+  for(let i=0;i<3;i++){const a=t*4+i*2.1;const r=260*s*(1-z);if(t>0.4&&r>1)circ(cx+Math.cos(a)*r,cy+Math.sin(a)*r*0.6,18*s,[RED,BLUE,PINK][i])}
+}
 // S2 type: FAMILY LIFE / IS A LOT.
 function sType(t){
   bg(CUT.bg);
@@ -153,10 +182,14 @@ function sType(t){
       const ww=TW(w,S,'AB','',-0.03*S);
       const p=eOX(pr(t,times[w],times[w]+0.2));
       if(t>=times[w]){
-        let dx=(1-p)*W*1.1*from[w],dy=from[w]===0?-(1-p)*H*0.8:0;
+        let dx=(1-p)*W*1.1*from[w],dy=from[w]===0?-(1-p)*H*0.8:0,rot=0,stamp=1;
+        if(ST==='B'){const pb=eOB(pr(t,times[w],times[w]+0.28));dx=0;dy=-(1-pb)*H*0.7;rot=(1-pb)*0.5*(from[w]||1)}
+        if(ST==='C'){dx=0;dy=0;stamp=lerp(3.2,1,eOX(pr(t,times[w],times[w]+0.16)))}
         let sc=1;if(w===LAST){const q=pr(t,3.5,3.75);sc=1+0.07*Math.sin(q*Math.PI)}
         const col=w===CUT.type.plate?CREAM:INK;
-        g.save();g.translate(x+ww/2+dx,y+dy-exit*H*1.1);g.scale(sc,sc);
+        let ex=0,ez=1;if(ST==='B')ex=0;else if(ST==='C')ez=1+exit*6;else ex=exit*H*1.1;
+        let shk=0;if(ST==='C'){for(const tw_ of Object.values(times)){const d=t-tw_-0.16;if(d>0&&d<0.12)shk+=Math.sin(d*120)*14*s*(1-d/0.12)}}
+        g.save();g.translate(cx+(x+ww/2+dx-cx)*ez+shk,cy+(y+dy-ex-cy)*ez);g.rotate(rot);g.scale(sc*stamp*ez,sc*stamp*ez);g.globalAlpha=ST==='C'?cl(1.6-exit*1.6):1;
         if(w===CUT.type.plate){const pad=S*0.06;g.globalAlpha=1;rr(-ww/2-pad,-S*0.78,ww+pad*2,S*0.9,S*0.08);g.fillStyle=INK;g.fill()}
         T(w,-ww/2,0,S,col,{ls:-0.03*S});g.restore();
       }
@@ -164,6 +197,8 @@ function sType(t){
     }
     y+=L;
   }
+  g.globalAlpha=1;
+  if(ST==='B'){const n=7,bw=W/n;for(let i=0;i<n;i++){const q=eIOC(pr(t,3.78+i*0.025,3.96+i*0.025));if(q>0){g.fillStyle=CREAM;g.fillRect(i*bw,0,bw+1,H*q)}}}
 }
 // S3/S4 chaos bubbles, then they collapse into the house
 const MSGS=CUT.msgs;
@@ -189,8 +224,12 @@ function sChaos(t){
   BUB.forEach((b,i)=>{
     if(t<b.t)return;
     const pin=eOB(pr(t,b.t,b.t+0.2));
-    const tc=5.0+i*0.012,q=eIC(pr(t,tc,tc+0.42));
-    const bw=TW(b.m,42*s,'IN',600)+42*s*1.3;const x=lerp(cl(b.fx*W,bw/2+50*s,W-bw/2-50*s),mx+MARK.p[0][0]*ms,q),y=lerp(b.fy*H,my+MARK.p[0][1]*ms,q);
+    const tc=5.0+i*0.012,q=eIC(pr(t,tc,tc+0.42));const ang=ST==='B'?q*Math.PI*2.5*(i%2?1:-1):0;
+    const bw=TW(b.m,42*s,'IN',600)+42*s*1.3;let x=lerp(cl(b.fx*W,bw/2+50*s,W-bw/2-50*s),mx+MARK.p[0][0]*ms,q),y=lerp(b.fy*H,my+MARK.p[0][1]*ms,q);
+    if(ST==='B'){const ox=mx+MARK.p[0][0]*ms,oy=my+MARK.p[0][1]*ms;const dx_=x-ox,dy_=y-oy;x=ox+dx_*Math.cos(ang)-dy_*Math.sin(ang);y=oy+dx_*Math.sin(ang)+dy_*Math.cos(ang)}
+    if(ST==='C'){const tp=5.0+i*0.022;const pq=pr(t,tp,tp+0.12);const bx_=cl(b.fx*W,bw/2+50*s,W-bw/2-50*s),by_=b.fy*H;
+      if(pq>0){for(let j=0;j<6;j++){const a=j/6*Math.PI*2;const r=pq*90*s;g.globalAlpha=1-pq;circ(bx_+Math.cos(a)*r,by_+Math.sin(a)*r,12*s*(1-pq),b.bg===CREAM?INK:b.bg)}g.globalAlpha=1}
+      if(pq>=1)return;g.save();g.translate(bx_,by_);bubble(b,pin*(1+pq*0.3));g.restore();return}
     if(q>=1)return;
     g.save();g.translate(x,y);g.rotate(q*3*(i%2?1:-1));bubble(b,pin*(1-q));g.restore();
   });
@@ -202,6 +241,7 @@ function sChaos(t){
 }
 // S5 cubes: one block splits into rooms
 function sCubes(t){
+  if(ST==='B')return sBurst(t);if(ST==='C')return sDots(t);
   bg(BLUE);
   const[ox,oy]=P?[cx,H*0.36]:[W*0.66,cy];
   const half=(P?120:112)*s;
@@ -225,6 +265,32 @@ function sCubes(t){
   g.save();g.translate(ox,oy);g.scale(pin,pin);
   for(const p of polys){g.beginPath();p.pts.forEach(([x,y])=>g.lineTo(x,-y));g.closePath();g.fillStyle=p.c;g.fill();g.strokeStyle=INK;g.lineWidth=4*s;g.lineJoin='round';g.stroke()}
   g.restore();
+  label(CUT.cubes,null,6.5,t,CREAM,null,0.5);
+}
+
+// B: a square spins and morphs into a starburst, then splits into four
+function sBurst(t){
+  bg(PINK);const[ox,oy]=P?[cx,H*0.36]:[W*0.66,cy];
+  const pin=eOB(pr(t,6.25,6.5));const m=eIOC(pr(t,6.7,7.1));const sp=eOB(pr(t,7.3,7.6));
+  const N=24,R=(P?230:200)*s*pin;
+  const draw=(dx,dy,sc,col,rot)=>{g.save();g.translate(ox+dx,oy+dy);g.rotate(rot);g.scale(sc,sc);g.beginPath();
+    for(let i=0;i<N;i++){const a=i/N*Math.PI*2;const sq=1/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));const rs=R*0.8*sq;const rb=R*(i%2?0.62:1.08);const r=lerp(rs,rb,m);g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}
+    g.closePath();g.fillStyle=col;g.fill();g.strokeStyle=INK;g.lineWidth=8*s;g.stroke();g.restore()};
+  const rot=(t-6.25)*1.4;
+  draw(-14*s,14*s,1,INK,rot);
+  if(sp<=0.01)draw(0,0,1,RED,rot);
+  else{const d=sp*(P?150:130)*s;[[RED,-1,-1],[YEL,1,-1],[BLUE,-1,1],[CREAM,1,1]].forEach(([c,a,b])=>draw(a*d,b*d,0.55,c,rot*1.5))}
+  label(CUT.cubes,null,6.5,t,INK,null,0.5);
+}
+// C: a halftone dot ring that breathes and spins
+function sDots(t){
+  bg(INK);const[ox,oy]=P?[cx,H*0.36]:[W*0.66,cy];
+  const pin=eOC(pr(t,6.25,6.6));const R=(P?260:220)*s;const gs=20*s;
+  for(let y=-R*1.4;y<=R*1.4;y+=gs)for(let x=-R*1.4;x<=R*1.4;x+=gs){
+    const a=Math.atan2(y,x)+(t-6.25)*1.5;const d=Math.hypot(x,y)/R;
+    const ring=Math.exp(-Math.pow((d-0.75-0.08*Math.sin(a*3+t*4))*4,2));
+    const r=gs*0.48*ring*pin*(0.6+0.4*Math.sin(a*2+t*6));if(r<0.6)continue;
+    circ(ox+x,oy+y*(1-0.35*eIOC(pr(t,7.2,7.7))),r,ring>0.85&&Math.sin(a*5)>0.6?CUT.bg:CREAM)}
   label(CUT.cubes,null,6.5,t,CREAM,null,0.5);
 }
 // Feature shots ------------------------------------------------
@@ -360,8 +426,8 @@ function sTiles(t){
   tiles.forEach((c,i)=>{
     const col=i%cols,row=Math.floor(i/cols);const ti=14.0+i*0.11;
     const q=eOX(pr(t,ti,ti+0.3));if(t<ti)return;
-    let x=mx+col*(tw+gap),y=top+row*(th+gap)+(1-q)*H*0.7;
-    g.save();g.translate(x+tw/2,y+th/2);g.rotate((1-q)*0.2*(i%2?1:-1));const sc=1-shrink;g.translate(-(x+tw/2-cx)*shrink,-(y+th/2-cy)*shrink);g.scale(sc,sc);
+    let x=mx+col*(tw+gap),y=top+row*(th+gap)+(ST==='A'?(1-q)*H*0.7:0);
+    g.save();g.translate(x+tw/2,y+th/2);if(ST==='A')g.rotate((1-q)*0.2*(i%2?1:-1));const sc=1-shrink;if(ST==='B')g.scale(Math.max(0.001,Math.abs(Math.cos((1-eOB(pr(t,ti,ti+0.35)))*Math.PI/2))),1);if(ST==='C'){const qq=eOB(pr(t,ti,ti+0.3));g.scale(qq,qq);g.rotate((1-qq)*0.6)}g.translate(-(x+tw/2-cx)*shrink,-(y+th/2-cy)*shrink);g.scale(sc,sc);
     rr(-tw/2,-th/2,tw,th,28*s);g.fillStyle=c;g.fill();
     const lt=(c===INK||c===BLUE)?CREAM:INK;const p0=-tw/2+30*s,q0=-th/2+30*s;const lsz=(P?24:21)*s;
     const lbl=['REMINDERS','CHORES DONE','THIS WEEK','MEALS PLANNED','SHOPPING','AT HOME'][i];
@@ -392,7 +458,10 @@ function sPhone(t){
   const[px,py]=P?[cx,cy+250*s]:[W*0.64,cy+10*s];
   const q=eOB(pr(t,16.0,16.32));
   const exit=eIC(pr(t,17.3,17.5));
-  g.save();g.translate(px,py+exit*H);g.rotate(lerp(-0.25,-0.04,q)+Math.sin((t-16)*2)*0.01);g.scale(lerp(0.2,1,q),lerp(0.2,1,q));
+  g.save();
+  if(ST==='B'){g.translate(px+(1-q)*W*1.1-exit*W*1.2,py);g.rotate(lerp(0.5,0.05,q));}
+  else if(ST==='C'){const qd=eOB(pr(t,16.0,16.4));g.translate(px,py-(1-qd)*H*1.1);g.rotate(0.04*Math.sin((t-16)*3));const ez=1+exit*3;g.scale(ez,ez);}
+  else{g.translate(px,py+exit*H);g.rotate(lerp(-0.25,-0.04,q)+Math.sin((t-16)*2)*0.01);g.scale(lerp(0.2,1,q),lerp(0.2,1,q));}
   rr(-pw/2,-ph/2,pw,ph,pw*0.16);g.fillStyle=INK;g.fill();
   const b=pw*0.035;g.save();rr(-pw/2+b,-ph/2+b,pw-2*b,ph-2*b,pw*0.13);g.clip();
   const img=IMG[CUT.phone];const iw=pw-2*b,ih=iw*img.height/img.width;const scroll=eIOC(pr(t,16.5,17.3))*(ih-(ph-2*b))*0.6;
@@ -472,7 +541,7 @@ const FEAT={cal:[fCalendar,8,INK],chores:[fChores,9,CREAM],dinner:[fDinner,10,RE
 const FSLOTS=CUT.feats.map((k_,i)=>{const[fn,o,bc]=FEAT[k_];const a=8+i;return[a,a+1,t=>fn(t-a+o),bc]});
 
 const SCENES=[
-  [0,2,sIntro,INK],[2,4,sType,CUT.bg],[4,6.25,sChaos,CREAM],[6.25,8,sCubes,BLUE],
+  [0,2,sIntro,INK],[2,4,sType,CUT.bg],[4,6.25,sChaos,CREAM],[6.25,8,sCubes,ST==='B'?PINK:ST==='C'?INK:BLUE],
   ...FSLOTS,
   [14,16,sTiles,CREAM],[16,17.5,sPhone,BLUE],[17.5,DUR+1,sEnd,CREAM]];
 function chrome(t,bgc){
@@ -486,7 +555,16 @@ function chrome(t,bgc){
   T('ONE FAMILY. ONE SPACE.',W-m,H-m,sz,c,{f:'IN',w:700,ls:2*s,al:'right'});
   g.globalAlpha=1;
 }
-function drawAt(t){for(const[a,b,fn,bc]of SCENES)if(t>=a&&t<b){fn(t);chrome(t,bc);return}}
+function trans(t){
+  if(ST==='A')return;
+  for(let i=1;i<SCENES.length;i++){const a=SCENES[i][0];const prevC=SCENES[i-1][3];const nextC=SCENES[i][3];if(prevC===nextC)continue;
+    const d=0.16;if(t<a||t>a+d)continue;const p=eIOC((t-a)/d);g.fillStyle=prevC;
+    if(ST==='B'){g.beginPath();const sk=H*0.35;const x0=p*(W+sk);g.moveTo(x0,0);g.lineTo(W+sk,0);g.lineTo(W+sk,H);g.lineTo(x0-sk,H);g.closePath();g.fill();
+      g.fillStyle=YEL;g.beginPath();g.moveTo(x0,0);g.lineTo(x0+30*s,0);g.lineTo(x0+30*s-sk,H);g.lineTo(x0-sk,H);g.closePath();g.fill()}
+    else{g.beginPath();g.rect(0,0,W,H);g.arc(cx,cy,p*Math.hypot(W,H)*0.55,0,Math.PI*2,true);g.fill('evenodd');
+      g.strokeStyle=nextC===INK?CREAM:INK;g.lineWidth=14*s*(1-p);g.beginPath();g.arc(cx,cy,p*Math.hypot(W,H)*0.55,0,Math.PI*2);g.stroke()}}
+}
+function drawAt(t){for(const[a,b,fn,bc]of SCENES)if(t>=a&&t<b){fn(t);trans(t);chrome(t,bc);return}}
 // grain
 const grain=document.createElement('canvas');grain.width=grain.height=384;
 {const x=grain.getContext('2d');const d=x.createImageData(384,384);const R=rng(3);for(let i=0;i<d.data.length;i+=4){const v=R()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0)}
