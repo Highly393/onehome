@@ -1,0 +1,12 @@
+OneHome Reels v19 (three 15 s cuts in the v18 "A day at home" style): licensing
+
+MUSIC
+Each score (music-ai.wav, music-eve.wav, music-wkd.wav) is synthesised from scratch by make_music.py
+(Python + numpy oscillators, noise and filters). No samples, loops or third-party recordings.
+Rebuild: python3 make_music.py music-<cut>.wav <cut>
+
+FONTS (SIL Open Font License 1.1): Doto and Poppins, the OneHome website fonts.
+
+IMAGES: OneHome's own web app screenshots (social/screens in the repo).
+
+RENDER: bash run.sh ai eve wkd   (needs node + playwright + ffmpeg)
