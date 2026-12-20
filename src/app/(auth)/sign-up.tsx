@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { BackButton } from '@/components/back-button';
 import { ScreenTitle } from '@/components/brand';
 import { Button, Card, Icon, Screen, Text, TextField, type TextFieldHandle } from '@/components/ui';
 import { signUp } from '@/features/auth/api';
+import { WaveScaffold } from '@/features/intro/wave-header';
 import { toUserMessage } from '@/lib/errors';
 import { signUpSchema, validate } from '@/lib/validation';
 import { useTheme } from '@/theme/theme-provider';
@@ -52,9 +52,7 @@ export default function SignUp() {
   }
 
   return (
-    <Screen edgeTop>
-      <BackButton />
-      <ScreenTitle title="Create your account" subtitle="It takes less than a minute." />
+    <WaveScaffold title="Create your account" subtitle="It takes less than a minute.">
       <TextField
         label="Your name"
         value={displayName}
@@ -106,6 +104,6 @@ export default function SignUp() {
         </Text>
         <Button label="Read the privacy policy" variant="ghost" onPress={() => router.push('/privacy')} />
       </View>
-    </Screen>
+    </WaveScaffold>
   );
 }

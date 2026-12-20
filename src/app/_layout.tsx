@@ -14,6 +14,7 @@ import { ToastProvider, useToast } from '@/components/ui';
 import { authErrorFromUrl, clearAuthParamsFromAddressBar, exchangeCodeFromUrl } from '@/features/auth/api';
 import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
 import { HouseholdProvider, useHousehold } from '@/features/household/household-provider';
+import { BrandIntro } from '@/features/intro/brand-intro';
 import { configureNotifications } from '@/features/reminders/local-notifications';
 import { AppLockProvider } from '@/features/security/app-lock';
 import { installCrashReporting, setCrashScreen } from '@/lib/crash-report';
@@ -155,6 +156,7 @@ function RootNavigator() {
           <Stack.Screen name="join" options={{ presentation: 'modal', headerShown: true, title: 'Join a household' }} />
         </Stack.Protected>
       </Stack>
+      <BrandIntro />
     </NavThemeProvider>
   );
 }

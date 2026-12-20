@@ -500,18 +500,36 @@ h1,h2,h3,p{margin:0}
 }
 
 /* ================= Opening loader ================= */
+/* Night flood, the mark locking together from two halves, the wordmark sliding out,
+   then a tilted stack of colour bands sweeps across and carries the loader away. */
 .loader{display:none}
-.js .loader{display:flex;position:fixed;inset:0;z-index:95;flex-direction:column;align-items:center;justify-content:center;background:var(--night);color:#fff;transition:transform 1s cubic-bezier(.76,0,.24,1),border-radius 1s cubic-bezier(.76,0,.24,1);animation:loaderFailsafe .01s linear 5s forwards}
-.js .loader.done{transform:translateY(-105%);border-radius:0 0 50% 50%/0 0 22vh 22vh}
+.js .loader{display:flex;position:fixed;inset:0;z-index:95;flex-direction:column;align-items:center;justify-content:center;background:var(--night);color:#fff;overflow:hidden;animation:loaderFailsafe .01s linear 6s forwards}
+.js .loader.sweep{background:transparent;transition:background 0s linear .5s}
 .js .loader.gone{display:none}
-@keyframes loaderFailsafe{to{transform:translateY(-105%);visibility:hidden}}
-.loader-in{display:flex;flex-direction:column;align-items:center;gap:14px;transition:opacity .4s,translate .6s var(--ease)}
-.loader.done .loader-in{opacity:0;translate:0 -40px}
-.loader-in img{width:64px;height:auto;animation:orbIn 1s var(--ease) both}
-.loader-word{font-weight:600;font-size:22px;letter-spacing:-.01em;animation:fadeUp .8s var(--ease) both .15s}
+@keyframes loaderFailsafe{to{visibility:hidden}}
+.loader-in{display:flex;align-items:center;transition:opacity 0s linear .5s}
+.loader.sweep .loader-in,.loader.sweep .loader-line{opacity:0}
+.loader-mark{position:relative;display:block;width:72px;height:59px;animation:markLock .5s var(--ease) .62s both}
+.lm{position:absolute;top:0;height:100%;width:50%;background:url(/assets/mark-white.png) no-repeat;background-size:72px 59px}
+.lm-l{left:0;background-position:0 0;animation:pieceL .7s cubic-bezier(.23,1,.32,1) .12s both}
+.lm-r{right:0;background-position:-36px 0;animation:pieceR .7s cubic-bezier(.23,1,.32,1) .12s both}
+@keyframes pieceL{from{opacity:0;transform:translate(-90px,70px) rotate(-55deg)}25%{opacity:1}}
+@keyframes pieceR{from{opacity:0;transform:translate(90px,-70px) rotate(55deg)}25%{opacity:1}}
+@keyframes markLock{0%,100%{scale:1}40%{scale:1.08}}
+.loader-word{display:block;overflow:hidden;width:0;margin-left:0;font-weight:600;font-size:30px;line-height:44px;letter-spacing:-.01em;white-space:nowrap;animation:wordOut .46s cubic-bezier(.23,1,.32,1) .72s forwards}
+.loader-word>span{display:inline-block;width:160px;animation:wordIn .46s cubic-bezier(.23,1,.32,1) .72s both}
 .loader-word b{color:#9DBBFF;font-weight:600}
-.loader-count{font-size:clamp(64px,10vw,120px);font-variant-numeric:tabular-nums;color:#fff;opacity:.92}
-.loader-line{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.08)}
+@keyframes wordOut{to{width:160px;margin-left:14px}}
+@keyframes wordIn{from{opacity:0;transform:translateX(-28px)}}
+.loader-sweep{position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;rotate:-28deg;pointer-events:none}
+.loader-sweep i{position:absolute;left:-15%;width:130%;height:62vmax;top:calc(50% - 31vmax);border-radius:31vmax;translate:0 calc(var(--o) * 1vmax + 120vmax)}
+.loader-sweep i:nth-child(1){background:#24307A;--o:0;margin-left:-6%}
+.loader-sweep i:nth-child(2){background:#3B5BDB;--o:36;margin-left:6%}
+.loader-sweep i:nth-child(3){background:#7C6CF2;--o:72;margin-left:-6%}
+.loader-sweep i:nth-child(4){background:#FF7AA8;--o:108;margin-left:6%}
+.loader-sweep i:nth-child(5){background:#FFB86B;--o:144;margin-left:-6%}
+.loader.sweep .loader-sweep i{transition:translate 1.05s cubic-bezier(.65,0,.35,1);translate:0 calc(var(--o) * 1vmax - 300vmax)}
+.loader-line{position:absolute;left:0;right:0;bottom:0;height:3px;transition:opacity 0s linear .5s;background:rgba(255,255,255,.08)}
 .loader-line i{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#FFB86B,#FF7AA8,#9C8CFF,#5BB8FF,#7BE0B5);transition:transform .2s linear}
 .js:not(.loaded) .lock-time .dg,.js:not(.loaded) .orb,.js:not(.loaded) .lock-greet,.js:not(.loaded) .lock-open{animation-play-state:paused}
 
@@ -691,3 +709,23 @@ h1,h2,h3,p{margin:0}
 .wipe.out span{opacity:0;translate:0 -20px;transition-delay:0s}
 html.lenis{scroll-behavior:auto}
 @media (prefers-reduced-motion:reduce){.aurora{display:none}.hero-copy,.hero-phone,.wall-frame img{transform:none!important;opacity:1!important}.wipe{display:none}}
+
+/* ================= Hero swells ================= */
+/* Layered colour hills rise into the bottom of the hero once it opens, drift slowly,
+   and the front one is the night of the next section, so the hero ends in a wave. */
+.swells{position:absolute;left:0;right:0;bottom:0;height:220px;z-index:0;pointer-events:none;overflow:hidden}
+.swells i{position:absolute;left:var(--x);bottom:calc(var(--h) - var(--d));width:var(--d);height:var(--d);border-radius:50%;background:var(--c);transform:translate3d(0,calc(var(--h) + 40px),0);transition:transform 1.1s cubic-bezier(.23,1,.32,1) var(--dl)}
+.swells i:nth-child(1){--d:260vw;--x:-150vw;--h:170px;--c:#FFB86B;--dl:.05s}
+.swells i:nth-child(2){--d:200vw;--x:10vw;--h:145px;--c:#FF7AA8;--dl:.13s}
+.swells i:nth-child(3){--d:240vw;--x:-125vw;--h:118px;--c:#7C6CF2;--dl:.21s}
+.swells i:nth-child(4){--d:190vw;--x:15vw;--h:92px;--c:#3B5BDB;--dl:.29s}
+.swells i:nth-child(5){--d:230vw;--x:-100vw;--h:66px;--c:#24307A;--dl:.37s}
+.swells i:nth-child(6){--d:400vw;--x:-150vw;--h:38px;--c:var(--night);--dl:.45s}
+.hero.enter .swells i{transform:translate3d(0,0,0)}
+.hero.enter .swells i:nth-child(-n+5){animation:swell var(--t,7s) ease-in-out 1.6s infinite alternate}
+.swells i:nth-child(2n){--t:6.2s;--s:-1}
+.swells i:nth-child(2n+1){--t:7.6s;--s:1}
+@keyframes swell{from{translate:0 0}to{translate:calc(var(--s) * 5vw) 6px}}
+.hero-grid{position:relative;z-index:1}
+@media (max-width:560px){.swells{height:150px}.swells i{bottom:calc(var(--h) * .65 - var(--d))}}
+@media (prefers-reduced-motion:reduce){.swells i{transform:none!important;transition:none!important;animation:none!important}}

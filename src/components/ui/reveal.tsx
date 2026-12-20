@@ -21,7 +21,18 @@ const rise = {
  * block stranded at a scroll-dependent offset (seen in iPhone Safari), while a
  * keyframe never moves it out of the page's flow.
  */
-export function Reveal({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Reveal({
+  index = 0,
+  delay = 0,
+  children,
+  style,
+}: {
+  index?: number;
+  /** Extra wait before the cascade starts, in ms. */
+  delay?: number;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
   const reduced = useReducedMotion();
   return (
     <Animated.View
@@ -29,7 +40,7 @@ export function Reveal({ index = 0, children, style }: { index?: number; childre
         style,
         reduced
           ? null
-          : { animationName: rise, animationDuration: 620, animationDelay: index * STAGGER, animationFillMode: 'backwards', animationTimingFunction: EASE_OUT },
+          : { animationName: rise, animationDuration: 620, animationDelay: Math.max(0, delay) + index * STAGGER, animationFillMode: 'backwards', animationTimingFunction: EASE_OUT },
       ]}>
       {children}
     </Animated.View>
