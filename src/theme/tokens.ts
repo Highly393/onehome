@@ -185,3 +185,12 @@ export const tileColors = {
   grey: '#8E8E93',
   hearth: '#E8613C',
 } as const;
+
+/**
+ * The layered "brand wave" colours, back to front: deep night, then the same
+ * blue → violet → pink → amber run as the website's loader line.
+ */
+export const waveInks = {
+  night: '#0A1222',
+  layers: ['#24307A', '#3B5BDB', '#7C6CF2', '#FF7AA8', '#FFB86B'],
+} as const;

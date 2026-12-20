@@ -2,11 +2,10 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { ScreenTitle } from '@/components/brand';
-import { Button, Screen, Text, TextField, type TextFieldHandle } from '@/components/ui';
-import { BackButton } from '@/components/back-button';
+import { Button, Text, TextField, type TextFieldHandle } from '@/components/ui';
 import { signIn } from '@/features/auth/api';
 import { SocialSignIn } from '@/features/auth/social-buttons';
+import { WaveScaffold } from '@/features/intro/wave-header';
 import { toUserMessage } from '@/lib/errors';
 import { signInSchema, validate } from '@/lib/validation';
 
@@ -33,9 +32,7 @@ export default function SignIn() {
   };
 
   return (
-    <Screen edgeTop>
-      <BackButton />
-      <ScreenTitle title="Welcome back" subtitle="Sign in to your household." />
+    <WaveScaffold title="Welcome back" subtitle="Sign in to your household.">
       <SocialSignIn />
       <TextField
         label="Email"
@@ -77,6 +74,6 @@ export default function SignIn() {
         <Button label="Sign in" onPress={submit} loading={loading} testID="sign-in-submit" />
         <Button label="Create an account instead" variant="ghost" onPress={() => router.replace('/sign-up')} />
       </View>
-    </Screen>
+    </WaveScaffold>
   );
 }

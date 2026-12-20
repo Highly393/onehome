@@ -614,11 +614,18 @@
 
 
   /* ---------- Opening loader ---------- */
+  // The mark assembles and the wordmark slides out (CSS). Once the page is ready and that
+  // has played, colour bands sweep across and carry the loader away.
   const loader = $('#loader');
-  const finishLoad = () => { root.classList.add('loaded'); if (loader) { loader.classList.add('done'); setTimeout(() => loader.classList.add('gone'), 1100); } };
+  const finishLoad = () => {
+    if (!loader) return;
+    loader.classList.add('sweep');
+    setTimeout(() => root.classList.add('loaded'), 520); // the bands cover the screen here
+    setTimeout(() => loader.classList.add('gone'), 1150);
+  };
   if (!loader || reduce || root.classList.contains('no-lock')) { if (loader) loader.classList.add('gone'); root.classList.add('loaded'); }
   else {
-    const cnt = $('#loaderCount'), line = $('#loaderLine'), start = performance.now();
+    const line = $('#loaderLine'), start = performance.now();
     let ready = false, shown = 0;
     Promise.all([document.fonts ? document.fonts.ready : 0, new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true }))]).then(() => { ready = true; });
     setTimeout(() => { ready = true; }, 3500);
@@ -626,10 +633,10 @@
       const t = now - start;
       const target = ready ? 100 : Math.min(90, t / 12);
       shown += (Math.max(target, Math.min(100, t / 11)) - shown) * 0.12;
-      if (ready && t > 1000 && shown > 99.4) shown = 100;
-      cnt.textContent = String(Math.round(shown));
+      if (ready && shown > 99.4) shown = 100;
       line.style.transform = `scaleX(${(shown / 100).toFixed(3)})`;
-      if (shown >= 100) setTimeout(finishLoad, 180); else requestAnimationFrame(step);
+      // Let the mark and wordmark finish their entrance before the sweep.
+      if (shown >= 100 && t > 1250) setTimeout(finishLoad, 120); else requestAnimationFrame(step);
     })(start);
   }
 

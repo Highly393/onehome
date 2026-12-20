@@ -1,9 +1,8 @@
 import { useState } from 'react';
 
-import { BackButton } from '@/components/back-button';
-import { ScreenTitle } from '@/components/brand';
-import { Button, Screen, Text, TextField } from '@/components/ui';
+import { Button, Text, TextField } from '@/components/ui';
 import { requestPasswordReset } from '@/features/auth/api';
+import { WaveScaffold } from '@/features/intro/wave-header';
 import { toUserMessage } from '@/lib/errors';
 import { emailSchema, validate } from '@/lib/validation';
 
@@ -29,16 +28,13 @@ export default function ForgotPassword() {
   };
 
   return (
-    <Screen edgeTop>
-      <BackButton />
-      <ScreenTitle
-        title="Reset your password"
-        subtitle={
+    <WaveScaffold
+      title="Reset your password"
+      subtitle={
           sent
             ? 'If an account exists for that email, a reset link is on its way. Open it on this phone.'
-            : 'Enter your email and we’ll send you a secure reset link.'
-        }
-      />
+          : 'Enter your email and we’ll send you a secure reset link.'
+      }>
       {!sent ? (
         <>
           <TextField
@@ -57,6 +53,6 @@ export default function ForgotPassword() {
       ) : (
         <Text tone="textSecondary">You can close this screen.</Text>
       )}
-    </Screen>
+    </WaveScaffold>
   );
 }
