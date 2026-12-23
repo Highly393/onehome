@@ -1,7 +1,8 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 
 import { useAuth } from '@/features/auth/auth-provider';
+import { useChatRealtime } from '@/features/chat/api';
 import { useHousehold } from '@/features/household/household-provider';
 import { useReminders } from '@/features/home/api';
 import { useLocationHeartbeat } from '@/features/location/api';
@@ -21,6 +22,11 @@ function ReminderSync({ householdId }: { householdId: string }) {
   return null;
 }
 
+function ChatSync({ userId }: { userId: string }) {
+  useChatRealtime(userId);
+  return null;
+}
+
 function LocationHeartbeat({ householdId, userId }: { householdId: string; userId: string }) {
   useLocationHeartbeat(householdId, userId);
   return null;
@@ -34,6 +40,8 @@ function AmbientWeather({ timezone }: { timezone: string | null }) {
   const { weather } = useAppearance();
   const effect = useSkyEffect(timezone);
   useAskForLocationOnce(weather === 'live');
+  // Rain and dots drifting over messages make them hard to read, so chats stay clear.
+  if (usePathname().startsWith('/chat')) return null;
   return <WeatherEffects effect={effect} variant="ambient" />;
 }
 
@@ -47,6 +55,7 @@ export default function AppLayout() {
   return (
     <>
       {current && session ? <ReminderSync householdId={current.id} /> : null}
+      {current && session ? <ChatSync userId={session.user.id} /> : null}
       {current && session && process.env.EXPO_OS !== 'web' ? <LocationHeartbeat householdId={current.id} userId={session.user.id} /> : null}
       <Stack
         screenOptions={{
@@ -77,8 +86,9 @@ export default function AppLayout() {
         <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
         <Stack.Screen name="preferences" options={{ title: 'Notifications' }} />
         <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
-        <Stack.Screen name="chat/index" options={{ title: 'Chat' }} />
-        <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
+        {/* The chat draws its own header. Back is an edge swipe only, so swiping a message can reply to it. */}
+        <Stack.Screen name="chat/[id]" options={{ title: 'Chat', headerShown: false, fullScreenGestureEnabled: false }} />
+        <Stack.Screen name="lists/index" options={{ title: 'Lists', headerShown: false }} />
         <Stack.Screen name="library/index" options={{ title: 'Family library' }} />
         <Stack.Screen name="library/[id]" options={{ title: 'Library' }} />
         <Stack.Screen name="library/edit" options={{ title: 'Library item', presentation: 'modal' }} />

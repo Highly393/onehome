@@ -5,8 +5,7 @@ import { Alert, Platform, Pressable, View } from 'react-native';
 import { TabScreen } from '@/components/tab-screen';
 import { Avatar, Card, Divider, Icon, ListRow, Text } from '@/components/ui';
 import { signOut } from '@/features/auth/api';
-import { useAuth, useUserId } from '@/features/auth/auth-provider';
-import { useConversations } from '@/features/chat/api';
+import { useAuth } from '@/features/auth/auth-provider';
 import { useDashboardCounts } from '@/features/home/api';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
 import { can, roleLabels } from '@/features/household/permissions';
@@ -23,9 +22,6 @@ export default function MoreScreen() {
   const household = useCurrentHousehold();
   const { households, select } = useHousehold();
   const counts = useDashboardCounts(household.id);
-  const userId = useUserId();
-  const conversations = useConversations(household.id, userId);
-  const unreadChats = conversations.data?.filter((c) => c.unread).length;
 
   const confirmSignOut = () =>
     Alert.alert('Sign out?', 'You can sign back in at any time.', [
@@ -57,9 +53,9 @@ export default function MoreScreen() {
 
       <GroupLabel>Family</GroupLabel>
       <Card style={{ paddingVertical: 0 }}>
-        <ListRow icon="tv" tile={tileColors.indigo} title="Family Hub" subtitle="A wall screen for a TV or tablet: the day, chores, dinner and stars" onPress={() => router.push('/hub')} />
+        <ListRow icon="cart" tile={tileColors.green} title="Shopping lists" subtitle="Groceries and other lists, ticked off together" onPress={() => router.push('/lists')} />
         <Divider inset={INSET} />
-        <ListRow icon="chatbubbles" tile={tileColors.teal} title="Chat" subtitle="Family and private messages" onPress={() => router.push('/chat')} right={badge(unreadChats)} />
+        <ListRow icon="tv" tile={tileColors.indigo} title="Family Hub" subtitle="A wall screen for a TV or tablet: the day, chores, dinner and stars" onPress={() => router.push('/hub')} />
         <Divider inset={INSET} />
         <ListRow icon="location" tile={tileColors.blue} title="Family map" subtitle="See who’s where, only if they share" onPress={() => router.push('/family-map')} />
         <Divider inset={INSET} />

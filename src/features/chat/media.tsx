@@ -17,6 +17,7 @@ import {
   formatFileSize,
   useAttachmentUrl,
 } from './api';
+import { useChatColors } from './theme';
 
 interface Meta {
   width?: number;
@@ -66,25 +67,25 @@ export function ChatImage({ path, meta }: { path: string; meta: Meta | null }) {
 
 /** Voice note bubble content with play/pause and progress. */
 export function ChatAudio({ path, meta, mine }: { path: string; meta: Meta | null; mine: boolean }) {
-  const { colors } = useTheme();
+  const chat = useChatColors();
   const local = path.startsWith('local:') ? path.slice(6) : null;
   const signed = useAttachmentUrl(local ? null : path, attachmentKeyVersion(meta));
   const uri = local ?? signed.data ?? null;
   return uri ? <AudioPlayerRow uri={uri} meta={meta} mine={mine} /> : (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180, paddingVertical: 4 }}>
-      <ActivityIndicator color={mine ? colors.onPrimary : colors.primary} />
-      <Text style={{ color: mine ? colors.onPrimary : colors.textSecondary }}>Voice message</Text>
+      <ActivityIndicator color={chat.accent} />
+      <Text style={{ color: mine ? chat.onMineMuted : chat.onTheirsMuted }}>Voice message</Text>
     </View>
   );
 }
 
 function AudioPlayerRow({ uri, meta, mine }: { uri: string; meta: Meta | null; mine: boolean }) {
-  const { colors } = useTheme();
+  const chat = useChatColors();
   const player = useAudioPlayer({ uri });
   const status = useAudioPlayerStatus(player);
   const total = status.duration ? status.duration * 1000 : (meta?.durationMs ?? 0);
   const progress = total ? Math.min(1, (status.currentTime * 1000) / total) : 0;
-  const fg = mine ? colors.onPrimary : colors.primary;
+  const fg = chat.accent;
 
   const toggle = () => {
     if (status.playing) player.pause();
@@ -100,10 +101,10 @@ function AudioPlayerRow({ uri, meta, mine }: { uri: string; meta: Meta | null; m
         <Icon name={status.playing ? 'pause-circle' : 'play-circle'} size={34} color={fg} />
       </Pressable>
       <View style={{ flex: 1, gap: 4 }}>
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: mine ? 'rgba(255,255,255,0.35)' : colors.surfaceAlt }}>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: mine ? 'rgba(127,127,127,0.35)' : chat.input }}>
           <View style={{ width: `${progress * 100}%`, height: 4, borderRadius: 2, backgroundColor: fg }} />
         </View>
-        <Text variant="caption" style={{ color: mine ? colors.onPrimary : colors.textSecondary }}>
+        <Text variant="caption" style={{ color: mine ? chat.onMineMuted : chat.onTheirsMuted }}>
           {formatDuration(status.playing || status.currentTime > 0 ? status.currentTime * 1000 : total)}
         </Text>
       </View>
@@ -113,12 +114,13 @@ function AudioPlayerRow({ uri, meta, mine }: { uri: string; meta: Meta | null; m
 
 /** Document bubble content. Tapping downloads it and opens the share sheet to view or save it. */
 export function ChatDocument({ path, meta, mine, onError }: { path: string; meta: unknown; mine: boolean; onError: (message: string) => void }) {
-  const { colors, radius } = useTheme();
+  const { radius } = useTheme();
+  const chat = useChatColors();
   const info = documentInfo(meta);
   const pending = path.startsWith('local:');
   const [busy, setBusy] = useState(false);
-  const fg = mine ? colors.onPrimary : colors.text;
-  const sub = mine ? colors.onPrimary : colors.textSecondary;
+  const fg = mine ? chat.onMine : chat.onTheirs;
+  const sub = mine ? chat.onMineMuted : chat.onTheirsMuted;
 
   const open = async () => {
     if (pending || busy) return;
@@ -156,8 +158,8 @@ export function ChatDocument({ path, meta, mine, onError }: { path: string; meta
       accessibilityLabel={`${info.name}, ${details}. Tap to open`}
       testID="chat-document"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200, maxWidth: 260, paddingVertical: 4 }}>
-      <View style={{ width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: mine ? 'rgba(255,255,255,0.2)' : colors.surfaceAlt }}>
-        {busy ? <ActivityIndicator color={mine ? colors.onPrimary : colors.primary} /> : <Icon name="document-text-outline" size={22} color={mine ? colors.onPrimary : colors.primary} />}
+      <View style={{ width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: mine ? 'rgba(0,0,0,0.08)' : chat.input }}>
+        {busy ? <ActivityIndicator color={chat.accent} /> : <Icon name="document-text-outline" size={22} color={chat.accent} />}
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: fg, fontWeight: '600' }} numberOfLines={2}>{info.name}</Text>
