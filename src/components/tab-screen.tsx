@@ -5,6 +5,7 @@ import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-nat
 import Animated, { interpolate, useAnimatedRef, useAnimatedStyle, useReducedMotion, useScrollViewOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TabBarFade } from '@/components/tab-bar-fade';
 import { Blob, DotField, Icon, KineticWord, PressableScale, Reveal, Text, type IconName } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
@@ -91,81 +92,84 @@ export function TabScreen({
   );
 
   return (
-    <Animated.ScrollView
-      ref={scrollRef}
-      scrollEventThrottle={16}
-      style={{ flex: 1, backgroundColor: page }}
-      contentInsetAdjustmentBehavior="never"
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingBottom: spacing.huge + insets.bottom }}
-      refreshControl={
-        onRefresh ? (
-          <RefreshControl
-            refreshing={refreshing}
-            tintColor="#FFFFFF"
-            progressViewOffset={insets.top}
-            onRefresh={() => {
-              haptics.light();
-              onRefresh();
-            }}
-          />
-        ) : undefined
-      }>
-      {/* Colour above the hero, so pulling down never shows a gap. */}
-      <View style={[styles.bounce, { backgroundColor: hero.color }]} />
-      <View style={{ backgroundColor: hero.color, paddingTop: insets.top + 8, paddingHorizontal: spacing.xl, paddingBottom: 40, overflow: 'hidden' }}>
-        <DotField color="rgba(255,255,255,0.22)" pitch={13} dot={2.2} />
-        <Blob size={190} color="rgba(255,255,255,0.16)" secondColor="rgba(255,255,255,0.1)" style={styles.cornerBlob} />
-        <Animated.View pointerEvents="none" style={[styles.cornerIcon, iconParallax]}>
-          <Animated.View
-            style={
-              reduced
-                ? null
-                : {
-                    animationName: drift,
-                    animationDuration: 4200,
-                    animationIterationCount: 'infinite',
-                    animationDirection: 'alternate',
-                    animationTimingFunction: 'ease-in-out',
-                  }
-            }>
-            <Icon name={hero.icon} size={150} color="rgba(255,255,255,0.28)" />
-          </Animated.View>
-        </Animated.View>
-        <View style={styles.topRow}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            {hero.left}
-            {hero.sub ? (
-              <Text variant="overline" style={[{ color: '#FFFFFF' }, softInk]} numberOfLines={1}>
-                {hero.sub}
-              </Text>
-            ) : null}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>{hero.actions}</View>
-        </View>
-        <Animated.View style={wordParallax}>
-          <Reveal index={0}>
-            <KineticWord
-              word={hero.word}
-              delay={80}
-              style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: size, lineHeight: size * 1.1, marginTop: 14, marginLeft: -2 }, softInk]}
+    <View style={{ flex: 1, backgroundColor: page }}>
+      <Animated.ScrollView
+        ref={scrollRef}
+        scrollEventThrottle={16}
+        style={{ flex: 1, backgroundColor: page }}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: spacing.huge + insets.bottom }}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              tintColor="#FFFFFF"
+              progressViewOffset={insets.top}
+              onRefresh={() => {
+                haptics.light();
+                onRefresh();
+              }}
             />
-          </Reveal>
-          {hero.stat !== undefined ? (
-            <Reveal index={1} style={styles.statRow}>
-              <Text style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 34, lineHeight: 38 }, softInk]}>{hero.stat.value}</Text>
-              <Text variant="overline" style={[{ color: '#FFFFFF', opacity: 0.9 }, softInk]}>
-                {hero.stat.label}
-              </Text>
+          ) : undefined
+        }>
+        {/* Colour above the hero, so pulling down never shows a gap. */}
+        <View style={[styles.bounce, { backgroundColor: hero.color }]} />
+        <View style={{ backgroundColor: hero.color, paddingTop: insets.top + 8, paddingHorizontal: spacing.xl, paddingBottom: 40, overflow: 'hidden' }}>
+          <DotField color="rgba(255,255,255,0.22)" pitch={13} dot={2.2} />
+          <Blob size={190} color="rgba(255,255,255,0.16)" secondColor="rgba(255,255,255,0.1)" style={styles.cornerBlob} />
+          <Animated.View pointerEvents="none" style={[styles.cornerIcon, iconParallax]}>
+            <Animated.View
+              style={
+                reduced
+                  ? null
+                  : {
+                      animationName: drift,
+                      animationDuration: 4200,
+                      animationIterationCount: 'infinite',
+                      animationDirection: 'alternate',
+                      animationTimingFunction: 'ease-in-out',
+                    }
+              }>
+              <Icon name={hero.icon} size={150} color="rgba(255,255,255,0.28)" />
+            </Animated.View>
+          </Animated.View>
+          <View style={styles.topRow}>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {hero.left}
+              {hero.sub ? (
+                <Text variant="overline" style={[{ color: '#FFFFFF' }, softInk]} numberOfLines={1}>
+                  {hero.sub}
+                </Text>
+              ) : null}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>{hero.actions}</View>
+          </View>
+          <Animated.View style={wordParallax}>
+            <Reveal index={0}>
+              <KineticWord
+                word={hero.word}
+                delay={80}
+                style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: size, lineHeight: size * 1.1, marginTop: 14, marginLeft: -2 }, softInk]}
+              />
             </Reveal>
-          ) : null}
-        </Animated.View>
-      </View>
-      <Reveal index={2}>
-        <View style={[styles.sheet, { backgroundColor: page, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
-      </Reveal>
-    </Animated.ScrollView>
+            {hero.stat !== undefined ? (
+              <Reveal index={1} style={styles.statRow}>
+                <Text style={[{ color: '#FFFFFF', fontFamily: fonts.dot, fontSize: 34, lineHeight: 38 }, softInk]}>{hero.stat.value}</Text>
+                <Text variant="overline" style={[{ color: '#FFFFFF', opacity: 0.9 }, softInk]}>
+                  {hero.stat.label}
+                </Text>
+              </Reveal>
+            ) : null}
+          </Animated.View>
+        </View>
+        <Reveal index={2}>
+          <View style={[styles.sheet, { backgroundColor: page, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
+        </Reveal>
+      </Animated.ScrollView>
+      <TabBarFade color={page} />
+    </View>
   );
 }
 

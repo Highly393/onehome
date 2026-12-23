@@ -4,6 +4,7 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, interpolate, useAnimatedRef, useAnimatedStyle, useReducedMotion, useScrollViewOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TabBarFade } from '@/components/tab-bar-fade';
 import {
   Avatar,
   AvatarStack,
@@ -49,6 +50,7 @@ import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
 import { pageTint, pastel } from '@/theme/tokens';
 import { haptics } from '@/lib/haptics';
+import { pullDistance } from '@/lib/scroll';
 import { finalCountdown, momentFor } from '@/features/delight/moments';
 import { ShootingStar } from '@/features/delight/shooting-star';
 import { SpinningTop } from '@/features/delight/spinning-top';
@@ -136,22 +138,18 @@ export default function Home() {
   // A compact bar fades in once the big greeting has scrolled away.
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollViewOffset(scrollRef);
+  // iOS insets the content for the status bar, so at rest the offset is minus that inset.
+  const restInset = IOS ? insets.top : 0;
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(offset.value, [56, 96], [0, 1], 'clamp') }));
-  const greetStyle = useAnimatedStyle(() =>
-    reduced
-      ? {}
-      : { opacity: interpolate(offset.value, [0, 70], [1, 0], 'clamp'), transform: [{ translateY: interpolate(offset.value, [-80, 0], [16, 0], 'clamp') }] },
-  );
+  const greetStyle = useAnimatedStyle(() => (reduced ? {} : { opacity: interpolate(offset.value, [0, 70], [1, 0], 'clamp') }));
 
   const skyStyle = useAnimatedStyle(() =>
     reduced
       ? {}
       : {
-          transform: [
-            // Only on pull-down: moving it down while scrolling would slide it over the cards below.
-            { translateY: interpolate(offset.value, [-160, 0], [-40, 0], 'clamp') },
-            { scale: interpolate(offset.value, [-160, 0], [1.05, 1], 'clamp') },
-          ],
+          // It grows from its top edge and never moves, so it can't cover the greeting above.
+          transformOrigin: 'top',
+          transform: [{ scale: interpolate(pullDistance(offset.value, restInset), [0, 160], [1, 1.05], 'clamp') }],
         },
   );
 
@@ -389,6 +387,7 @@ export default function Home() {
           </Text>
         </View>
       </Animated.ScrollView>
+      <TabBarFade color={page} />
       <SpinningTop visible={topOpen} onClose={() => setTopOpen(false)} />
 
       {/* Compact bar */}
@@ -704,7 +703,9 @@ function QuietLine({ icon, text }: { icon: IconName; text: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Icon name={icon} size={16} color={colors.textMuted} />
-      <Text tone="textSecondary">{text}</Text>
+      <Text tone="textSecondary" style={{ flex: 1 }}>
+        {text}
+      </Text>
     </View>
   );
 }

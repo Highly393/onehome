@@ -8,7 +8,7 @@ import type { MapPerson } from './family-map-view';
 export type { MapPerson };
 
 /** Maps need the phone app; the web preview shows a placeholder. */
-export function FamilyMapView({ people, height }: { people: MapPerson[]; focus: string | null; onSelect: (id: string) => void; height: number }) {
+export function FamilyMapView({ people, height }: { people: MapPerson[]; focus: string | null; onSelect: (id: string) => void; home?: { latitude: number; longitude: number } | null; height: number }) {
   const { colors } = useTheme();
   return (
     <View

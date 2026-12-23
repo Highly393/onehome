@@ -226,7 +226,19 @@ export function ListRow({
   );
 }
 
-export function SwitchRow({ title, subtitle, value, onChange }: { title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void }) {
+export function SwitchRow({
+  title,
+  subtitle,
+  value,
+  onChange,
+  disabled,
+}: {
+  title: string;
+  subtitle?: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) {
   const { colors } = useTheme();
   return (
     <ListRow
@@ -236,6 +248,7 @@ export function SwitchRow({ title, subtitle, value, onChange }: { title: string;
         <Switch
           accessibilityLabel={title}
           value={value}
+          disabled={disabled}
           onValueChange={onChange}
           trackColor={{ true: colors.primary, false: colors.border }}
           thumbColor="#FFFFFF"
