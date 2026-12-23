@@ -219,6 +219,16 @@ describe('realtime', () => {
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const subscribed = (ch: ReturnType<Client['channel']>) =>
       new Promise<void>((resolve) => ch.subscribe((st) => st === 'SUBSCRIBED' && resolve()));
+    // "Subscribed" only means the channel is open. Table changes start flowing
+    // when the server says so, which takes longer on a freshly started stack.
+    const watching = (ch: ReturnType<Client['channel']>) =>
+      new Promise<void>((resolve, reject) => {
+        ch.on('system', {}, (m: { extension?: string; status?: string; message?: string }) => {
+          if (m.extension !== 'postgres_changes') return;
+          if (m.status === 'ok') resolve();
+          else reject(new Error(`Realtime: ${m.message}`));
+        });
+      });
 
     const kidChannel = kid.client
       .channel(`chat:${conv}`, { config: { broadcast: { self: false } } })
@@ -231,8 +241,9 @@ describe('realtime', () => {
     const parentChannel = parent.client.channel(`chat:${conv}`, { config: { broadcast: { self: false } } });
     kid.client.realtime.setAuth((await kid.client.auth.getSession()).data.session!.access_token);
     stranger.client.realtime.setAuth((await stranger.client.auth.getSession()).data.session!.access_token);
+    const ready = Promise.all([watching(kidChannel), watching(strangerChannel)]);
     await Promise.all([subscribed(kidChannel), subscribed(strangerChannel), subscribed(parentChannel)]);
-    await wait(1000);
+    await ready;
 
     await parentChannel.send({ type: 'broadcast', event: 'typing', payload: { userId: parent.id } });
     await parent.client.from('messages').insert({ conversation_id: conv, body: locked(`live ${run}`) });
@@ -242,7 +253,7 @@ describe('realtime', () => {
     expect(typingFrom).toBe(parent.id);
     expect(strangerGot).toBe(0);
     await Promise.all([kid.client.removeAllChannels(), stranger.client.removeAllChannels(), parent.client.removeAllChannels()]);
-  }, 20000);
+  }, 45000);
 });
 
 describe('security', () => {
