@@ -137,6 +137,8 @@ function RootNavigator() {
           headerShown: false,
           animation: Platform.OS === 'android' ? 'fade_from_bottom' : 'default',
           contentStyle: { backgroundColor: theme.colors.background },
+          // app.json allows every direction so the Family Hub can turn; everything else stays upright.
+          orientation: 'portrait_up',
         }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />

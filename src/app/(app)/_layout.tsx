@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 
 import { useAuth } from '@/features/auth/auth-provider';
@@ -32,8 +32,11 @@ function LocationHeartbeat({ householdId, userId }: { householdId: string; userI
  */
 function AmbientWeather({ timezone }: { timezone: string | null }) {
   const { weather } = useAppearance();
+  const pathname = usePathname();
   const effect = useSkyEffect(timezone);
   useAskForLocationOnce(weather === 'live');
+  // The Family Hub paints its own sky, behind the text.
+  if (pathname === '/hub') return null;
   return <WeatherEffects effect={effect} variant="ambient" />;
 }
 
@@ -56,6 +59,8 @@ export default function AppLayout() {
           headerTitleStyle: { fontFamily: fonts.semibold, color: colors.text },
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: colors.background },
+          // Only the Family Hub turns; it sets its own.
+          orientation: 'portrait_up',
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
