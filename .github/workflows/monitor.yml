@@ -1,0 +1,28 @@
+name: Uptime monitor
+
+# Checks that the website, the web app and the database answer. When one
+# doesn't, the run fails and GitHub emails the repository owner.
+# GitHub can start scheduled runs late, so treat this as "within the hour".
+# GitHub pauses schedules after 60 days without a commit; it emails first.
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/monitor.yml', 'scripts/check-live.sh']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-${{ github.ref }}
+
+jobs:
+  live:
+    name: Live services answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-live.sh

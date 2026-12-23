@@ -100,9 +100,10 @@ export default function SignUp() {
       <View style={{ gap: 12, marginTop: 8 }}>
         <Button label="Create account" onPress={submit} loading={loading} testID="sign-up-submit" />
         <Text variant="caption" tone="textMuted" align="center">
-          We only ask for what we need. Your household’s data is private to its members.
+          Your household’s data is private to its members. By creating an account you agree to the terms of use.
         </Text>
         <Button label="Read the privacy policy" variant="ghost" onPress={() => router.push('/privacy')} />
+        <Button label="Read the terms of use" variant="ghost" onPress={() => router.push('/terms')} />
       </View>
     </WaveScaffold>
   );

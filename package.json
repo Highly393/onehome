@@ -79,7 +79,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "test:db": "npx supabase test db",
+    "test:db": "./scripts/supabase.sh test db",
     "check": "npm run typecheck && npm run lint && npm test",
     "db:types": "npx supabase gen types typescript --local > src/lib/database.types.ts",
     "test:integration": "jest -c integration/jest.config.js --runInBand --forceExit",

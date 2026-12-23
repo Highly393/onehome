@@ -4,7 +4,7 @@ The marketing site for OneHome. Plain HTML, CSS and JavaScript with no build ste
 
 - `index.html`, `styles.css`, `app.js`: the page
 - `assets/`: screens, film, fonts, icons
-- `vercel.json`: caching, security headers and short links (`/app`, `/android`, `/privacy`)
+- `vercel.json`: caching, security headers and short links (`/app`, `/android`, `/privacy`, `/terms`)
 
 Preview locally: `python3 -m http.server -d website 8080`.
 

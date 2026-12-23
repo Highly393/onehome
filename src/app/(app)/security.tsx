@@ -172,6 +172,8 @@ export default function SecurityScreen() {
       <Card style={{ paddingVertical: spacing.xs }}>
         <ListRow icon="shield-checkmark-outline" title="Privacy policy" onPress={() => router.push('/privacy')} />
         <Divider />
+        <ListRow icon="document-text-outline" title="Terms of use" onPress={() => router.push('/terms')} />
+        <Divider />
         <ListRow icon="download-outline" title={busy === 'export' ? 'Preparing…' : 'Download my data'} subtitle="Everything OneHome stores about you" onPress={download} />
         <Divider />
         <ListRow icon="trash-outline" title={busy === 'delete' ? 'Deleting…' : 'Delete account'} destructive onPress={confirmDelete} />

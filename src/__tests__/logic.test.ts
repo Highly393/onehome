@@ -192,6 +192,19 @@ describe('security helpers', () => {
     expect(text).toMatch(/is end-to-end encrypted/);
     expect(text).toMatch(/safe phrase/);
     expect(text).toMatch(/a few things are not encrypted/);
+    expect(text).toMatch(/Crash reports/);
+  });
+
+  it('the policy and the terms match their copies in docs and say how to reach us', () => {
+    const { readFileSync } = jest.requireActual<typeof import('fs')>('fs');
+    const { PRIVACY_UPDATED, privacyPolicy } = jest.requireActual<typeof import('@/features/legal/privacy-policy')>('@/features/legal/privacy-policy');
+    const { TERMS_UPDATED, terms } = jest.requireActual<typeof import('@/features/legal/terms')>('@/features/legal/terms');
+    for (const [file, updated, sections] of [['docs/PRIVACY.md', PRIVACY_UPDATED, privacyPolicy], ['docs/TERMS.md', TERMS_UPDATED, terms]] as const) {
+      const doc = readFileSync(file, 'utf8');
+      expect(doc).toContain(`Last updated ${updated}`);
+      for (const { heading, body } of sections) for (const line of [`## ${heading}`, ...body]) expect(doc).toContain(line);
+      expect(JSON.stringify(sections)).toMatch(/@onehome491/);
+    }
   });
 });
 

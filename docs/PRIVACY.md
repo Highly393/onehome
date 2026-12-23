@@ -2,9 +2,9 @@
 
 The text shown in the app lives in `src/features/legal/privacy-policy.ts`. This file mirrors it for app store listings. Keep both in sync.
 
-Before publishing, add the publisher's name and a contact email to the "Changes and contact" section. App stores need a public URL for this policy, which you can host on any free static page.
+Before publishing, add the publisher's legal name, and replace the Instagram contact (`src/features/legal/contact.ts`) with a support email address once there is one. App stores need a public URL for this policy, which you can host on any free static page.
 
-Last updated 1 December 2026
+Last updated 23 December 2026
 
 ## Who we are
 
@@ -16,7 +16,7 @@ Account: your email address and a password. Passwords are never stored in readab
 
 Profile: the display name and colour you choose, your time zone, and when you finished setting up.
 
-Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages (including photos, voice messages and documents you send) and library items.
+Household content you and your family add: households, member roles and titles, calendar events, tasks, shopping lists, reminders, announcements, chat messages (including photos, voice messages and documents you send), family memories (photos and notes you share) and library items.
 
 A push notification token for your phone, if you allow notifications.
 
@@ -25,6 +25,8 @@ If you fill in a food profile (optional): cuisines you like, how you eat, allerg
 If you turn on location sharing on the family map (optional): your current position, how accurate it is, and a short place name. Only the latest position is kept, never a history, and it is deleted the moment you turn sharing off.
 
 Sign-in with Google or Apple (optional): your name and email address from that account.
+
+Crash reports: if the app hits an error, it saves a short technical note: the error, where in the code and on which screen it happened, your type of phone, the app version, and which account it was. It never includes what your family wrote, and it is deleted after 30 days.
 
 We do not collect birthdates, phone numbers, home addresses, location history, contacts, your photo library, advertising identifiers or analytics. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.
 
@@ -36,7 +38,7 @@ We do not sell your data, show ads, build profiles of you, or use your content t
 
 ## Who can see it
 
-Only members of the household it belongs to, according to their role. Private chats are visible only to the two people in them. Library items marked adults only are hidden from teens, children and helpers.
+Only members of the household it belongs to, according to their role. Private chats are visible only to the two people in them. Library items marked adults only are hidden from teens, children and helpers. Family memories are visible to family members only, never to helpers.
 
 These rules are enforced by the database itself, not just the app. There are no public profiles and no directory of households.
 
@@ -62,7 +64,7 @@ News headlines are fetched by your phone directly from the public feeds of the o
 
 ## End-to-end encryption
 
-What your family writes in OneHome is end-to-end encrypted: event, task, list and reminder details, announcements, chat messages, photos, voice messages and documents, library notes and links, meal plans, food rules and shared locations. It is encrypted on your phone before it is sent, and only your family’s phones hold the key to read it. We, our hosting provider and anyone with access to the database see only scrambled text.
+What your family writes in OneHome is end-to-end encrypted: event, task, list and reminder details, announcements, chat messages, photos, voice messages and documents, library notes and links, family memory photos, names, places and stories, meal plans, food rules and shared locations. It is encrypted on your phone before it is sent, and only your family’s phones hold the key to read it. We, our hosting provider and anyone with access to the database see only scrambled text.
 
 To keep the app working, a few things are not encrypted: people’s names and household names, who belongs to which household and their role, dates and times, who a task is assigned to, done or not-done ticks, fixed categories (for example “birthday” or “urgent”), whether a message has a photo, voice note or document (and a document’s size), and technical ids. Notifications say what happened (for example “New task for you”) but never quote what was written.
 
@@ -74,7 +76,7 @@ When someone leaves a household, the family’s key is replaced so they can’t 
 
 Data is stored with Supabase (our database and sign-in provider). Connections are encrypted in transit with TLS, and the database is encrypted at rest by the hosting provider, on top of the end-to-end encryption above.
 
-Photos, voice messages and documents are encrypted on your phone and stored in a private storage area that only the people in that chat can open.
+Photos, voice messages and documents are encrypted on your phone and stored in a private storage area that only the people in that chat can open. Memory photos are encrypted the same way and stored in a private area only your family can open.
 
 On your phone, your sign-in session is kept in the device’s secure keystore (iOS Keychain or Android Keystore), not in plain storage. You can turn on app lock to require Face ID, Touch ID, a fingerprint or your device passcode, and the app hides its content in the app switcher.
 
@@ -88,9 +90,9 @@ Push notifications for new messages and household updates are delivered through 
 
 ## How long we keep it
 
-Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, photos, voice messages and documents you sent, devices, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.
+Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, photos, voice messages and documents you sent, family memories and photos you shared, devices, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.
 
-Backups kept by our hosting provider may hold deleted data for a limited time before they expire.
+Backup copies, kept by us or our hosting provider in case something goes wrong, may hold deleted data for a limited time before they are replaced.
 
 ## Your choices and rights
 
@@ -106,4 +108,4 @@ Children join a household only through an invitation from an adult who manages i
 
 ## Changes and contact
 
-If this policy changes we will update the date above and show the new version in the app. For questions or requests, contact the household app’s publisher using the support details on the app store listing.
+If this policy changes we will update the date above and show the new version in the app. For questions or requests about your information, message @onehome491 on Instagram (instagram.com/onehome491).

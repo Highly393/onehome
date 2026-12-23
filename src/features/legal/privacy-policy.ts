@@ -1,16 +1,14 @@
+import { CONTACT } from './contact';
+import type { LegalSection } from './legal-document';
+
 /**
  * The privacy policy shown in the app. Keep in sync with docs/PRIVACY.md.
  * Written to describe what the code actually does; update both when data
  * handling changes.
  */
-export const PRIVACY_UPDATED = '1 December 2026';
+export const PRIVACY_UPDATED = '23 December 2026';
 
-export interface PolicySection {
-  heading: string;
-  body: string[];
-}
-
-export const privacyPolicy: PolicySection[] = [
+export const privacyPolicy: LegalSection[] = [
   {
     heading: 'Who we are',
     body: [
@@ -27,6 +25,7 @@ export const privacyPolicy: PolicySection[] = [
       'If you fill in a food profile (optional): cuisines you like, how you eat, allergies, health needs you choose to share such as low sugar or low salt, and, for adults only, your weight and goal. This is health information, so it gets extra protection (see below). We never collect weight from teens or children.',
       'If you turn on location sharing on the family map (optional): your current position, how accurate it is, and a short place name. Only the latest position is kept, never a history, and it is deleted the moment you turn sharing off.',
       'Sign-in with Google or Apple (optional): your name and email address from that account.',
+      'Crash reports: if the app hits an error, it saves a short technical note: the error, where in the code and on which screen it happened, your type of phone, the app version, and which account it was. It never includes what your family wrote, and it is deleted after 30 days.',
       'We do not collect birthdates, phone numbers, home addresses, location history, contacts, your photo library, advertising identifiers or analytics. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.',
     ],
   },
@@ -91,7 +90,7 @@ export const privacyPolicy: PolicySection[] = [
     heading: 'How long we keep it',
     body: [
       'Your data is kept while your account exists. When you delete your account, your profile, memberships, private chats, messages, photos, voice messages and documents you sent, family memories and photos you shared, devices, reminders and notifications are deleted straight away. Shared household items you created, such as tasks or events, stay with the household and are shown as from a former member. Households you own on your own are deleted with your account.',
-      'Backups kept by our hosting provider may hold deleted data for a limited time before they expire.',
+      'Backup copies, kept by us or our hosting provider in case something goes wrong, may hold deleted data for a limited time before they are replaced.',
     ],
   },
   {
@@ -111,7 +110,7 @@ export const privacyPolicy: PolicySection[] = [
   {
     heading: 'Changes and contact',
     body: [
-      'If this policy changes we will update the date above and show the new version in the app. For questions or requests, contact the household app’s publisher using the support details on the app store listing.',
+      `If this policy changes we will update the date above and show the new version in the app. For questions or requests about your information, ${CONTACT}.`,
     ],
   },
 ];

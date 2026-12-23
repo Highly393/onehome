@@ -2,6 +2,7 @@ name: Publish update
 
 # Publishes the app's JavaScript to Expo Update on every push to main, so the
 # installed OneHome app (channel "main") and Expo Go pick up the latest code.
+# The tests in checks.yml run first; if any fail, nothing is published.
 # Runs on GitHub's free minutes, not Expo's CI minutes.
 # Needs a repository secret EXPO_TOKEN (expo.dev > Account settings > Access tokens).
 # Can also be run by hand from the Actions tab.
@@ -15,8 +16,16 @@ concurrency:
   group: publish-update
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  # Nothing is published unless every check passes.
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   publish:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
