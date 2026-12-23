@@ -1,22 +1,8 @@
-import { randomBytes as nodeRandom } from 'node:crypto';
-
-import { newKey, setRandomSource } from '@/lib/e2ee/crypto';
-import { resetKeys, setHouseholdKeys, updateKeys } from '@/lib/e2ee/keyring';
-
 const chat = jest.requireActual<typeof import('@/features/chat/api')>('@/features/chat/api');
 
-setRandomSource((n) => new Uint8Array(nodeRandom(n)));
-
-const H = 'house-1';
 const C = '3f1c2a9e-1111-4222-8333-944455556666';
 
 describe('chat documents', () => {
-  beforeEach(() => {
-    resetKeys();
-    setHouseholdKeys(H, new Map([[1, newKey()]]));
-    updateKeys({ status: 'ready', activeHousehold: H });
-  });
-
   it('accepts common document types, using the extension when the picker is vague', () => {
     expect(chat.documentMimeType('Report.pdf', 'application/pdf')).toBe('application/pdf');
     expect(chat.documentMimeType('Budget.XLSX', 'application/octet-stream')).toBe(
@@ -49,24 +35,17 @@ describe('chat documents', () => {
     expect(chat.attachmentPath(C, 'image/png', 'abc', 'image')).toBe(`${C}/abc.png`);
   });
 
-  it('seals the name and type so the server only sees the size', () => {
-    const meta = chat.attachmentMeta(
-      { kind: 'file', uri: 'file:///x', mimeType: 'application/pdf', meta: { name: 'Passport scan.pdf', size: 40_000 } },
-      1,
-    );
-    const stored = JSON.stringify(meta);
-    expect(stored).not.toContain('Passport');
-    expect(stored).not.toContain('application/pdf');
-    expect(meta.size).toBe(40_000);
-    expect(meta.e2ee).toBe(1);
-
-    expect(chat.documentInfo(meta)).toEqual({ name: 'Passport scan.pdf', mimeType: 'application/pdf', size: 40_000, label: 'PDF' });
+  it('keeps the name, type and size with the message', () => {
+    const meta = chat.attachmentMeta({ kind: 'file', uri: 'file:///x', mimeType: 'application/pdf', meta: { name: 'Term dates.pdf', size: 40_000 } });
+    expect(chat.documentInfo(meta)).toEqual({ name: 'Term dates.pdf', mimeType: 'application/pdf', size: 40_000, label: 'PDF' });
+    expect(chat.attachmentKeyVersion(meta)).toBeNull();
+    expect(chat.attachmentKeyVersion({ e2ee: 2 })).toBe(2);
   });
 
-  it('shows a generic document when the name can’t be read', () => {
-    const meta = chat.attachmentMeta({ kind: 'file', uri: 'file:///x', mimeType: 'text/csv', meta: { name: 'a.csv', size: 10 } }, 1);
-    setHouseholdKeys(H, new Map([[1, newKey()]]));
-    expect(chat.documentInfo(meta)).toMatchObject({ name: 'Document', label: 'File' });
+  it('shows a generic document when an older name can’t be opened', async () => {
+    const [m] = await chat.openMessages([{ body: null, attachment_meta: { e2ee: 1, size: 10, doc: 'oh1.1.QUJD' } } as never]);
+    expect(m!.attachment_meta).toEqual({ e2ee: 1, size: 10 });
+    expect(chat.documentInfo(m!.attachment_meta)).toMatchObject({ name: 'Document', label: 'File', size: 10 });
   });
 
   it('reads the name of a document that is still sending', () => {

@@ -19,7 +19,7 @@ import { loadEvents, loadItems, loadLibrary, loadMeals, loadOpenTasks, loadRemin
 import type { Context, Intent } from './understand';
 
 /**
- * Fetches what a question needs (decrypted on the phone) and builds the answer.
+ * Fetches what a question needs and builds the answer.
  * The decisions are in answer.ts; this file only chooses what to load.
  */
 

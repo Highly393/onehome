@@ -2,14 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Share } from 'react-native';
 
-import { Button, Card, Divider, ListRow, Screen, SectionHeader, SwitchRow, Text, useToast } from '@/components/ui';
+import { Card, Divider, ListRow, Screen, SectionHeader, SwitchRow, Text, useToast } from '@/components/ui';
 import { signOutEverywhere } from '@/features/auth/api';
 import { deleteAccount, exportMyData } from '@/features/security/api';
 import { useAppLock } from '@/features/security/app-lock';
-import { useHousehold } from '@/features/household/household-provider';
-import { can } from '@/features/household/permissions';
-import { SafePhraseForm, useKeys } from '@/features/security/key-keeper';
-import { fingerprint } from '@/lib/e2ee/crypto';
 import { useTheme } from '@/theme/theme-provider';
 
 export default function SecurityScreen() {
@@ -17,10 +13,6 @@ export default function SecurityScreen() {
   const toast = useToast();
   const lock = useAppLock();
   const [busy, setBusy] = useState<'lock' | 'export' | 'delete' | null>(null);
-  const keys = useKeys();
-  const { current } = useHousehold();
-  const [changingPhrase, setChangingPhrase] = useState(false);
-  const [showPhrase, setShowPhrase] = useState(false);
 
   const toggleLock = async (on: boolean) => {
     setBusy('lock');
@@ -67,75 +59,8 @@ export default function SecurityScreen() {
       ],
     );
 
-  const familyKey = keys.activeHousehold ? keys.households.get(keys.activeHousehold) : undefined;
-  const phrase = keys.activeHousehold ? keys.safePhrases.get(keys.activeHousehold) : undefined;
-  const canSetPhrase = can.setSafePhrase(current?.role) && !!familyKey && !!keys.activeHousehold;
-
-  if (changingPhrase && keys.activeHousehold) {
-    return (
-      <Screen>
-        <SafePhraseForm
-          householdId={keys.activeHousehold}
-          firstTime={phrase === null}
-          onDone={() => {
-            setChangingPhrase(false);
-            toast.success('Safe phrase saved');
-          }}
-          onCancel={() => setChangingPhrase(false)}
-        />
-      </Screen>
-    );
-  }
-
   return (
     <Screen>
-      <SectionHeader title="End-to-end encryption" />
-      <Card style={{ gap: 6 }}>
-        <Text variant="bodyStrong">{familyKey ? 'On for this household' : keys.status === 'ready' ? 'Waiting for your family key' : 'Starting…'}</Text>
-        <Text tone="textSecondary">
-          Plans, tasks, lists, chats, photos, voice notes, notes, meal plans and locations are encrypted on your phone. Only your
-          family’s phones hold the key, so nobody running OneHome can read them.
-        </Text>
-        {keys.me ? (
-          <Text variant="caption" tone="textMuted" selectable>
-            Your key fingerprint: {fingerprint(keys.me.publicKey)}
-            {familyKey ? ` · family key version ${familyKey.current}` : ''}
-          </Text>
-        ) : null}
-      </Card>
-      <SectionHeader title="Family safe phrase (optional)" />
-      <Card style={{ gap: 8 }}>
-        <Text tone="textSecondary">
-          You don’t need one to use OneHome. Without a phrase, a new phone gets your family’s data as soon as a family member opens
-          OneHome, but your own food profile starts over. With one, typing it on a new phone brings everything back.
-        </Text>
-        {phrase ? (
-          <Text variant="bodyStrong" selectable testID="safe-phrase-value">
-            {showPhrase ? `“${phrase}”` : '•••• •••• ••••'}
-          </Text>
-        ) : (
-          <Text variant="bodyStrong">{phrase === null ? 'Not set' : 'Loading…'}</Text>
-        )}
-        {phrase ? (
-          <Button
-            label={showPhrase ? 'Hide' : 'Show'}
-            variant="secondary"
-            size="sm"
-            icon={showPhrase ? 'eye-off-outline' : 'eye-outline'}
-            onPress={() => setShowPhrase((v) => !v)}
-          />
-        ) : null}
-        {canSetPhrase ? (
-          <Button
-            label={phrase ? 'Change safe phrase' : 'Set safe phrase'}
-            variant="secondary"
-            size="sm"
-            onPress={() => setChangingPhrase(true)}
-            testID="safe-phrase-change"
-          />
-        ) : null}
-      </Card>
-
       {Platform.OS !== 'web' ? (
         <>
       <SectionHeader title="On this device" />

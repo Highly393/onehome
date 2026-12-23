@@ -24,41 +24,29 @@
 | At rest, device | Session tokens in iOS Keychain / Android Keystore via SecureStore (chunked); no household data cached to disk; scheduled reminder notifications removed on sign-out and account deletion |
 | App access | Optional biometric / passcode app lock (expo-local-authentication), relocks after 30 s in the background; content hidden in the app switcher |
 
-| End-to-end | Family content is encrypted on the phone before upload (below). The server, its operator and the project owner see only ciphertext |
+## Who can read content
 
-## End-to-end encryption
+Content is saved as it is written. It is **not end-to-end encrypted**: row-level security decides which members can read a row or a file, and TLS and disk encryption protect it on the way and at rest. Anyone with the database password, the secret key or access to the Supabase dashboard can read everything, so keep those to as few people as possible and turn on two-factor sign-in for the dashboard.
 
-Since migration 11, what families write is end-to-end encrypted. Primitives come from the audited, pure-JavaScript @noble libraries (`src/lib/e2ee/crypto.ts`), so they run the same in Expo Go, on Android and in tests.
+- Food profiles are readable only by their owner through the app. The planner gets rules without names (`food_rule_shares`, whose contributor column isn't selectable).
+- Approximate locations are rounded on the phone and again in the database (`guard_member_location`).
+- Points only change through `review_chore`, `claim_reward`, `settle_claim` and `give_points`; nobody can write the ledger directly (migration 15).
+- Activity and notification text is generic ("added a task") and pushes never contain message text.
+- The offline cache on the phone holds readable content (protected by the OS sandbox, device encryption and the optional app lock).
 
-| Piece | Design |
-| --- | --- |
-| Content cipher | XChaCha20-Poly1305, 32-byte key, random 24-byte nonce. The column name (`tasks.title`) is authenticated data, so ciphertext can't be moved to another column |
-| Stored format | `oh1.<key version>.<base64>` in the same text columns as before |
-| Personal key pair | X25519, made on the phone. Private key in Keychain/Keystore (SecureStore); public key in `user_keys` |
-| Family key | Random 32 bytes per household and version. Each member gets a copy wrapped to their public key (ephemeral X25519 + HKDF-SHA256 + XChaCha20-Poly1305) in `household_keys`. Members only ever see their own copies |
-| Personal data | Food profiles are sealed with a key derived from your private key (HKDF), so not even family can read them. The planner gets anonymous, family-sealed rules (`food_rule_shares`, whose contributor column isn't selectable) |
-| Files | Chat photos, voice notes and documents are encrypted before upload and decrypted into the app's cache folder. Document names and types are sealed in the message metadata |
-| Rewards | Reward names and bonus-point notes are sealed like other content (`rewards.title`, `point_entries.note`; a claim keeps a copy of the reward's ciphertext). Point amounts, who earned or spent them and when stay readable so balances can be checked on the server. Points only change through `review_chore`, `claim_reward`, `settle_claim` and `give_points`; nobody can write the ledger directly (migration 15) |
-| Recovery | The app never asks for a phrase up front. A new phone with no saved backup makes a new key pair automatically and family phones re-share the family key; the personal (food profile) key starts over. Optionally, a family can set a safe phrase (3+ words, migration 16). It is sealed with the family key in `household_safe_phrases`, so every member can read it and the server can't. Each phone locks its owner's private key with it through scrypt (N=2^15, r=8, salt = user id) into `user_keys.backup` (first byte 2), readable only by its owner through `my_key_backup()`. Owners, admins and adults can set or change it; every phone re-locks its backup when it changes. Older 20-character recovery-key backups (first byte 1) still unlock until the family sets a phrase. "Start fresh" makes a new key pair; family phones re-share automatically |
-| Sharing | `members_missing_key()` lists members without a copy; any phone holding the key wraps one for them. A waiting phone pings a broadcast channel (no data) so an online family phone shares at once |
-| Removal | Leaving deletes your wrapped copies (foreign key cascade) and sets `households.key_rotation_needed`; the next family phone makes version n+1, so later content is unreadable to the person who left |
-| Enforcement | `private.require_sealed()` triggers reject new or changed content that isn't in the `oh1.` format, so an outdated or buggy app can't write plaintext. Locations and food profiles must arrive sealed; their old readable columns are forced empty |
-| Older data | Each phone re-encrypts the readable rows it is allowed to edit on first open (`lock-existing.ts`). Messages can only be re-encrypted by their sender |
+### The family key, removed in migration 20
 
-Readable to the server, because routing, scheduling and access rules need it: names of people and households, membership and roles, dates and times, assignee, done flags, fixed enum categories, whether a message has an attachment (and its duration/size metadata), row ids, and who created what. Activity and notification text is generic ("added a task") and pushes never contain message text.
+From migration 11 (1 December 2026) to migration 20, phones encrypted content with a key only the family's phones held. A phone without the key couldn't send or save anything until another family phone came online, and a family that lost its key lost its content. That was removed on 23 December 2026.
 
-Limits worth knowing:
-
-- Every member of a household, including helpers, holds the family key. Who sees what within a household (private chats, adults-only library items, helpers not seeing the map) is enforced by row-level security, not by separate keys.
-- The server could swap whole ciphertexts between rows of the same column, or withhold rows; it can't read or forge content.
-- The offline cache on the phone holds decrypted content (protected by the OS sandbox, device encryption and the optional app lock).
-- A remembered phrase is much weaker than random bits. Guessing it needs the person's signed-in account (to fetch their backup) or database access, and each guess costs scrypt time and 32 MB of memory. Anyone who left the family still knows the old phrase, so changing it after someone leaves is worth doing.
-- Web previews keep the private key in browser storage; the phone apps use the keychain/keystore.
+- **Older values stay encrypted.** They look like `oh1.<key version>.<base64>`. `src/lib/old-encryption.ts` opens them on a phone that still holds the key in its keychain; other phones show "🔒 Locked". It can only read, never encrypt.
+- **They weren't converted automatically**, because families wrote them under a promise that the server couldn't read them. A value becomes readable when somebody edits it.
+- **Readable stays readable.** `private.stay_readable()` triggers stop an app that hasn't updated from encrypting readable text again.
+- **The key tables stay** (`user_keys`, `household_keys`, `household_key_versions`, `household_safe_phrases`, and the `sealed` columns) until no `oh1.` values are left. Dropping them earlier would lock that content for good.
 
 ## Crash reports and backups
 
-- **Crash reports.** When the app hits an unexpected error it saves a short note (error text, code location, screen path, platform, app version) to the `crash_reports` table in our own database. No third-party service. Emails, long tokens and encrypted values are scrubbed before sending, and family content is never in a report because it only exists decrypted on the phone. People can file reports but nobody can read them through the app; they're read in the Supabase dashboard. They're rate limited, deleted after 30 days and deleted with the account. The people who run OneHome can get a push when one arrives, at most one an hour; it names the platform and never quotes the error (migration 19).
-- **Backups.** Supabase's free plan has no restorable backups, so `scripts/backup-db.sh` saves the database and the uploaded (encrypted) files to a folder on the owner's own computer (`~/onehome-backups`, newest 8 kept). Nothing is uploaded anywhere. Run it weekly and before any migration. `scripts/restore-db.sh` restores into a new, empty project only, and the checks run a full backup, wipe and restore. See [OPERATIONS.md](OPERATIONS.md).
+- **Crash reports.** When the app hits an unexpected error it saves a short note (error text, code location, screen path, platform, app version) to the `crash_reports` table in our own database. No third-party service. Emails, long tokens and older encrypted values are scrubbed before sending, and reports carry the error text only, never the content on screen. People can file reports but nobody can read them through the app; they're read in the Supabase dashboard. They're rate limited, deleted after 30 days and deleted with the account. The people who run OneHome can get a push when one arrives, at most one an hour; it names the platform and never quotes the error (migration 19).
+- **Backups.** Supabase's free plan has no restorable backups, so `scripts/backup-db.sh` saves the database and the uploaded files to a folder on the owner's own computer (`~/onehome-backups`, newest 8 kept). Both hold readable family content, so keep that computer's disk encrypted. Nothing is uploaded anywhere. Run it weekly and before any migration. `scripts/restore-db.sh` restores into a new, empty project only, and the checks run a full backup, wipe and restore. See [OPERATIONS.md](OPERATIONS.md).
 - **Dependencies.** `npm audit` reports 0 known vulnerabilities; two transitive packages (`glob`, `minimatch`) are pinned through `overrides` in package.json.
 
 ## Roles

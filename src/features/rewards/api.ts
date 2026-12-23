@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { keysReady, openRow, openRows, openValue, sealFields, sealValue } from '@/lib/e2ee/keyring';
+import { keepLocked, openRow, openRows, openValue } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
 import type { PointEntry, Reward, RewardClaim } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -9,13 +9,13 @@ import type { Balance } from './points';
 
 export type EntryWithTask = PointEntry & { task: { id: string; title: string } | null };
 
-/** Claims carry a copy of the reward's ciphertext, so they open with its context. */
-const openClaim = (c: RewardClaim): RewardClaim => ({ ...c, title: openValue('rewards.title', c.title, c.household_id) });
+/** An older claim carries a copy of the reward's encrypted title, so it opens the same way. */
+const openClaim = async (c: RewardClaim): Promise<RewardClaim> => ({ ...c, title: await openValue('rewards.title', c.title) });
 
-const openEntry = (e: EntryWithTask): EntryWithTask => {
-  const opened = openRow('point_entries', e);
+const openEntry = async (e: EntryWithTask): Promise<EntryWithTask> => {
+  const opened = await openRow('point_entries', e);
   return opened.task
-    ? { ...opened, task: { ...opened.task, title: openValue('tasks.title', opened.task.title, e.household_id) } }
+    ? { ...opened, task: { ...opened.task, title: await openValue('tasks.title', opened.task.title) } }
     : opened;
 };
 
@@ -33,7 +33,6 @@ export function useRewards(householdId: string) {
       const rows = unwrap(
         await supabase.from('rewards').select('*').eq('household_id', householdId).is('archived_at', null).order('cost'),
       );
-      await keysReady(householdId);
       return openRows('rewards', rows);
     },
   });
@@ -44,7 +43,6 @@ export function useReward(id: string | null) {
     queryKey: ['rewards', 'one', id],
     enabled: !!id,
     queryFn: async () => {
-      await keysReady();
       return openRow('rewards', unwrap(await supabase.from('rewards').select('*').eq('id', id!).single()));
     },
   });
@@ -63,8 +61,7 @@ export function useWaitingChores(householdId: string) {
           .eq('approved', false)
           .order('created_at'),
       ) as EntryWithTask[];
-      await keysReady(householdId);
-      return rows.map(openEntry);
+      return Promise.all(rows.map(openEntry));
     },
   });
 }
@@ -76,8 +73,7 @@ export function useClaims(householdId: string) {
       const rows = unwrap(
         await supabase.from('reward_claims').select('*').eq('household_id', householdId).order('created_at', { ascending: false }).limit(50),
       );
-      await keysReady(householdId);
-      return rows.map(openClaim);
+      return Promise.all(rows.map(openClaim));
     },
   });
 }
@@ -96,8 +92,7 @@ export function usePointHistory(householdId: string, userId: string) {
           .order('created_at', { ascending: false })
           .limit(30),
       ) as EntryWithTask[];
-      await keysReady(householdId);
-      return rows.map(openEntry);
+      return Promise.all(rows.map(openEntry));
     },
   });
 }
@@ -116,7 +111,7 @@ export function useRewardMutations(householdId: string) {
   return {
     save: useMutation({
       mutationFn: async ({ id, input }: { id?: string; input: RewardInput }) => {
-        const values = sealFields('rewards', { title: input.title, cost: input.cost }, householdId);
+        const values = keepLocked({ title: input.title, cost: input.cost });
         if (id) unwrap(await supabase.from('rewards').update(values).eq('id', id).select('id').single());
         else unwrap(await supabase.from('rewards').insert({ ...values, household_id: householdId }).select('id').single());
       },
@@ -156,7 +151,7 @@ export function useRewardMutations(householdId: string) {
             p_household: householdId,
             p_user: userId,
             p_amount: amount,
-            p_note: note ? sealValue('point_entries.note', note, householdId) : undefined,
+            p_note: note ?? undefined,
           }),
         );
       },

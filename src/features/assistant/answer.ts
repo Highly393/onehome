@@ -4,7 +4,7 @@ import { addDays, endOfDay, isSameDay, startOfDay } from '@/lib/dates';
 import { shortDate, shortTime, type QueryRange } from './when';
 
 /**
- * Answers questions about the family's plans from data already decrypted on
+ * Answers questions about the family's plans from data already loaded on
  * the phone. Pure functions, unit tested in src/__tests__/assistant-answer.test.ts.
  */
 

@@ -23,7 +23,6 @@ import {
   Wash,
   type IconName,
 } from '@/components/ui';
-import { KeyWaitingBanner } from '@/features/security/key-keeper';
 import { useAuth, useUserId } from '@/features/auth/auth-provider';
 import { categoryMeta, useEvents, type EventWithMembers } from '@/features/calendar/api';
 import { EventItem } from '@/features/calendar/event-item';
@@ -205,7 +204,6 @@ export default function Home() {
           </Animated.View>
         </Reveal>
 
-        <KeyWaitingBanner />
         {/* The sky card stretches when Home is pulled down. */}
         <Reveal index={1}>
           <Animated.View style={skyStyle}>

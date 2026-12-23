@@ -180,7 +180,7 @@ export default function MealVote() {
       ) : null}
 
       <Text variant="caption" tone="textMuted" align="center" style={{ paddingHorizontal: spacing.lg }}>
-        Everyone in the family gets a vote, kids included. If it’s a tie, a parent can pick. What you suggest is end-to-end encrypted.
+        Everyone in the family gets a vote, kids included. If it’s a tie, a parent can pick.
       </Text>
     </Screen>
   );

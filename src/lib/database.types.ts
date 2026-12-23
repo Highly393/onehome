@@ -491,14 +491,14 @@ isOneToOne: false
                   ]
                 },"memory_photos": {
                   Row: {
-                    "created_at": string,"created_by": string,"height": number | null,"household_id": string,"id": string,"key_version": number,"memory_id": string,"path": string,"position": number,"width": number | null
+                    "created_at": string,"created_by": string,"height": number | null,"household_id": string,"id": string,"key_version": number | null,"memory_id": string,"path": string,"position": number,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id": string,"id"?: string,"key_version": number,"memory_id": string,"path": string,"position"?: number,"width"?: number | null
+                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id": string,"id"?: string,"key_version"?: number | null,"memory_id": string,"path": string,"position"?: number,"width"?: number | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id"?: string,"id"?: string,"key_version"?: number,"memory_id"?: string,"path"?: string,"position"?: number,"width"?: number | null
+                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id"?: string,"id"?: string,"key_version"?: number | null,"memory_id"?: string,"path"?: string,"position"?: number,"width"?: number | null
                   }
                   Relationships: [
                     {

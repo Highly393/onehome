@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { keysReady, openRow, openRows, sealFields } from '@/lib/e2ee/keyring';
+import { keepLocked, openRow, openRows } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
 import type { ReminderScope } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -43,7 +43,6 @@ export function useAnnouncements(householdId: string, userId: string, limit = 50
   return useQuery({
     queryKey: ['announcements', householdId, limit],
     queryFn: async () => {
-      await keysReady(householdId);
       const rows = unwrap(
         await supabase
           .from('announcements')
@@ -52,8 +51,8 @@ export function useAnnouncements(householdId: string, userId: string, limit = 50
           .order('created_at', { ascending: false })
           .limit(limit),
       );
-      return rows.map(({ announcement_reads, ...a }) => ({
-        ...openRow('announcements', a),
+      return (await openRows('announcements', rows)).map(({ announcement_reads, ...a }) => ({
+        ...a,
         readCount: announcement_reads.length,
         isRead: announcement_reads.some((r) => r.user_id === userId),
       }));
@@ -66,7 +65,6 @@ export function useAnnouncement(id: string | null) {
     queryKey: ['announcements', 'one', id],
     enabled: !!id,
     queryFn: async () => {
-      await keysReady();
       return openRow('announcements', unwrap(await supabase.from('announcements').select('*').eq('id', id!).single()));
     },
   });
@@ -82,12 +80,12 @@ export function useAnnouncementMutations(householdId: string) {
   return {
     create: useMutation({
       mutationFn: async (v: { title: string; body: string; is_important: boolean }) =>
-        unwrap(await supabase.from('announcements').insert(sealFields('announcements', { ...v, household_id: householdId })).select('id').single()).id,
+        unwrap(await supabase.from('announcements').insert({ ...v, household_id: householdId }).select('id').single()).id,
       onSuccess: done,
     }),
     update: useMutation({
       mutationFn: async ({ id, ...v }: { id: string; title: string; body: string; is_important: boolean }) =>
-        unwrap(await supabase.from('announcements').update(sealFields('announcements', v, householdId)).eq('id', id).select('id').single()),
+        unwrap(await supabase.from('announcements').update(keepLocked(v)).eq('id', id).select('id').single()),
       onSuccess: done,
     }),
     remove: useMutation({
@@ -182,7 +180,6 @@ export function useReminders(householdId: string) {
   return useQuery({
     queryKey: ['reminders', householdId],
     queryFn: async () => {
-      await keysReady(householdId);
       return openRows(
         'reminders',
         unwrap(await supabase.from('reminders').select('*').eq('household_id', householdId).order('is_done').order('remind_at')),
@@ -209,12 +206,12 @@ export function useReminderMutations(householdId: string) {
   return {
     create: useMutation({
       mutationFn: async (v: ReminderInput) =>
-        openRow('reminders', unwrap(await supabase.from('reminders').insert(sealFields('reminders', { ...v, household_id: householdId })).select('*').single())),
+        openRow('reminders', unwrap(await supabase.from('reminders').insert({ ...v, household_id: householdId }).select('*').single())),
       onSuccess: done,
     }),
     update: useMutation({
       mutationFn: async ({ id, input }: { id: string; input: Partial<ReminderInput> & { is_done?: boolean } }) =>
-        openRow('reminders', unwrap(await supabase.from('reminders').update(sealFields('reminders', input, householdId)).eq('id', id).select('*').single())),
+        openRow('reminders', unwrap(await supabase.from('reminders').update(keepLocked(input)).eq('id', id).select('*').single())),
       onSuccess: done,
     }),
     remove: useMutation({

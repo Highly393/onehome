@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>OneHome: one app for the whole family</title>
-<meta name="description" content="OneHome is a free family app: a shared calendar, chores with points and rewards, family meal votes, shopping lists, chat, a family map and memories. End-to-end encrypted.">
+<meta name="description" content="OneHome is a free family app: a shared calendar, chores with points and rewards, family meal votes, shopping lists, chat, a family map and memories. Private to your home.">
 <meta name="theme-color" content="#0D1330">
 <link rel="canonical" href="https://onehome-website.vercel.app/">
 <meta property="og:type" content="website">
@@ -148,7 +148,7 @@
 <!-- Feature ticker -->
 <div class="ticker" aria-hidden="true">
   <div class="ticker-track" id="tickerTrack">
-    <span>Shared calendar</span><i></i><span>Chores with stars</span><i></i><span>Meal votes</span><i></i><span>One shopping list</span><i></i><span>Family chat</span><i></i><span>Family map</span><i></i><span>Memories</span><i></i><span>End-to-end encrypted</span><i></i><span>Works offline</span><i></i><span>Free</span><i></i>
+    <span>Shared calendar</span><i></i><span>Chores with stars</span><i></i><span>Meal votes</span><i></i><span>One shopping list</span><i></i><span>Family chat</span><i></i><span>Family map</span><i></i><span>Memories</span><i></i><span>Private to your home</span><i></i><span>Works offline</span><i></i><span>Free</span><i></i>
   </div>
 </div>
 
@@ -219,7 +219,7 @@
       <li class="moment" data-time="21:00" data-h="21" data-screen="memories-dark">
         <time>21:00</time>
         <h3>Keep the good bits.</h3>
-        <p>A shared album for trips, birthdays and days out, with an "On this day" look back. Photos are encrypted before they leave the phone.</p>
+        <p>A shared album for trips, birthdays and days out, with an "On this day" look back. Only your family can open it, not helpers.</p>
         <img class="m-shot" src="/assets/screens/memories-dark.webp" alt="Family memories album" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="22:30" data-h="22.5" data-screen="home-dark">
@@ -283,7 +283,7 @@
       <a class="btn btn-primary" href="https://onehome-family.vercel.app/demo">Try the sample hub</a>
       <a class="btn btn-ghost" href="https://onehome-family.vercel.app">Open your own</a>
     </div>
-    <p class="wall-note">In the app: More, then Family Hub. Your family's data stays end-to-end encrypted, so the hub runs inside the app, not on a separate server.</p>
+    <p class="wall-note">In the app: More, then Family Hub. The hub runs inside the app, so there is nothing else to set up.</p>
   </div>
 </section>
 
@@ -371,9 +371,9 @@
   <div class="wrap priv-grid">
     <div>
       <h2 id="privTitle" class="dot">What's said at home stays at home.</h2>
-      <p class="sub">Family content is encrypted on your phone before it reaches our servers. We store the scrambled version and only your family's phones hold the key.</p>
+      <p class="sub">There are no public profiles and no ads. What you add is visible only to your home, and each person's role decides what they can open.</p>
       <ul class="priv-list">
-        <li>Messages, tasks, lists, photos, memories, meal plans and locations are end-to-end encrypted.</li>
+        <li>Everything is encrypted on its way to our servers and while it is stored there.</li>
         <li>Notifications say who sent something, never what it says.</li>
         <li>Food profiles, weight and health needs are visible only to the person they belong to.</li>
         <li>Location sharing is off until each person turns it on, and no history is kept.</li>
@@ -381,12 +381,15 @@
       </ul>
       <a class="link" href="https://onehome-family.vercel.app/privacy" rel="noopener">Read the privacy policy</a>
     </div>
-    <div class="cipher" data-tilt data-tilt-max="5" aria-labelledby="cipherLabel">
-      <label id="cipherLabel" for="cipherIn">Write a message to the family</label>
-      <input id="cipherIn" type="text" maxlength="80" value="Pick up Adam at 4, then pizza?" autocomplete="off">
-      <p class="cipher-cap">What our server receives</p>
-      <output id="cipherOut" class="cipher-out" for="cipherIn" aria-live="off">…</output>
-      <p class="fine">Encrypted right here in your browser with a fresh key each time you type. OneHome uses XChaCha20-Poly1305 on the phone.</p>
+    <div class="access" data-tilt data-tilt-max="5">
+      <h3>Who can open it</h3>
+      <dl>
+        <div><dt>Family chat, tasks and lists</dt><dd>Everyone in your home</dd></div>
+        <div><dt>A private chat</dt><dd>The two of you</dd></div>
+        <div><dt>Memories and the family map</dt><dd>Family, not helpers</dd></div>
+        <div><dt>Library items marked Adults only</dt><dd>Adults</dd></div>
+        <div><dt>Your food profile</dt><dd>You</dd></div>
+      </dl>
     </div>
   </div>
 </section>
@@ -461,9 +464,9 @@
     <h2 id="faqTitle" class="dot">Questions.</h2>
     <div class="faq-list">
       <details><summary>Is OneHome free?</summary><p>Yes. There are no ads and no paid plan to unlock features.</p></details>
-      <details><summary>Who can see our family's data?</summary><p>Only the people in your home. Messages, tasks, lists, photos and the rest are encrypted on your phones, so the server stores text it can't read. Names, dates and who a task is assigned to stay readable so reminders and notifications can work.</p></details>
+      <details><summary>Who can see our family's data?</summary><p>Only the people in your home. The database checks who is asking every time. Content isn't end-to-end encrypted, so the few people who run OneHome could technically access it to fix a problem. We never sell it or use it for ads.</p></details>
       <details><summary>How do I add my family?</summary><p>Create a home, then share the invite link or code. Each person joins with their own account and you pick their role: adult, teen, child or helper.</p></details>
-      <details><summary>What if I get a new phone?</summary><p>Sign in and any family phone that's online passes your home's key across automatically. If you set an optional family safe phrase, you can type it instead.</p></details>
+      <details><summary>What if I get a new phone?</summary><p>Just sign in. Your home and everything in it is there straight away.</p></details>
       <details><summary>Does it work without internet?</summary><p>Yes. OneHome keeps a copy on your phone so it opens instantly and works offline. Everything syncs when you reconnect.</p></details>
       <details><summary>Can I delete everything?</summary><p>Yes. Download your data or delete your account from Settings, Security. Memories you shared are deleted with it.</p></details>
     </div>

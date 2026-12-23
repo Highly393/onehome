@@ -192,11 +192,13 @@ h1,h2,h3,p{margin:0}
 .priv-list li{position:relative;padding-left:30px;color:rgba(255,255,255,.88)}
 .priv-list li::before{content:"";position:absolute;left:0;top:.45em;width:16px;height:16px;border-radius:5px;background:var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.3l2.6 2.5L12 5.4' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
 .link{color:#9DBBFF;font-weight:600;text-underline-offset:4px}
-.cipher{background:var(--night-2);border-radius:var(--r-lg);padding:30px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.cipher label,.cipher-cap{display:block;font-size:14px;font-weight:500;color:rgba(255,255,255,.7)}
-.cipher input{width:100%;margin-top:10px;padding:16px 18px;border-radius:16px;border:0;background:#fff;color:var(--ink);font:500 17px Poppins,sans-serif}
-.cipher-cap{margin-top:24px}
-.cipher-out{display:block;margin-top:10px;min-height:120px;padding:16px 18px;border-radius:16px;background:rgba(0,0,0,.28);font:700 15px/1.5 Doto,monospace;color:#8FB3FF;word-break:break-all;letter-spacing:.02em}
+.access{background:var(--night-2);border-radius:var(--r-lg);padding:30px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.access h3{font-size:22px}
+.access dl{margin:14px 0 0}
+.access dl div{display:flex;justify-content:space-between;gap:20px;padding:15px 0;border-top:1px solid rgba(255,255,255,.1)}
+.access dl div:first-child{border-top:0}
+.access dt{color:rgba(255,255,255,.7)}
+.access dd{margin:0;text-align:right;font-weight:500}
 
 /* Get */
 .get{padding:140px 0;background:var(--paper)}
@@ -239,7 +241,7 @@ h1,h2,h3,p{margin:0}
 [data-tilt].tilting{transition:transform .06s linear}
 [data-tilt]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.28),transparent 60%);mix-blend-mode:soft-light}
 [data-tilt].tilting::after{opacity:1}
-.cipher{position:relative}
+.access{position:relative}
 .film .wrap{perspective:1600px}
 .film-frame{transform-origin:50% 100%;transform:rotateX(calc(var(--fp,0)*24deg)) translateZ(calc(var(--fp,0)*-120px)) scale(calc(1 - var(--fp,0)*.06));will-change:transform}
 .film-frame::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
@@ -649,7 +651,6 @@ h1,h2,h3,p{margin:0}
 
 /* Polish pass */
 .btn{white-space:nowrap}
-.cipher-out{font-variant-numeric:slashed-zero}
 .fl{opacity:1}
 .room{opacity:clamp(0,calc(var(--p,0)*1.6 - .1),1)}
 .fine{font-size:14px;opacity:1}

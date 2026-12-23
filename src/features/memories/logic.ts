@@ -13,7 +13,7 @@ export interface Memory extends MemoryRow {
   hearts: string[];
 }
 
-/** Storage path for an encrypted photo: <household>/<memory>/<id>.bin. */
+/** Storage path for a photo: <household>/<memory>/<id>.bin. */
 export function memoryPhotoPath(householdId: string, memoryId: string, id: string): string {
   return `${householdId}/${memoryId}/${id}.bin`;
 }

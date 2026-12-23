@@ -16,7 +16,7 @@ export const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Never written to disk: private health details, invitation codes, signed
- * media URLs, local copies of decrypted photos and files (on the web those
+ * media URLs, local copies of photos and files (on the web those
  * are in-memory links that die on reload) and one-off previews. They are
  * fetched fresh every time.
  */

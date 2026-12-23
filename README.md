@@ -58,7 +58,7 @@ Every push to `main` publishes an update to the `main` channel with the GitHub A
 ## Docs
 
 - [PROJECT_STATUS.md](PROJECT_STATUS.md): what is done, partial and untested
-- [docs/SECURITY.md](docs/SECURITY.md): security model, encryption and review checklist
+- [docs/SECURITY.md](docs/SECURITY.md): security model, who can read what, and review checklist
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): releases, backups, alerts, test database and email setup
 - [docs/PRIVACY.md](docs/PRIVACY.md): privacy policy
 - [docs/TERMS.md](docs/TERMS.md): terms of use

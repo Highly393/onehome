@@ -117,7 +117,7 @@ function LibraryForm({ id, existing }: { id?: string; existing: LibraryItem | nu
   const saving = create.isPending || update.isPending;
 
   return (
-    <Screen footer={<Button label={saving && picked ? 'Encrypting and uploading…' : id ? 'Save changes' : 'Add to library'} onPress={save} loading={saving} testID="library-save" />}>
+    <Screen footer={<Button label={saving && picked ? 'Uploading…' : id ? 'Save changes' : 'Add to library'} onPress={save} loading={saving} testID="library-save" />}>
       <Stack.Screen options={{ title: id ? 'Edit item' : 'New library item' }} />
       <ChipRow>
         {libraryKinds.map((k) => (
@@ -147,7 +147,7 @@ function LibraryForm({ id, existing }: { id?: string; existing: LibraryItem | nu
         <SwitchRow title="Adults only" subtitle="Hide from teens, children and helpers" value={adultsOnly} onChange={setAdultsOnly} />
       ) : null}
       <Text variant="caption" tone="textMuted">
-        Only people in {household.name} can see the library. {wantsFile ? 'Files are encrypted on this phone before upload, like chat photos. ' : ''}Don’t store passwords for bank accounts or full ID numbers here.
+        Only people in {household.name} can see the library. Don’t store passwords for bank accounts or full ID numbers here.
       </Text>
     </Screen>
   );

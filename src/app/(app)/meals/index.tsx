@@ -127,6 +127,12 @@ export default function MealPlanner() {
         <Text variant="caption" tone="textMuted">
           {rules.data?.profiles ?? 0} of {rules.data?.members ?? household.members.length} people have a food profile. Nobody sees who needs what.
         </Text>
+        {rules.data?.unreadable ? (
+          <Text variant="caption" tone="danger">
+            {rules.data.unreadable === 1 ? '1 older food profile isn’t' : `${rules.data.unreadable} older food profiles aren’t`} counted here, so allergies may be
+            missing. Ask everyone to open their food profile and save it again.
+          </Text>
+        ) : null}
         {!mine.isPending && !mine.data ? (
           <Button label="Set your food profile" size="sm" variant="secondary" icon="person-circle-outline" onPress={() => router.push('/meals/profile')} />
         ) : null}

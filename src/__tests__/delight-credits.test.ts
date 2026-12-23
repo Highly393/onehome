@@ -16,7 +16,7 @@ describe('end credits', () => {
     expect(by('Executive producers')).toEqual(['Sara', 'Omar']);
     expect(by('Chief chaos')).toEqual(['Layla']);
     expect(by('With special thanks')).toEqual(['Maria']);
-    expect(by('Featuring')).toEqual(['50+ tasks finished together', '1 shopping list kept', 'Every word encrypted on your own phones']);
+    expect(by('Featuring')).toEqual(['50+ tasks finished together', '1 shopping list kept', 'No ads, before or after the credits']);
     expect(by('Filmed on location')![0]).toMatch(/^At home, since .*2025/);
   });
 

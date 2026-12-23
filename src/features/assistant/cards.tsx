@@ -493,7 +493,7 @@ export function NoteCard({ intent, onDone, onDismiss, onSwitch }: CardProps<Extr
   };
 
   return (
-    <Shell icon="bookmark" title="Remember this" notes={['Saved as an encrypted note in Library, so the family can see it.']} errors={[...intent.errors.filter(() => !title.trim()), ...(error ? [error] : [])]} saveLabel="Save note" onSave={save} onDismiss={onDismiss} saving={create.isPending} canSave={!!title.trim()} kind="note" onSwitch={onSwitch} blocked={can.addLibraryItem(household.role) ? null : 'Your role in this household can’t add to the library.'}>
+    <Shell icon="bookmark" title="Remember this" notes={['Saved as a note in Library, so the family can see it.']} errors={[...intent.errors.filter(() => !title.trim()), ...(error ? [error] : [])]} saveLabel="Save note" onSave={save} onDismiss={onDismiss} saving={create.isPending} canSave={!!title.trim()} kind="note" onSwitch={onSwitch} blocked={can.addLibraryItem(household.role) ? null : 'Your role in this household can’t add to the library.'}>
       <TextField label="Title" value={title} onChangeText={setTitle} maxLength={120} testID="assistant-title" />
       <TextField label="Note" value={body} onChangeText={setBody} multiline maxLength={5000} />
       {can.seeAdultsOnly(household.role) ? <SwitchRow title="Adults only" subtitle="Hidden from teens, children and helpers" value={adultsOnly} onChange={setAdultsOnly} /> : null}

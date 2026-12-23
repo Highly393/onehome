@@ -6,7 +6,7 @@ import { usePreferences, usePreferencesMutation } from '@/features/home/api';
 
 type Key = 'chat' | 'tasks' | 'events' | 'announcements' | 'reminders' | 'memories';
 const ROWS: { key: Key; title: string; subtitle: string }[] = [
-  { key: 'chat', title: 'Chat messages', subtitle: 'Shows who wrote, never the message: chats are end-to-end encrypted' },
+  { key: 'chat', title: 'Chat messages', subtitle: 'Shows who wrote, never the message' },
   { key: 'tasks', title: 'Tasks', subtitle: 'When a task is assigned to you or one you created is completed' },
   { key: 'events', title: 'Events', subtitle: 'When you’re added to an event' },
   { key: 'announcements', title: 'Announcements', subtitle: 'When someone posts to the household' },

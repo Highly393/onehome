@@ -1,18 +1,7 @@
 -- Meal planner: food profiles stay private, rules are anonymised, plans are shared.
 begin;
--- These tests cover access rules, not encryption (see 009), so they write
--- readable fixtures; the ciphertext checks are switched off for this transaction.
-alter table public.events disable trigger events_sealed;
-alter table public.tasks disable trigger tasks_sealed;
-alter table public.shopping_lists disable trigger shopping_lists_sealed;
-alter table public.shopping_items disable trigger shopping_items_sealed;
-alter table public.reminders disable trigger reminders_sealed;
-alter table public.announcements disable trigger announcements_sealed;
-alter table public.messages disable trigger messages_sealed;
-alter table public.library_items disable trigger library_items_sealed;
-alter table public.meal_plans disable trigger meal_plans_sealed;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 insert into auth.users (id, email, raw_user_meta_data, aud, role) values
   ('60000000-0000-0000-0000-00000000000a', 'm1@test.dev', '{"display_name":"Parent"}', 'authenticated', 'authenticated'),
@@ -33,35 +22,36 @@ insert into ctx select 'code', code from public.create_invitation(pg_temp.v('H')
 select pg_temp.login('60000000-0000-0000-0000-00000000000b');
 select public.accept_invitation((select v from ctx where k = 'code'));
 
--- Profiles (sealed on the phone with the person's own key)
+-- Profiles
 select pg_temp.login('60000000-0000-0000-0000-00000000000a');
-select lives_ok($$ insert into public.food_profiles (user_id, sealed) values (auth.uid(), 'oh1.s.QUJDRA==') $$, 'adult saves a sealed food profile');
-select throws_ok($$ insert into public.food_profiles (user_id, sealed) values ('60000000-0000-0000-0000-00000000000b', 'oh1.s.QUJD') $$,
+select lives_ok($$ insert into public.food_profiles (user_id, diet, allergies, weight_kg) values (auth.uid(), 'vegan', '{nuts}', 80) $$, 'adult saves a food profile');
+select is((select (diet, allergies, weight_kg)::text from public.food_profiles where user_id = auth.uid()), '(vegan,{nuts},80.0)', 'and it is kept as written');
+select throws_ok($$ insert into public.food_profiles (user_id, diet) values ('60000000-0000-0000-0000-00000000000b', 'any') $$,
   '42501', null, 'cannot write someone else''s profile');
-select throws_ok($$ update public.food_profiles set sealed = null, diet = 'vegan' where user_id = auth.uid() $$,
-  '22023', null, 'a readable profile is rejected');
-update public.food_profiles set sealed = 'oh1.s.RUZHSA==', diet = 'vegan', allergies = '{nuts}', weight_kg = 80 where user_id = auth.uid();
+-- An older app still saves an encrypted profile; nothing readable is kept next to it.
+update public.food_profiles set sealed = 'oh1.s.RUZHSA==' where user_id = auth.uid();
 select is((select (diet, allergies, weight_kg)::text from public.food_profiles where user_id = auth.uid()), '(any,{},)',
-  'readable columns are always emptied');
+  'an older encrypted profile keeps the other columns empty');
 
 select pg_temp.login('60000000-0000-0000-0000-00000000000b');
-select lives_ok($$ insert into public.food_profiles (user_id, sealed) values (auth.uid(), 'oh1.s.SUpLTA==') $$, 'child saves a profile');
+select lives_ok($$ insert into public.food_profiles (user_id, diet, weight_kg) values (auth.uid(), 'vegetarian', 30) $$, 'child saves a profile');
+select is((select weight_kg from public.food_profiles where user_id = auth.uid()), null, 'a child''s weight is never stored');
 select is((select count(*)::int from public.food_profiles), 1, 'a member sees only their own profile');
 
 select pg_temp.login('60000000-0000-0000-0000-00000000000a');
 select is((select count(*)::int from public.food_profiles where user_id = '60000000-0000-0000-0000-00000000000b'), 0,
   'a parent cannot read the child''s health details');
 
--- Anonymous, family-key-sealed rules for the planner
-select lives_ok($$ select public.set_food_rules(pg_temp.v('H'), 'oh1.1.TU5PUA==') $$, 'a member shares sealed food rules');
-select throws_ok($$ select public.set_food_rules(pg_temp.v('H'), 'nuts, dairy') $$, '23514', null, 'readable rules are rejected');
+-- Anonymous rules for the planner
+select lives_ok($$ select public.set_food_rules(pg_temp.v('H'), '{"allergies":["nuts"]}') $$, 'a member shares food rules');
+select throws_ok($$ select public.set_food_rules(pg_temp.v('H'), 'nuts, dairy') $$, '23514', null, 'rules must be a JSON object');
 select pg_temp.login('60000000-0000-0000-0000-00000000000b');
 select public.set_food_rules(pg_temp.v('H'), 'oh1.1.UVJTVA==');
-select is((select count(*)::int from public.food_rule_shares where household_id = pg_temp.v('H')), 2, 'members see every sealed share');
+select is((select count(*)::int from public.food_rule_shares where household_id = pg_temp.v('H')), 2, 'members see every share, older encrypted ones too');
 select throws_ok($$ select user_id from public.food_rule_shares $$, '42501', null, 'shares never reveal whose they are');
 
 select pg_temp.login('60000000-0000-0000-0000-00000000000c');
-select throws_ok($$ select public.set_food_rules(pg_temp.v('H'), 'oh1.1.QUJD') $$, '42501', null, 'outsiders cannot add rules');
+select throws_ok($$ select public.set_food_rules(pg_temp.v('H'), '{}') $$, '42501', null, 'outsiders cannot add rules');
 
 -- Meal plans
 select pg_temp.login('60000000-0000-0000-0000-00000000000a');

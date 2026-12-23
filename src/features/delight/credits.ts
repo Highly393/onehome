@@ -41,7 +41,7 @@ export function buildCredits(input: {
   const facts: string[] = [];
   if (input.tasksDone) facts.push(`${input.tasksDone}${input.tasksDone >= 50 ? '+' : ''} ${input.tasksDone === 1 ? 'task' : 'tasks'} finished together`);
   if (input.lists) facts.push(`${input.lists} shopping ${input.lists === 1 ? 'list' : 'lists'} kept`);
-  facts.push('Every word encrypted on your own phones');
+  facts.push('No ads, before or after the credits');
   blocks.push({ heading: 'Featuring', lines: facts });
 
   const since = input.createdAt ? new Date(input.createdAt) : null;

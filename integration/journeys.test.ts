@@ -3,26 +3,16 @@
  * triggers) using the same client library the app uses. Requires the local
  * stack: `npx supabase start`. Each run uses fresh random accounts.
  */
-import { randomBytes } from 'node:crypto';
-
 import { beforeAll, describe, expect, it } from '@jest/globals';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
-import { newKey, open, seal, setRandomSource } from '@/lib/e2ee/crypto';
 
 const URL = process.env.SUPABASE_TEST_URL ?? 'http://127.0.0.1:54321';
 const KEY = process.env.SUPABASE_TEST_ANON_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
 type Client = SupabaseClient<Database>;
 
 const run = Date.now().toString(36);
-
-// The database only accepts content that was encrypted on the phone, so these
-// journeys write the way the app does: sealed with a family key, as version 1.
-setRandomSource((n) => Uint8Array.from(randomBytes(n)));
-const familyKey = newKey();
-const locked = (text: string) => `oh1.1.${seal(familyKey, text)}`;
-const unlocked = (stored: string | null | undefined) => (stored ? open<string>(familyKey, stored.replace(/^oh1\.1\./, '')) : stored);
 
 async function account(name: string): Promise<{ client: Client; id: string }> {
   const client = createClient<Database>(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -81,7 +71,7 @@ describe('calendar journey', () => {
     const start = new Date(Date.now() + 86_400_000);
     const ins = await parent.client
       .from('events')
-      .insert({ household_id: householdId, title: locked('Dentist'), starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 3_600_000).toISOString(), category: 'appointment' })
+      .insert({ household_id: householdId, title: 'Dentist', starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 3_600_000).toISOString(), category: 'appointment' })
       .select('id')
       .single();
     expect(ins.error).toBeNull();
@@ -89,12 +79,12 @@ describe('calendar journey', () => {
     await parent.client.from('event_members').insert({ event_id: eventId, user_id: kid.id, household_id: householdId });
 
     const seen = await kid.client.from('events').select('title, event_members(user_id)').eq('id', eventId).single();
-    expect(unlocked(seen.data?.title)).toBe('Dentist');
+    expect(seen.data?.title).toBe('Dentist');
     expect(seen.data?.event_members).toEqual([{ user_id: kid.id }]);
 
-    await parent.client.from('events').update({ title: locked('Dentist (moved)') }).eq('id', eventId);
+    await parent.client.from('events').update({ title: 'Dentist (moved)' }).eq('id', eventId);
     const edited = await kid.client.from('events').select('title').eq('id', eventId).single();
-    expect(unlocked(edited.data?.title)).toBe('Dentist (moved)');
+    expect(edited.data?.title).toBe('Dentist (moved)');
 
     const notif = await kid.client.from('notifications').select('kind').eq('household_id', householdId);
     expect(notif.data?.some((n) => n.kind === 'event')).toBe(true);
@@ -109,7 +99,7 @@ describe('tasks journey', () => {
   it('assigns a task, the child completes it, the dashboard updates', async () => {
     const ins = await parent.client
       .from('tasks')
-      .insert({ household_id: householdId, title: locked('Tidy room'), assignee_id: kid.id, due_at: new Date(Date.now() - 60_000).toISOString() })
+      .insert({ household_id: householdId, title: 'Tidy room', assignee_id: kid.id, due_at: new Date(Date.now() - 60_000).toISOString() })
       .select('id')
       .single();
     expect(ins.error).toBeNull();
@@ -128,17 +118,17 @@ describe('tasks journey', () => {
   });
 
   it('blocks a child from reassigning or renaming', async () => {
-    const t = await parent.client.from('tasks').insert({ household_id: householdId, title: locked('Feed cat'), assignee_id: kid.id }).select('id').single();
-    const res = await kid.client.from('tasks').update({ title: locked('Skip it') }).eq('id', t.data!.id);
+    const t = await parent.client.from('tasks').insert({ household_id: householdId, title: 'Feed cat', assignee_id: kid.id }).select('id').single();
+    const res = await kid.client.from('tasks').update({ title: 'Skip it' }).eq('id', t.data!.id);
     expect(res.error?.code).toBe('42501');
   });
 });
 
 describe('shopping journey', () => {
   it('shares list updates between members', async () => {
-    const list = await parent.client.from('shopping_lists').insert({ household_id: householdId, name: locked('Weekly shop') }).select('id').single();
+    const list = await parent.client.from('shopping_lists').insert({ household_id: householdId, name: 'Weekly shop' }).select('id').single();
     const listId = list.data!.id;
-    const add = await kid.client.from('shopping_items').insert({ list_id: listId, household_id: householdId, name: locked('Milk'), quantity: locked('2') }).select('id').single();
+    const add = await kid.client.from('shopping_items').insert({ list_id: listId, household_id: householdId, name: 'Milk', quantity: '2' }).select('id').single();
     expect(add.error).toBeNull();
     await parent.client.from('shopping_items').update({ is_done: true }).eq('id', add.data!.id);
     const seen = await kid.client.from('shopping_items').select('is_done, done_by').eq('id', add.data!.id).single();
@@ -150,25 +140,22 @@ describe('chat and library journey', () => {
   it('sends family messages, tracks reads and keeps the library age-appropriate', async () => {
     const conv = await parent.client.rpc('household_conversation', { p_household: householdId });
     expect(conv.error).toBeNull();
-    const sent = await parent.client.from('messages').insert({ conversation_id: conv.data!, body: locked('Dinner at 7') }).select('sender_id').single();
+    const sent = await parent.client.from('messages').insert({ conversation_id: conv.data!, body: 'Dinner at 7' }).select('sender_id').single();
     expect(sent.data?.sender_id).toBe(parent.id);
 
     const seen = await kid.client.from('messages').select('body').eq('conversation_id', conv.data!);
-    expect(seen.data?.map((m) => unlocked(m.body))).toEqual(['Dinner at 7']);
+    expect(seen.data?.map((m) => m.body)).toEqual(['Dinner at 7']);
     const read = await kid.client.rpc('mark_conversation_read', { p_conversation: conv.data! });
     expect(read.error).toBeNull();
     const strangerRead = await stranger.client.from('messages').select('id').eq('conversation_id', conv.data!);
     expect(strangerRead.data).toHaveLength(0);
 
-    const secret = await parent.client.from('library_items').insert({ household_id: householdId, title: locked('Passport renewal'), body: locked('Expires 2029'), adults_only: true });
+    const secret = await parent.client.from('library_items').insert({ household_id: householdId, title: 'Passport renewal', body: 'Expires 2029', adults_only: true });
     expect(secret.error).toBeNull();
-    const link = await parent.client.from('library_items').insert({ household_id: householdId, kind: 'link', title: locked('School portal'), url: locked('https://school.example') });
+    const link = await parent.client.from('library_items').insert({ household_id: householdId, kind: 'link', title: 'School portal', url: 'https://school.example' });
     expect(link.error).toBeNull();
     const kidLib = await kid.client.from('library_items').select('title').eq('household_id', householdId);
-    expect(kidLib.data?.map((i) => unlocked(i.title))).toEqual(['School portal']);
-    // Anything readable is refused, so a phone can never save it by mistake.
-    const readable = await parent.client.from('library_items').insert({ household_id: householdId, title: 'Not encrypted' });
-    expect(readable.error?.code).toBe('22023');
+    expect(kidLib.data?.map((i) => i.title)).toEqual(['School portal']);
   });
 });
 
@@ -194,7 +181,7 @@ describe('WhatsApp-style chat', () => {
     const strangerUpload = await stranger.client.storage.from('chat-media').upload(`${conv}/spam-${run}.png`, png, { contentType: 'image/png' });
     expect(strangerUpload.error).not.toBeNull();
 
-    const reply = await kid.client.from('messages').insert({ conversation_id: conv, body: locked('Nice photo!'), reply_to: photo.data!.id }).select('reply_to').single();
+    const reply = await kid.client.from('messages').insert({ conversation_id: conv, body: 'Nice photo!', reply_to: photo.data!.id }).select('reply_to').single();
     expect(reply.data?.reply_to).toBe(photo.data!.id);
 
     const reg = await kid.client.rpc('register_push_token', { p_token: `ExponentPushToken[kid${run}device]`, p_platform: 'android' });
@@ -233,7 +220,7 @@ describe('realtime', () => {
     const kidChannel = kid.client
       .channel(`chat:${conv}`, { config: { broadcast: { self: false } } })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conv}` },
-        (p) => got.push(unlocked((p.new as { body: string }).body)!))
+        (p) => got.push((p.new as { body: string }).body))
       .on('broadcast', { event: 'typing' }, ({ payload }) => { typingFrom = (payload as { userId: string }).userId; });
     const strangerChannel = stranger.client
       .channel(`spy:${conv}`)
@@ -246,7 +233,7 @@ describe('realtime', () => {
     await ready;
 
     await parentChannel.send({ type: 'broadcast', event: 'typing', payload: { userId: parent.id } });
-    await parent.client.from('messages').insert({ conversation_id: conv, body: locked(`live ${run}`) });
+    await parent.client.from('messages').insert({ conversation_id: conv, body: `live ${run}` });
     for (let i = 0; i < 20 && !got.includes(`live ${run}`); i++) await wait(250);
 
     expect(got).toContain(`live ${run}`);
@@ -269,7 +256,7 @@ describe('security', () => {
   });
 
   it('rejects writes into another household', async () => {
-    const res = await stranger.client.from('tasks').insert({ household_id: householdId, title: locked('Spam') });
+    const res = await stranger.client.from('tasks').insert({ household_id: householdId, title: 'Spam' });
     expect(res.error?.code).toBe('42501');
     const dash = await stranger.client.rpc('household_dashboard', { p_household: householdId });
     expect(dash.error?.code).toBe('42501');
