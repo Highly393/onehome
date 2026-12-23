@@ -8,7 +8,7 @@ import { useTheme } from '@/theme/theme-provider';
 
 /** The platform's own tab bar: Liquid Glass on iOS 26, Material on Android. */
 export default function TabsLayout() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const household = useCurrentHousehold();
   const userId = useUserId();
   const counts = useDashboardCounts(household.id);
@@ -16,7 +16,11 @@ export default function TabsLayout() {
   const unread = (conversations.data?.filter((c) => c.unread).length ?? 0) + (counts.data?.unread_announcements ?? 0);
 
   return (
-    <NativeTabs tintColor={colors.primary} minimizeBehavior="onScrollDown">
+    <NativeTabs
+      tintColor={colors.primary}
+      minimizeBehavior="onScrollDown"
+      // Sky mode can be dark while the phone is light; the bar has to follow the app.
+      unstable_nativeProps={{ colorScheme: scheme }}>
       <NativeTabs.Trigger name="(home)">
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
