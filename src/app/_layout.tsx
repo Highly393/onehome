@@ -152,6 +152,7 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Screen name="demo" options={{ headerShown: false }} />
         <Stack.Screen name="privacy" options={{ presentation: 'modal', headerShown: true, title: 'Privacy policy' }} />
+        <Stack.Screen name="terms" options={{ presentation: 'modal', headerShown: true, title: 'Terms of use' }} />
         <Stack.Protected guard={signedIn && !recovering}>
           <Stack.Screen name="join" options={{ presentation: 'modal', headerShown: true, title: 'Join a household' }} />
         </Stack.Protected>

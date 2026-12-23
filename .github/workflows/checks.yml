@@ -1,0 +1,55 @@
+name: Checks
+
+# Every pull request runs these, and "Publish update" runs them again on main
+# before anything reaches people's phones. If one fails, nothing is published.
+# Free: this is a public repository, so GitHub doesn't charge for the minutes.
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Build the web app
+        run: npx expo export -p web
+
+  database:
+    name: Database checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Start a throwaway Supabase and apply every migration
+        id: start
+        run: ./scripts/supabase.sh start --exclude studio,imgproxy,logflare,vector,edge-runtime,postgres-meta,supavisor
+      - name: Access rules
+        run: npm run test:db
+      - name: Journeys with several accounts
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: npm run test:integration
+      - name: Back up, wipe and restore
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: ./scripts/restore-drill.sh
