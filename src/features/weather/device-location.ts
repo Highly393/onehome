@@ -4,26 +4,12 @@
  */
 import * as Location from 'expo-location';
 
+import { withTimeout } from '@/lib/timeout';
+
 import { roundCoords, type Coords } from './weather';
 
 /** How long to wait for a fresh position before falling back to the home city. */
 const FIX_TIMEOUT_MS = 8_000;
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(null);
-      },
-    );
-  });
-}
 
 export type LocationAccess = 'granted' | 'denied' | 'undetermined' | 'unavailable';
 

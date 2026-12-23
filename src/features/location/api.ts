@@ -7,6 +7,7 @@ import { unwrap } from '@/lib/errors';
 import type { MemberLocation } from '@/lib/models';
 import { openJson } from '@/lib/old-encryption';
 import { supabase } from '@/lib/supabase';
+import { withTimeout } from '@/lib/timeout';
 
 import { placeLabel, shareablePosition, type SharedPosition } from './format';
 
@@ -106,23 +107,34 @@ function readWebPosition(): Promise<Location.LocationObject> {
   });
 }
 
-async function readPosition(ask: boolean) {
+/** The longest to wait for a new position, and for its place name. */
+const FIX_TIMEOUT_MS = 12_000;
+const PLACE_TIMEOUT_MS = 3_000;
+
+export async function readPosition(ask: boolean) {
   if (isWeb) return readWebPosition();
   const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
   if (perm.status !== 'granted') throw new LocationPermissionDenied();
-  return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  if (!(await Location.hasServicesEnabledAsync().catch(() => true))) {
+    throw new Error('Location Services are off on this phone. Turn them on in Settings > Privacy & Security.');
+  }
+  // A position from the last couple of minutes is as good as a new one, and instant.
+  const recent = await Location.getLastKnownPositionAsync({ maxAge: 2 * 60_000, requiredAccuracy: 200 }).catch(() => null);
+  if (recent) return recent;
+  const fresh = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), FIX_TIMEOUT_MS);
+  // Indoors a new fix can take minutes. An older one gets the person on the map; it refreshes as they move.
+  const pos = fresh ?? (await Location.getLastKnownPositionAsync({ maxAge: 60 * 60_000 }).catch(() => null));
+  if (!pos) throw new Error('Your phone couldn’t find where you are. Try again near a window or outside.');
+  return pos;
 }
 
 async function upsertPosition(householdId: string, userId: string, precise: boolean, pos: Location.LocationObject) {
   let place: string | null = null;
   // Browsers have no place-name lookup; the map still shows the dot.
   if (!isWeb) {
-    try {
-      const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      place = placeLabel(g);
-    } catch {
-      // The place name is a nice-to-have.
-    }
+    // The place name is a nice-to-have, so it never holds up sharing.
+    const found = await withTimeout(Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }), PLACE_TIMEOUT_MS);
+    place = placeLabel(found?.[0]);
   }
   unwrap(
     await supabase

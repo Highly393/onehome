@@ -33,6 +33,13 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 | “Hi”, “Thanks”, “What time is it?”, “What's the date?” | Answered straight away |
 | “Undo” | Reverses the last thing saved |
 
+## Everyday wording and several requests
+
+- **Several things in one message** get a card each: “Dentist Friday 4pm and add milk to the shopping list”, “gym every Monday and Wednesday”. A message is only split where the next part clearly starts a new request.
+- **Casual wording** (“can u…”, “we ran out of milk”, “how busy is my week”) is read the same as the plain form.
+- **What it can't do** (read the forecast or locations, wipe a whole day or list) it says plainly.
+- **Apple Intelligence** (iPhones with iOS 26 and it turned on): when the rules can't read a message, Apple's on-device model rewords it and the rules read that. A rewording that adds a date, time or number is thrown away. Never Private Cloud Compute.
+
 ## Mistakes are easy to fix
 
 - **Not right? Make it a…**: event, task, reminder, shopping and note cards have chips to read the same words as another kind of card.
@@ -42,7 +49,7 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 
 ## Privacy
 
-- **Understanding runs on the phone** with fixed rules (`src/features/assistant/`). No AI provider is connected. What you type is not sent anywhere.
+- **Understanding runs on the phone** with fixed rules (`src/features/assistant/`), helped by Apple's on-device model on iPhones that have it. No AI provider is connected. What you type is not sent anywhere.
 - **Voice is on-device only.** The mic uses Apple's and Android's speech recognisers with `requiresOnDeviceRecognition`, so audio never goes to Apple or Google servers. If a phone can't do that (some older Android phones, web), the mic stays off and says why. It never falls back to a cloud recogniser.
 - **Answers** come from the same rows the other screens read, worked out on the phone. The conversation is kept in memory only and is gone when you leave the screen.
 - **Saving** goes through the app's normal save paths and the database's row-level security, so the assistant can never do more than your role allows. Cards also check your role first (children can't add events; teens can only give tasks to themselves).
@@ -60,7 +67,3 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 - Reminders go off once. “Every day at 8” sets the first one and suggests switching to a repeating task.
 - Moving or cancelling is for one-off events. Repeating events are opened instead, so a whole series is never changed by accident.
 - Voice needs a new development or store build (the speech module is native). In Expo Go the mic says so; typing works everywhere.
-
-## Possible next step
-
-Apple Intelligence (on-device, iOS 26) could rephrase free-form requests into the same structure, as Snap a document does. The tested date rules would stay in charge of dates.
