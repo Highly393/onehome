@@ -3,7 +3,7 @@
     "name": "OneHome",
     "slug": "onehome",
     "version": "0.3.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "onehome",
     "userInterfaceStyle": "automatic",

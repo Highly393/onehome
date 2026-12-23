@@ -31,8 +31,16 @@ export function Card({
     boxShadow: scheme === 'light' ? '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px rgba(0,0,0,0.04)' : undefined,
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
+  // The touch target is the element its row lays out, so `flex` belongs there;
+  // the card inside then grows to fill it.
+  const { flex, ...inner } = StyleSheet.flatten(style) ?? {};
   return (
-    <PressableScale accessibilityLabel={accessibilityLabel} onPress={onPress} onLongPress={onLongPress} style={[base, style]}>
+    <PressableScale
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      containerStyle={flex === undefined ? undefined : { flex }}
+      style={[base, inner, flex === undefined ? null : { flexGrow: 1 }]}>
       {children}
     </PressableScale>
   );

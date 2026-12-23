@@ -1,4 +1,4 @@
-import { choreColumns, choreProgress, hubColumns, pointStandings, wallScale, type HubMember } from '@/features/hub/hub-data';
+import { choreColumns, choreProgress, clockText, dayDots, familyBoard, hubLayout, hubScale, pointStandings, rowsThatFit, type HubMember } from '@/features/hub/hub-data';
 
 const members: HubMember[] = [
   { user_id: 'a', name: 'Sara', role: 'owner' },
@@ -50,16 +50,68 @@ describe('choreProgress', () => {
   });
 });
 
-describe('wall layout', () => {
-  it('scales within limits and fits wide screens to their height', () => {
-    expect(wallScale(300)).toBe(0.6);
-    expect(wallScale(9000)).toBe(2.2);
-    expect(wallScale(1600, 900)).toBeCloseTo(900 / 940);
-    expect(wallScale(1600)).toBeCloseTo(1600 / 1500);
+describe('familyBoard', () => {
+  it('puts busy people first, keeps the rest as all clear, and Anyone last', () => {
+    const people: HubMember[] = [...members, { user_id: 'h', name: 'Nanny', role: 'helper' }];
+    const cols = choreColumns(
+      [
+        { id: '1', title: 'Water plants', assignee_id: null, due_at: null },
+        { id: '2', title: 'Dishes', assignee_id: 'c', due_at: null },
+      ],
+      people,
+      now,
+    );
+    const rows = familyBoard(cols, pointStandings(people, [{ user_id: 'b', balance: 40, waiting: 0, earned: 60 }]), people);
+    expect(rows.map((r) => [r.name, r.tasks.length, r.stars])).toEqual([
+      ['Omar', 1, 0],
+      ['Layla', 0, 40],
+      ['Sara', 0, undefined],
+      ['Anyone', 1, undefined],
+    ]);
   });
-  it('picks columns by width', () => {
-    expect(hubColumns(1920)).toBe(3);
-    expect(hubColumns(900)).toBe(2);
-    expect(hubColumns(390)).toBe(1);
+});
+
+describe('hub layout', () => {
+  it.each([
+    ['iPhone upright', 393, 852, 'phone'],
+    ['iPhone SE upright', 375, 667, 'phone'],
+    ['iPhone on its side', 852, 393, 'shelf'],
+    ['iPhone SE on its side', 667, 375, 'shelf'],
+    ['iPhone Pro Max on its side', 956, 440, 'shelf'],
+    ['iPad upright', 820, 1180, 'tablet'],
+    ['iPad on its side', 1180, 820, 'wall'],
+    ['TV', 1920, 1080, 'wall'],
+    ['4K TV', 3840, 2160, 'wall'],
+    ['short desktop window', 1200, 560, 'phone'],
+  ])('%s', (_name, w, h, layout) => {
+    expect(hubLayout(w, h)).toBe(layout);
+  });
+  it('keeps body text readable everywhere', () => {
+    for (const [w, h] of [[320, 568], [667, 375], [744, 1133], [1024, 768], [3840, 2160]] as const) {
+      expect(hubScale(hubLayout(w, h), w, h)).toBeGreaterThanOrEqual(0.84);
+    }
+  });
+  it('shows as many rows as fit, leaving room to say what is hidden', () => {
+    expect(rowsThatFit(200, 40, 10, 4, 20)).toBe(4);
+    expect(rowsThatFit(200, 40, 10, 9, 20)).toBe(3);
+    expect(rowsThatFit(10, 40, 10, 9, 20)).toBe(1);
+  });
+});
+
+describe('clock and day line', () => {
+  it('follows the phone on 12 or 24 hours', () => {
+    expect(clockText(new Date(2026, 11, 23, 0, 5), true)).toBe('12:05');
+    expect(clockText(new Date(2026, 11, 23, 0, 5), false)).toBe('00:05');
+    expect(clockText(new Date(2026, 11, 23, 23, 35), true)).toBe('11:35');
+    expect(clockText(new Date(2026, 11, 23, 23, 35), false)).toBe('23:35');
+  });
+  it('colours the half hours an event covers and marks now', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 23, h, m);
+    const dots = dayDots([{ color: 'red', start: at(9), end: at(10) }], at(12, 10));
+    expect(dots).toHaveLength(48);
+    expect(dots.flatMap((d, i) => (d.color ? [i] : []))).toEqual([18, 19]);
+    expect(dots.findIndex((d) => d.now)).toBe(24);
+    expect(dots[23]!.past).toBe(true);
+    expect(dots[25]!.past).toBe(false);
   });
 });

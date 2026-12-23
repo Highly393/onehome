@@ -63,7 +63,7 @@ Last updated: 23 December 2026
 
 ## Partial
 
-- AI assistant: screen explains it is not available. No AI provider is connected and no data leaves the app.
+- AI assistant: OneHome AI works on the phone with fixed rules, plus Apple's on-device model on iPhones that have it. No AI company is connected and nothing typed is sent to one. The Apple path is not yet tried on a real iPhone.
 
 ## Not tested
 

@@ -2,6 +2,7 @@ import { parseQuickAdd } from '@/features/lists/quick-add';
 import { startOfDay } from '@/lib/dates';
 import type { EventCategory, ListKind, Recurrence, ReminderScope, TaskPriority } from '@/lib/models';
 
+import { aside, casual } from './casual';
 import { normalise, parseWhen, shortDate, shortTime, type QueryRange, type When } from './when';
 
 /**
@@ -448,7 +449,7 @@ function buildQuestion(t: string, ctx: Context): Intent {
 // Main entry
 
 export function understand(input: string, ctx: Context): Intent {
-  const original = stripPolite(normalise(input).replace(/\s+/g, ' ').trim());
+  const original = casual(stripPolite(casual(normalise(input).replace(/\s+/g, ' ').trim())));
   const t = original.replace(/[.!]+$/, '').trim();
   const lower = t.toLowerCase();
 
@@ -458,6 +459,8 @@ export function understand(input: string, ctx: Context): Intent {
   }
   const talk = smallTalk(lower, ctx);
   if (talk) return talk;
+  const cant = aside(lower, ctx.members.map((m) => m.name));
+  if (cant) return { type: 'chat', ...cant, notes: [], errors: [] };
   if (/^(?:undo|undo\s+(?:that|it|the\s+last\s+one)|take\s+(?:that|it)\s+back|scrap\s+that|cancel\s+that|delete\s+that|remove\s+that|oops|whoops)$/i.test(lower)) {
     return { type: 'undo', notes: [], errors: [] };
   }
@@ -770,7 +773,7 @@ function shiftIntent(t: string, ctx: Context): Intent | null {
 }
 
 /** Verbs that start a job to do, not an event to attend. */
-const JOB_VERB = /^(?:call|ring|phone|text|email|e-mail|message|whatsapp|pay|clean|tidy|wash|hoover|vacuum|mop|sweep|dust|iron|fold|empty|take\s+out|put\s+out|bring\s+in|fix|repair|mend|replace|order|renew|return|post|send|collect|pick\s+up|drop\s+off|water|feed|walk\s+the\s+dog|mow|cut\s+the\s+grass|sort\s+out|fill\s+in|fill\s+out|sign|submit|finish|check|charge|top\s+up|print|wrap|pack|unpack|change|defrost|cook|bake|prepare|clear\s+out|recycle|vacuum|service|tax|insure|apply\s+for|register|cancel\s+the\s+subscription|write|read|practise|practice|revise|study|do\s+(?:the|my|his|her|their)\b|take\s+the|put\s+the)\b/i;
+const JOB_VERB = /^(?:buy|call|ring|phone|text|email|e-mail|message|whatsapp|pay|clean|tidy|wash|hoover|vacuum|mop|sweep|dust|iron|fold|empty|take\s+out|put\s+out|bring\s+in|fix|repair|mend|replace|order|renew|return|post|send|collect|pick\s+up|drop\s+off|water|feed|walk\s+the\s+dog|mow|cut\s+the\s+grass|sort\s+out|fill\s+in|fill\s+out|sign|submit|finish|check|charge|top\s+up|print|wrap|pack|unpack|change|defrost|cook|bake|prepare|clear\s+out|recycle|vacuum|service|tax|insure|apply\s+for|register|cancel\s+the\s+subscription|write|read|practise|practice|revise|study|do\s+(?:the|my|his|her|their)\b|take\s+the|put\s+the)\b/i;
 
 /** A command to do something: a task, or a reminder when it has a clock time ("call Mum at 6"). */
 function jobIntent(t: string, ctx: Context): Intent | null {

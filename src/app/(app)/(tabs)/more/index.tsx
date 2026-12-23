@@ -55,7 +55,7 @@ export default function MoreScreen() {
       <Card style={{ paddingVertical: 0 }}>
         <ListRow icon="cart" tile={tileColors.green} title="Shopping lists" subtitle="Groceries and other lists, ticked off together" onPress={() => router.push('/lists')} />
         <Divider inset={INSET} />
-        <ListRow icon="tv" tile={tileColors.indigo} title="Family Hub" subtitle="A wall screen for a TV or tablet: the day, chores, dinner and stars" onPress={() => router.push('/hub')} />
+        <ListRow icon="tv" tile={tileColors.indigo} title="Family Hub" subtitle="The day, chores, dinner and stars at a glance. Turn your phone sideways" onPress={() => router.push('/hub')} />
         <Divider inset={INSET} />
         <ListRow icon="location" tile={tileColors.blue} title="Family map" subtitle="See who’s where, only if they share" onPress={() => router.push('/family-map')} />
         <Divider inset={INSET} />

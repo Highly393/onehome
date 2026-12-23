@@ -8,6 +8,8 @@ import { useCurrentHousehold } from '@/features/household/household-provider';
 import { LocationPermissionDenied, useFamilyLocations, useLocationSharing } from '@/features/location/api';
 import { distanceLabel, distanceM, freshness, seenLabel } from '@/features/location/format';
 import { FamilyMapView, type MapPerson } from '@/features/location/family-map-view';
+import { useWeather } from '@/features/weather/api';
+import { cityForZone } from '@/features/weather/weather';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -19,6 +21,8 @@ export default function FamilyMapScreen() {
   const userId = useUserId();
   const locations = useFamilyLocations(household.id);
   const { share, stop } = useLocationSharing(household.id, userId);
+  // Until somebody shares, the map opens on the same place the forecast is for.
+  const home = useWeather(household.timezone).data?.coords ?? cityForZone(household.timezone);
   const [focus, setFocus] = useState<string | null>(null);
 
   const isHelper = household.role === 'helper';
@@ -31,7 +35,20 @@ export default function FamilyMapScreen() {
   });
   const notSharing = household.members.filter((m) => !rows.some((r) => r.user_id === m.user_id));
 
-  const turnOn = (precise: boolean) =>
+  // Finding a position takes a few seconds: hold the switch where it was put and ignore more taps.
+  const busy = share.isPending || stop.isPending;
+  const sharing = share.isPending || (!!mine && !stop.isPending);
+  const precise = share.isPending ? share.variables : mine?.precise;
+  const status = share.isPending
+    ? 'Finding your location…'
+    : stop.isPending
+      ? 'Turning off…'
+      : mine
+        ? `With ${household.name} · updated ${seenLabel(mine.updated_at).toLowerCase()}`
+        : `Only ${household.name} can see it`;
+
+  const turnOn = (precise: boolean) => {
+    if (busy) return;
     share.mutate(precise, {
       onSuccess: () => {
         haptics.success();
@@ -46,8 +63,9 @@ export default function FamilyMapScreen() {
         } else toast.error(e);
       },
     });
+  };
 
-  const turnOff = () => stop.mutate(undefined, { onSuccess: () => toast.show('Stopped sharing. Your location was deleted.'), onError: (e) => toast.error(e) });
+  const turnOff = () => !busy && stop.mutate(undefined, { onSuccess: () => toast.show('Stopped sharing. Your location was deleted.'), onError: (e) => toast.error(e) });
 
   const directions = (p: MapPerson) => {
     const ll = `${p.latitude},${p.longitude}`;
@@ -59,13 +77,14 @@ export default function FamilyMapScreen() {
     <Screen onRefresh={() => locations.refetch()} refreshing={locations.isRefetching}>
       <Stack.Screen options={{ title: 'Family map' }} />
 
-      {!isHelper ? <FamilyMapView people={people} focus={focus} onSelect={setFocus} height={320} /> : null}
+      {!isHelper ? <FamilyMapView people={people} focus={focus} onSelect={setFocus} home={home} height={320} /> : null}
 
       <Card style={{ paddingVertical: 0 }}>
         <SwitchRow
           title="Share my location"
-          subtitle={mine ? `With ${household.name} · updated ${seenLabel(mine.updated_at).toLowerCase()}` : `Only ${household.name} can see it`}
-          value={!!mine}
+          subtitle={status}
+          value={sharing}
+          disabled={busy}
           onChange={(v) => (v ? turnOn(true) : turnOff())}
         />
         {mine ? (
@@ -75,11 +94,11 @@ export default function FamilyMapScreen() {
                 { value: 'exact', label: 'Exact' },
                 { value: 'approx', label: 'Approximate' },
               ]}
-              value={mine.precise ? 'exact' : 'approx'}
+              value={precise ? 'exact' : 'approx'}
               onChange={(v) => turnOn(v === 'exact')}
             />
             <Text variant="caption" tone="textMuted">
-              {mine.precise ? 'Your family sees your position on the map.' : 'Your family sees only your area, within about 1 km.'}
+              {precise ? 'Your family sees your position on the map.' : 'Your family sees only your area, within about 1 km.'}
             </Text>
           </View>
         ) : null}

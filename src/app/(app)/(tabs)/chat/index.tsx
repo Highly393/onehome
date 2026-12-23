@@ -3,6 +3,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TabBarFade } from '@/components/tab-bar-fade';
+
 import { Avatar, EmptyState, ErrorState, Icon, SkeletonList, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { type ConversationSummary, messagePreview, readBy, useChatMutations, useConversations } from '@/features/chat/api';
@@ -184,6 +186,7 @@ export default function ChatList() {
           </>
         )}
       </ScrollView>
+      <TabBarFade color={chat.bar} />
     </View>
   );
 }

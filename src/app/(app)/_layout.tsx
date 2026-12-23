@@ -38,10 +38,12 @@ function LocationHeartbeat({ householdId, userId }: { householdId: string; userI
  */
 function AmbientWeather({ timezone }: { timezone: string | null }) {
   const { weather } = useAppearance();
+  const pathname = usePathname();
   const effect = useSkyEffect(timezone);
   useAskForLocationOnce(weather === 'live');
-  // Rain and dots drifting over messages make them hard to read, so chats stay clear.
-  if (usePathname().startsWith('/chat')) return null;
+  // The Family Hub paints its own sky, behind the text. Rain and dots drifting
+  // over messages make them hard to read, so chats stay clear too.
+  if (pathname === '/hub' || pathname.startsWith('/chat')) return null;
   return <WeatherEffects effect={effect} variant="ambient" />;
 }
 
@@ -65,6 +67,8 @@ export default function AppLayout() {
           headerTitleStyle: { fontFamily: fonts.semibold, color: colors.text },
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: colors.background },
+          // Only the Family Hub turns; it sets its own.
+          orientation: 'portrait_up',
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />

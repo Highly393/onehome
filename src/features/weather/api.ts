@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { devicePlace, locationAccess, requestLocationAccess } from './device-location';
-import { cityForZone, forecastUrl, parseForecast, type Weather } from './weather';
+import { cityForZone, forecastUrl, parseForecast, type Coords, type Weather } from './weather';
 
 export interface WeatherResult {
   weather: Weather;
   place: string;
+  /** Rounded to about 1 km. Missing on forecasts saved by an older version. */
+  coords?: Coords;
   fromDevice: boolean;
 }
 
@@ -21,7 +23,7 @@ export function useWeather(timezone: string | null | undefined) {
       if (!where) return null;
       const res = await fetch(forecastUrl(where));
       if (!res.ok) throw new Error('Weather is unavailable right now.');
-      return { weather: parseForecast(await res.json()), place: where.place, fromDevice: !!device };
+      return { weather: parseForecast(await res.json()), place: where.place, coords: { latitude: where.latitude, longitude: where.longitude }, fromDevice: !!device };
     },
   });
 }

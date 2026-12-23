@@ -40,6 +40,7 @@ export default function ListsScreen() {
 
   return (
     <TabScreen
+      tabBar={false}
       onRefresh={() => lists.refetch()}
       refreshing={lists.isRefetching}
       hero={{

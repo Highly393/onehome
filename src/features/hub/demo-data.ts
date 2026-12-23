@@ -2,7 +2,7 @@
  * A made-up family for the public Family Hub preview. Times are set relative
  * to "now" so the preview always looks like a real, busy day.
  */
-import { choreColumns, choreProgress, pointStandings, type HubMember, type HubTask } from './hub-data';
+import { choreColumns, choreProgress, familyBoard, pointStandings, type HubMember, type HubTask } from './hub-data';
 import type { HubAgendaItem, HubData } from './hub-view';
 import type { SkyPhase } from '@/features/home/day-context';
 import type { WeatherEffect } from '@/theme/ambient';
@@ -38,7 +38,7 @@ export function demoHub(now: Date, phase: SkyPhase, effect: WeatherEffect): HubD
     item('2', '#22B45E', at(now, Math.floor(h), 0), 90, 'Swimming lesson', 'Community pool'),
     item('3', '#8B5CF6', at(now, Math.min(21, Math.floor(h) + 2), 0), 60, 'Piano with Layla'),
     item('4', '#0EA5E9', at(now, Math.min(22, Math.floor(h) + 3), 30), 45, 'Family movie night', 'Living room'),
-  ].filter((o) => o.end > now);
+  ];
   const later = [
     item('5', '#F59E0B', at(now, 10, 0, 1), 60, 'Dentist: Adam', 'Smile Clinic'),
     item('6', '#EC4899', at(now, 0, 0, 3), 0, 'Grandma’s birthday', undefined, true),
@@ -62,17 +62,21 @@ export function demoHub(now: Date, phase: SkyPhase, effect: WeatherEffect): HubD
     now,
     phase,
     effect,
-    agendaToday: today,
+    daySpans: today,
+    agendaToday: today.filter((o) => o.end > now),
     agendaLater: later,
-    chores: choreColumns(open, MEMBERS, now),
+    people: familyBoard(
+      choreColumns(open, MEMBERS, now),
+      pointStandings(MEMBERS, [
+        { user_id: 'l', balance: 65, waiting: 20, earned: 90 },
+        { user_id: 'a', balance: 45, waiting: 15, earned: 70 },
+        { user_id: 'o', balance: 0, waiting: 0, earned: 0 },
+      ]),
+      MEMBERS,
+    ),
     progress: choreProgress(6, open.length),
-    standings: pointStandings(MEMBERS, [
-      { user_id: 'l', balance: 65, waiting: 20, earned: 90 },
-      { user_id: 'a', balance: 45, waiting: 15, earned: 70 },
-      { user_id: 'o', balance: 0, waiting: 0, earned: 0 },
-    ]),
     weather: { temp: effect === 'snow' ? -1 : 29, label: w.label, icon: w.icon, place: 'Dubai', hi: 31, lo: 22, hint: w.hint },
-    dinner: { name: 'Paneer tikka with jeera rice', vote: '3 of 4 have voted · 3 yeses settle it' },
+    dinner: { name: 'Paneer tikka with jeera rice', vote: '3 of 4 have voted' },
     shopping: 21,
     announcement: { title: 'New Wi-Fi password', body: 'It’s in the family library under “Home Wi-Fi”.' },
   };
