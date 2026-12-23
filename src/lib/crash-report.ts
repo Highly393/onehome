@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
  * unexpected error, so problems can be found and fixed. Free, no third party.
  *
  * Only the error text, code location, screen path and platform are sent.
- * Family content is end-to-end encrypted and never goes in a report.
+ * What families write is never added to a report.
  */
 
 const SEEN = new Set<string>();

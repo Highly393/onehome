@@ -37,7 +37,7 @@ const KIND_ICON = {
   letter: 'document-text',
 } as const;
 
-/** Keeps the saved copy well inside the library's size limit once encrypted. */
+/** Keeps the saved copy well inside the library's size limit. */
 const MAX_SAVED_TEXT = 8000;
 
 type Draft = Suggestion & { selected: boolean };
@@ -199,7 +199,7 @@ export default function ScanDocument() {
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
       <Icon name="lock-closed" size={16} color={colors.textSecondary} />
       <Text variant="caption" tone="textSecondary" style={{ flex: 1 }}>
-        Read on this phone. The photo isn’t uploaded or kept, and anything you add is end-to-end encrypted.
+        Read on this phone. The photo isn’t uploaded or kept, only what you choose to add.
       </Text>
     </View>
   );

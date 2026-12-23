@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getKeyState, keysReady, openJson, openPersonal, openRows, openValue, sealFields, sealJson, sealPersonal, sealValue } from '@/lib/e2ee/keyring';
+import { openJson, openRows } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
 import type { FoodProfile, MealPlanRow } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -10,9 +10,6 @@ import type { Slot } from './recipes';
 import type { MealOption, VoteValue } from './votes';
 
 export type FoodProfileInput = Pick<FoodProfile, 'cuisines' | 'diet' | 'halal' | 'allergies' | 'health' | 'weight_kg' | 'goal'>;
-
-const PROFILE_CTX = 'food_profiles.sealed';
-const RULES_CTX = 'food_rule_shares.sealed';
 
 const profileFrom = (p: Partial<FoodProfileInput>): FoodProfileInput => ({
   cuisines: p.cuisines ?? [],
@@ -28,7 +25,7 @@ async function myHouseholds(userId: string) {
   return unwrap(await supabase.from('household_members').select('household_id, role').eq('user_id', userId));
 }
 
-/** Seal the profile with my personal key and share anonymous rules with each family. */
+/** Save the profile (only its owner can read the row) and share anonymous rules with each family. */
 async function saveProfile(userId: string, input: FoodProfileInput) {
   const memberships = await myHouseholds(userId);
   // Data minimisation: no weight for children and teens.
@@ -37,35 +34,31 @@ async function saveProfile(userId: string, input: FoodProfileInput) {
   unwrap(
     await supabase
       .from('food_profiles')
-      .upsert({ user_id: userId, sealed: sealPersonal(PROFILE_CTX, profile) })
+      .upsert({ user_id: userId, ...profile, sealed: null })
       .select('user_id')
       .single(),
   );
-  const { households } = getKeyState();
   for (const m of memberships) {
-    if (!households.has(m.household_id)) continue;
     unwrap(
       await supabase.rpc('set_food_rules', {
         p_household: m.household_id,
-        p_sealed: sealJson(RULES_CTX, rulesFromProfile(profile), m.household_id),
+        p_sealed: JSON.stringify(rulesFromProfile(profile)),
       }),
     );
   }
 }
 
-/** Your own food profile. Sealed with your personal key: only your phones can read it. */
+/** Your own food profile. The database only ever shows it to you. */
 export function useFoodProfile(userId: string) {
   return useQuery({
     queryKey: ['food-profile', userId],
     queryFn: async (): Promise<FoodProfileInput | null> => {
-      await keysReady();
       const row = (await supabase.from('food_profiles').select('*').eq('user_id', userId).maybeSingle()).data;
       if (!row) return null;
-      if (row.sealed) return profileFrom(openPersonal<FoodProfileInput>(PROFILE_CTX, row.sealed) ?? {});
-      // Saved before encryption: lock it now.
-      const legacy = profileFrom(row);
-      if (getKeyState().self) await saveProfile(userId, legacy).catch(() => undefined);
-      return legacy;
+      if (!row.sealed) return profileFrom(row);
+      // Saved while profiles were encrypted. If this phone can't open it, it needs filling in again.
+      const old = await openJson<FoodProfileInput>('food_profiles.sealed', row.sealed);
+      return old && profileFrom(old);
     },
   });
 }
@@ -97,20 +90,20 @@ export function useDeleteFoodProfile(userId: string) {
   });
 }
 
-/** The household's combined, anonymous needs, decrypted on the phone. */
+/** The household's combined, anonymous needs. */
 export function useFoodRules(householdId: string) {
   return useQuery({
     queryKey: ['food-rules', householdId],
     queryFn: async (): Promise<FoodRules> => {
-      await keysReady(householdId);
       const [shares, members] = await Promise.all([
         supabase.from('food_rule_shares').select('sealed').eq('household_id', householdId),
         supabase.from('household_members').select('user_id', { count: 'exact', head: true }).eq('household_id', householdId),
       ]);
-      const opened = unwrap(shares)
-        .map((r) => openJson<Omit<FoodRules, 'members' | 'profiles'>>(RULES_CTX, r.sealed, householdId))
-        .filter((r): r is Omit<FoodRules, 'members' | 'profiles'> => !!r);
-      return { ...EMPTY_RULES, ...combineRules(opened, members.count ?? 0) };
+      const all = await Promise.all(
+        unwrap(shares).map((r) => openJson<Omit<FoodRules, 'members' | 'profiles'>>('food_rule_shares.sealed', r.sealed)),
+      );
+      const opened = all.filter((r) => r !== null);
+      return { ...EMPTY_RULES, ...combineRules(opened, members.count ?? 0), unreadable: all.length - opened.length };
     },
   });
 }
@@ -119,7 +112,6 @@ export function useMealPlan(householdId: string, from: string, to: string) {
   return useQuery({
     queryKey: ['meal-plan', householdId, from, to],
     queryFn: async () => {
-      await keysReady(householdId);
       return openRows(
         'meal_plans',
         unwrap(
@@ -143,9 +135,7 @@ export function useMealMutations(householdId: string) {
           await supabase
             .from('meal_plans')
             .upsert(
-              entries.map((e) =>
-                sealFields('meal_plans', { household_id: householdId, day: e.day, slot: e.slot, recipe_id: e.recipeId, locked: !!e.locked, servings }),
-              ),
+              entries.map((e) => ({ household_id: householdId, day: e.day, slot: e.slot, recipe_id: e.recipeId, locked: !!e.locked, servings })),
               { onConflict: 'household_id,day,slot' },
             )
             .select('id'),
@@ -168,16 +158,14 @@ export function useMealMutations(householdId: string) {
           await supabase
             .from('shopping_items')
             .insert(
-              lines.map((l) =>
-                sealFields('shopping_items', {
-                  list_id: listId,
-                  household_id: householdId,
-                  name: l.name,
-                  quantity: l.quantity.slice(0, 30),
-                  category: l.category,
-                  note: l.note.slice(0, 200),
-                }),
-              ),
+              lines.map((l) => ({
+                list_id: listId,
+                household_id: householdId,
+                name: l.name,
+                quantity: l.quantity.slice(0, 30),
+                category: l.category,
+                note: l.note.slice(0, 200),
+              })),
             )
             .select('id'),
         );
@@ -197,7 +185,6 @@ export function useMealsToday(householdId: string, day: string) {
   return useQuery({
     queryKey: ['meal-today', householdId, day],
     queryFn: async () => {
-      await keysReady(householdId);
       return openRows(
         'meal_plans',
         unwrap(await supabase.from('meal_plans').select('*').eq('household_id', householdId).eq('day', day)) as MealPlanRow[],
@@ -212,13 +199,6 @@ export const slotLabels: Record<Slot, string> = { breakfast: 'Breakfast', lunch:
 // Family vote
 // ---------------------------------------------------------------------------
 
-/**
- * Suggested dishes are sealed with the same key and context as the plan
- * itself, so when the family agrees the server can copy the sealed value into
- * meal_plans without ever reading it.
- */
-const DISH_CTX = 'meal_plans.recipe_id';
-
 export type SettleResult = 'agreed' | 'picked' | 'open';
 
 /** Every open idea and vote for the meals between `from` and `to`. */
@@ -226,7 +206,6 @@ export function useMealVotes(householdId: string, from: string, to: string) {
   return useQuery({
     queryKey: ['meal-votes', householdId, from, to],
     queryFn: async (): Promise<MealOption[]> => {
-      await keysReady(householdId);
       const rows = unwrap(
         await supabase
           .from('meal_options')
@@ -236,11 +215,12 @@ export function useMealVotes(householdId: string, from: string, to: string) {
           .lte('day', to)
           .order('created_at'),
       );
-      return rows.map((r) => ({
+      const opened = await openRows('meal_plans', rows);
+      return opened.map((r) => ({
         id: r.id,
         day: r.day,
         slot: r.slot as Slot,
-        recipeId: openValue(DISH_CTX, r.recipe_id, householdId),
+        recipeId: r.recipe_id,
         suggestedBy: r.suggested_by,
         createdAt: r.created_at,
         votes: (r.meal_votes ?? []).map((v) => ({ userId: v.user_id, vote: (v.vote === 1 ? 1 : -1) as VoteValue })),
@@ -285,7 +265,7 @@ export function useMealVoteMutations(householdId: string, userId: string) {
         const rows = unwrap(
           await supabase
             .from('meal_options')
-            .insert(recipeIds.map((id) => ({ household_id: householdId, day, slot, recipe_id: sealValue(DISH_CTX, id, householdId) })))
+            .insert(recipeIds.map((id) => ({ household_id: householdId, day, slot, recipe_id: id })))
             .select('id'),
         );
         let result: SettleResult = 'open';

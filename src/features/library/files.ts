@@ -2,17 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 
 import { blobBytes, formatFileSize, safeFileName } from '@/features/chat/api';
 import { newFileId } from '@/features/memories/logic';
-import { keysReady, openFile, sealFile } from '@/lib/e2ee/keyring';
+import { openFile } from '@/lib/old-encryption';
 import { cachedFileUri, readPickedBytes } from '@/lib/local-file';
 import type { LibraryItem } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
 /**
- * Photos and PDFs in the family library. Like chat documents and memories,
- * a file is encrypted on the phone with the family key and only ciphertext is
- * uploaded, to <household>/<item>/<file>.bin in the private 'library-files'
- * bucket. Its name and type are sealed in file_meta. Who may open it follows
- * the library item (Adults only included), checked by the server each time.
+ * Photos and PDFs in the family library. A file is uploaded to
+ * <household>/<item>/<file>.bin in the private 'library-files' bucket; its name
+ * and type are kept in file_meta. Who may open it follows the library item
+ * (Adults only included), checked by the server each time. Files with a key
+ * version are older ones, encrypted while the family key existed.
  */
 
 export const LIBRARY_BUCKET = 'library-files';
@@ -54,12 +54,12 @@ export function libraryFilePath(householdId: string, itemId: string, id = newFil
   return `${householdId}/${itemId}/${id}.bin`;
 }
 
-/** Sealed with the rest of the row by sealFields (file_meta is an encrypted column). */
+/** The text stored in file_meta. */
 export function fileMetaText(f: Pick<PickedFile, 'name' | 'mimeType' | 'size'>): string {
   return JSON.stringify({ name: safeFileName(f.name), mimeType: f.mimeType, size: f.size ?? null });
 }
 
-/** Opened file_meta, or null when there is none or it can't be read. */
+/** Parsed file_meta, or null when there is none or it can't be read. */
 export function parseFileMeta(text: string | null | undefined): LibraryFileMeta | null {
   if (!text) return null;
   try {
@@ -77,16 +77,15 @@ export function fileLabel(meta: LibraryFileMeta): string {
   return [meta.mimeType === 'application/pdf' ? 'PDF' : meta.mimeType === 'image/png' ? 'PNG photo' : 'JPEG photo', formatFileSize(meta.size)].filter(Boolean).join(' · ');
 }
 
-/** Reads a picked file, encrypts it on the phone and uploads only ciphertext. */
-export async function uploadLibraryFile(householdId: string, itemId: string, file: PickedFile): Promise<{ path: string; version: number; size: number }> {
-  const plain = await readPickedBytes(file.uri);
-  if (plain.byteLength > MAX_LIBRARY_FILE_BYTES) throw new Error('That file is too large (15 MB limit).');
-  if (plain.byteLength === 0) throw new Error('That file is empty.');
-  const sealed = sealFile(plain, householdId);
+/** Reads a picked file and uploads it. */
+export async function uploadLibraryFile(householdId: string, itemId: string, file: PickedFile): Promise<{ path: string; size: number }> {
+  const bytes = await readPickedBytes(file.uri);
+  if (bytes.byteLength > MAX_LIBRARY_FILE_BYTES) throw new Error('That file is too large (15 MB limit).');
+  if (bytes.byteLength === 0) throw new Error('That file is empty.');
   const path = libraryFilePath(householdId, itemId);
-  const { error } = await supabase.storage.from(LIBRARY_BUCKET).upload(path, sealed.bytes, { contentType: 'application/octet-stream', upsert: false });
+  const { error } = await supabase.storage.from(LIBRARY_BUCKET).upload(path, bytes, { contentType: 'application/octet-stream', upsert: false });
   if (error) throw error;
-  return { path, version: sealed.version, size: plain.byteLength };
+  return { path, size: bytes.byteLength };
 }
 
 export async function removeLibraryFile(path: string | null | undefined): Promise<void> {
@@ -95,25 +94,24 @@ export async function removeLibraryFile(path: string | null | undefined): Promis
   if (error) throw error;
 }
 
-/** Downloads an item's file and decrypts it on this phone. */
-export async function libraryFileBytes(item: Pick<LibraryItem, 'file_path' | 'file_key_version' | 'household_id'>): Promise<Uint8Array> {
-  if (!item.file_path || !item.file_key_version) throw new Error('This item has no file.');
-  await keysReady(item.household_id);
+/** Downloads an item's file. */
+export async function libraryFileBytes(item: Pick<LibraryItem, 'file_path' | 'file_key_version'>): Promise<Uint8Array> {
+  if (!item.file_path) throw new Error('This item has no file.');
   const { data, error } = await supabase.storage.from(LIBRARY_BUCKET).download(item.file_path);
   if (error) throw error;
-  return openFile(await blobBytes(data), item.file_key_version, item.household_id);
+  return openFile(await blobBytes(data), item.file_key_version);
 }
 
 /**
- * A decrypted copy in the app's cache, named as it was added, ready to show
+ * A copy in the app's cache, named as it was added, ready to show
  * or open. Written in full before it's used, so a cut-off download never
  * leaves a broken file behind.
  */
-export function useLibraryFile(item: Pick<LibraryItem, 'file_path' | 'file_key_version' | 'household_id' | 'file_meta'> | null) {
+export function useLibraryFile(item: Pick<LibraryItem, 'file_path' | 'file_key_version' | 'file_meta'> | null) {
   const meta = parseFileMeta(item?.file_meta);
   return useQuery({
     queryKey: ['library-file', item?.file_path ?? null, item?.file_key_version ?? null],
-    enabled: !!item?.file_path && !!item.file_key_version,
+    enabled: !!item?.file_path,
     staleTime: Infinity,
     gcTime: 30 * 60_000,
     queryFn: async () => {

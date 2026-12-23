@@ -1,5 +1,3 @@
-import { randomBytes as nodeRandom } from 'node:crypto';
-
 import { safeLink } from '@/features/home/links';
 import { can } from '@/features/household/permissions';
 import {
@@ -13,11 +11,7 @@ import {
   toDay,
   validateMemory,
 } from '@/features/memories/logic';
-import { isSealed, setRandomSource } from '@/lib/e2ee/crypto';
-import { LOCKED, openRow, resetKeys, sealFields, setHouseholdKeys, updateKeys } from '@/lib/e2ee/keyring';
 import type { MemoryPhoto } from '@/lib/models';
-
-setRandomSource((n) => new Uint8Array(nodeRandom(n)));
 
 const H = '11111111-1111-4111-8111-111111111111';
 const M = '22222222-2222-4222-8222-222222222222';
@@ -102,26 +96,5 @@ describe('who can share memories', () => {
   it('lets notifications open a memory', () => {
     expect(safeLink(`/memories/${M}`)).toBe(`/memories/${M}`);
     expect(safeLink('/memories/../security')).toBeNull();
-  });
-});
-
-describe('memory encryption', () => {
-  afterEach(() => resetKeys());
-  it('seals title, story and place, and opens them with the family key', () => {
-    updateKeys({ status: 'ready', activeHousehold: H });
-    setHouseholdKeys(H, new Map([[1, new Uint8Array(32).fill(7)]]));
-    const sealed = sealFields('memories', { household_id: H, title: 'Beach day', note: 'Sandcastles', place: 'Fujairah', happened_on: '2026-11-01' });
-    expect(isSealed(sealed.title)).toBe(true);
-    expect(isSealed(sealed.note)).toBe(true);
-    expect(isSealed(sealed.place)).toBe(true);
-    expect(sealed.happened_on).toBe('2026-11-01');
-    expect(openRow('memories', sealed)).toMatchObject({ title: 'Beach day', note: 'Sandcastles', place: 'Fujairah' });
-  });
-  it('shows a memory as locked to anyone without the key', () => {
-    updateKeys({ status: 'ready', activeHousehold: H });
-    setHouseholdKeys(H, new Map([[1, new Uint8Array(32).fill(7)]]));
-    const sealed = sealFields('memories', { household_id: H, title: 'Beach day' });
-    setHouseholdKeys(H, new Map([[1, new Uint8Array(32).fill(9)]]));
-    expect(openRow('memories', sealed).title).toBe(LOCKED);
   });
 });

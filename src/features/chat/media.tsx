@@ -111,7 +111,7 @@ function AudioPlayerRow({ uri, meta, mine }: { uri: string; meta: Meta | null; m
   );
 }
 
-/** Document bubble content. Tapping decrypts it and opens the share sheet to view or save it. */
+/** Document bubble content. Tapping downloads it and opens the share sheet to view or save it. */
 export function ChatDocument({ path, meta, mine, onError }: { path: string; meta: unknown; mine: boolean; onError: (message: string) => void }) {
   const { colors, radius } = useTheme();
   const info = documentInfo(meta);

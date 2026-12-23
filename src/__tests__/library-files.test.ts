@@ -27,7 +27,7 @@ describe('library photos and PDFs', () => {
     expect(libraryFilePath('h', 'i')).toMatch(/^h\/i\/[a-z0-9-]+\.bin$/);
   });
 
-  it('keeps the name, type and size together for sealing, and reads them back safely', () => {
+  it('keeps the name, type and size together, and reads them back safely', () => {
     const text = fileMetaText({ name: '../secret/Term dates.pdf', mimeType: 'application/pdf', size: 1_258_291 });
     const meta = parseFileMeta(text)!;
     expect(meta.name).not.toContain('/');
@@ -42,7 +42,7 @@ describe('library photos and PDFs', () => {
   it('finds items by their file name', () => {
     const base = { household_id: 'h', url: null, adults_only: false, created_by: null, created_at: '', updated_at: '', body: null, file_path: null, file_key_version: null, file_meta: null };
     const items: LibraryItem[] = [
-      { ...base, id: '1', kind: 'pdf', title: 'School', file_path: 'h/1/a.bin', file_key_version: 1, file_meta: fileMetaText({ name: 'Term-dates-2027.pdf', mimeType: 'application/pdf', size: 10 }) },
+      { ...base, id: '1', kind: 'pdf', title: 'School', file_path: 'h/1/a.bin', file_key_version: null, file_meta: fileMetaText({ name: 'Term-dates-2027.pdf', mimeType: 'application/pdf', size: 10 }) },
       { ...base, id: '2', kind: 'photo', title: 'Vaccination card', file_path: 'h/2/b.bin', file_key_version: 1, file_meta: fileMetaText({ name: 'IMG_1.jpg', mimeType: 'image/jpeg', size: 10 }) },
     ];
     expect(filterLibrary(items, 'term-dates', 'all').map((i) => i.id)).toEqual(['1']);

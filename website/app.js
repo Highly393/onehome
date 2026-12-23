@@ -264,24 +264,6 @@
   $$('[data-fx]').forEach(b => b.addEventListener('click', () => setFx(b.dataset.fx)));
   setTod(h);
 
-  /* ---------- Privacy: real encryption, in the browser ---------- */
-  const cin = $('#cipherIn'), cout = $('#cipherOut');
-  const b64 = u8 => btoa(String.fromCharCode(...u8));
-  async function encrypt() {
-    const text = cin.value || ' ';
-    try {
-      const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text)));
-      const all = new Uint8Array(iv.length + ct.length); all.set(iv); all.set(ct, iv.length);
-      cout.textContent = b64(all);
-    } catch {
-      cout.textContent = b64(crypto.getRandomValues(new Uint8Array(text.length + 28)));
-    }
-  }
-  cin.addEventListener('input', encrypt);
-  encrypt();
-
   /* ---------- 3D ---------- */
   const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -406,7 +388,7 @@
   const autoReveal = [
     ['.film .sub', ''], ['.wall .sub', ''], ['.wall .eyebrow', ''], ['.wall-frame', 'scale'], ['.wall .hero-cta', ''], ['.wall-note', ''],
     ['.weather .sub', ''], ['.chips', ''], ['.wx-card', 'right'], ['.weather .fine', ''],
-    ['.more-shots', 'left'], ['.feats > div', ''], ['.privacy .sub', ''], ['.priv-list li', 'left'], ['.privacy .link', ''], ['.cipher', 'right'],
+    ['.more-shots', 'left'], ['.feats > div', ''], ['.privacy .sub', ''], ['.priv-list li', 'left'], ['.privacy .link', ''], ['.access', 'right'],
     ['.get .sub', ''], ['.get-item', 'scale'], ['.faq-list details', ''], ['.foot-grid', 'blur'], ['.logo3d', 'scale'], ['.day-head .sub', ''], ['.film-frame', 'blur'],
   ];
   autoReveal.forEach(([sel, kind]) => $$(sel).forEach(el => { if (!el.hasAttribute('data-reveal')) el.setAttribute('data-reveal', kind); }));

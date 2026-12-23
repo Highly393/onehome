@@ -30,19 +30,19 @@ select public.accept_invitation((select v from ctx where k = 'teen_code'));
 -- Suggestions
 select pg_temp.login('61000000-0000-0000-0000-00000000000b');
 select lives_ok($$ with x as (
-    insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date + 1, 'dinner', 'oh1.1.QUFBQQ==') returning id)
+    insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date + 1, 'dinner', 'paneer_tikka') returning id)
   insert into ctx select 'A', id::text from x $$,
   'a child suggests a dish');
 select is((select suggested_by from public.meal_options where id = pg_temp.v('A')), '61000000-0000-0000-0000-00000000000b'::uuid,
   'the suggester is always the caller');
-select throws_ok($$ insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date + 1, 'dinner', 'paneer_tikka') $$,
-  '23514', null, 'a readable dish is rejected');
-select throws_ok($$ insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date - 5, 'dinner', 'oh1.1.QkJCQg==') $$,
+select throws_ok($$ insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date + 1, 'dinner', 'Paneer tikka!') $$,
+  '23514', null, 'a dish must be a recipe id');
+select throws_ok($$ insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date - 5, 'dinner', 'dal_tadka') $$,
   '22023', null, 'no voting on meals long gone');
 
 select pg_temp.login('61000000-0000-0000-0000-00000000000a');
 with x as (
-  insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date + 1, 'dinner', 'oh1.1.QkJCQg==') returning id)
+  insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date + 1, 'dinner', 'dal_tadka') returning id)
 insert into ctx select 'B', id::text from x;
 with x as (
   insert into public.meal_options (household_id, day, slot, recipe_id) values (pg_temp.v('H'), current_date + 1, 'lunch', 'oh1.1.Q0NDQw==') returning id)
@@ -79,12 +79,12 @@ select throws_ok($$ select public.settle_meal_vote(pg_temp.v('A')) $$, '42501', 
 select pg_temp.login('61000000-0000-0000-0000-00000000000b');
 select is(public.settle_meal_vote(pg_temp.v('A')), 'agreed', 'the majority settles the meal');
 select is((select (recipe_id, locked)::text from public.meal_plans where household_id = pg_temp.v('H') and day = current_date + 1 and slot = 'dinner'),
-  '(oh1.1.QUFBQQ==,t)', 'the agreed dish is in the plan, sealed and locked');
+  '(paneer_tikka,t)', 'the agreed dish is in the plan and locked');
 select is((select count(*)::int from public.meal_options where household_id = pg_temp.v('H') and slot = 'dinner'), 0, 'the meal''s ideas are cleared');
 
 -- A parent breaks a deadlock
 select pg_temp.login('61000000-0000-0000-0000-00000000000a');
-select is(public.settle_meal_vote(pg_temp.v('C'), true), 'picked', 'a parent can pick an idea for the family');
+select is(public.settle_meal_vote(pg_temp.v('C'), true), 'picked', 'a parent can pick an idea for the family, an older encrypted one too');
 
 select * from finish();
 rollback;

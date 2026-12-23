@@ -1,8 +1,8 @@
--- Family memories: family only (no helpers, no outsiders), encrypted text,
+-- Family memories: family only (no helpers, no outsiders),
 -- photos only in their own memory's folder, and storage access to match.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(28);
 
 insert into auth.users (id, email, raw_user_meta_data, aud, role) values
   ('a1000000-0000-0000-0000-00000000000a', 'm1@test.dev', '{"display_name":"Mum"}', 'authenticated', 'authenticated'),
@@ -29,14 +29,12 @@ select public.accept_invitation((select v from ctx where k = 'i2'));
 select pg_temp.login('a1000000-0000-0000-0000-00000000000d');
 insert into ctx values ('H2', public.create_household('Other family')::text);
 
--- Encrypted text only ---------------------------------------------------------
+-- Adding ---------------------------------------------------------
 select pg_temp.login('a1000000-0000-0000-0000-00000000000a');
-select throws_ok(format($$ insert into public.memories (household_id, title) values (%L, 'Trip to Oman') $$, pg_temp.v('H')),
-  '22023', null, 'a readable title is rejected');
-select throws_ok(format($$ insert into public.memories (household_id, title, place) values (%L, 'oh1.1.QUJD', 'Muscat') $$, pg_temp.v('H')),
-  '22023', null, 'a readable place is rejected');
-select lives_ok(format($$ insert into public.memories (household_id, title, note, place, happened_on) values (%L, 'oh1.1.VHJpcA==', 'oh1.1.Tm90ZQ==', 'oh1.1.TXVzY2F0', '2026-11-20') $$, pg_temp.v('H')),
-  'an encrypted memory is accepted');
+select throws_ok(format($$ insert into public.memories (household_id, title) values (%L, '') $$, pg_temp.v('H')),
+  '23514', null, 'a memory needs a title');
+select lives_ok(format($$ insert into public.memories (household_id, title, note, place, happened_on) values (%L, 'Trip to Oman', 'Sunny', 'Muscat', '2026-11-20') $$, pg_temp.v('H')),
+  'a memory is saved');
 insert into ctx select 'M', id::text from public.memories where household_id = pg_temp.v('H');
 select throws_ok(format($$ insert into public.memories (household_id, title, happened_on) values (%L, 'oh1.1.QUJD', current_date + 30) $$, pg_temp.v('H')),
   '23514', null, 'a memory can''t be dated in the future');
@@ -95,8 +93,8 @@ select lives_ok(format($$ insert into public.memory_hearts (memory_id) values (%
 select is((select count(*)::int from public.memory_hearts where memory_id = pg_temp.v('M')), 1, 'hearts are visible to family');
 update public.memories set title = 'oh1.1.SGFja2Vk' where id = pg_temp.v('M');
 select pg_temp.login('a1000000-0000-0000-0000-00000000000a');
-select is((select title from public.memories where id = pg_temp.v('M')), 'oh1.1.VHJpcA==', 'only the poster can edit a memory');
-select lives_ok(format($$ update public.memories set title = 'oh1.1.TmV3' where id = %L $$, pg_temp.v('M')), 'the poster edits their memory');
+select is((select title from public.memories where id = pg_temp.v('M')), 'Trip to Oman', 'only the poster can edit a memory');
+select lives_ok(format($$ update public.memories set title = 'Our trip to Oman' where id = %L $$, pg_temp.v('M')), 'the poster edits their memory');
 select pg_temp.login('a1000000-0000-0000-0000-00000000000b');
 delete from public.memories where id = pg_temp.v('M');
 select pg_temp.login('a1000000-0000-0000-0000-00000000000a');

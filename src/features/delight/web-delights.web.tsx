@@ -18,7 +18,7 @@ export function WebDelights() {
     if (signed) return;
     signed = true;
     console.log(
-      '%cONEHOME%c\nYou found the engine room. Everything here is encrypted on the family’s own phones, so there’s nothing to see. Try ↑ ↑ ↓ ↓ ← → ← → B A.',
+      '%cONEHOME%c\nYou found the engine room. Nothing to see here, but try ↑ ↑ ↓ ↓ ← → ← → B A.',
       'font: 900 28px monospace; letter-spacing: 6px; color: #E8613C;',
       'font: 12px system-ui; color: #8E8E93;',
     );

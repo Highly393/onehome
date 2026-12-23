@@ -88,7 +88,7 @@ export default function LibraryItemScreen() {
   );
 }
 
-/** The item's photo or PDF, decrypted on this phone. Tap to open, share or save it. */
+/** The item's photo or PDF. Tap to open, share or save it. */
 function LibraryFile({ item }: { item: LibraryItem }) {
   const { colors, radius } = useTheme();
   const toast = useToast();

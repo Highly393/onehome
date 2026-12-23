@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { keysReady, openRow, openRows, sealFields } from '@/lib/e2ee/keyring';
+import { keepLocked, openRow, openRows } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
 import type { EventCategory, EventRow, Recurrence } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -19,7 +19,6 @@ export function useEvents(householdId: string, from: Date, to: Date) {
   return useQuery({
     queryKey: ['events', householdId, from.toISOString(), to.toISOString()],
     queryFn: async (): Promise<EventWithMembers[]> => {
-      await keysReady(householdId);
       const [single, recurring] = await Promise.all([
         supabase
           .from('events')
@@ -46,7 +45,6 @@ export function useEvent(id: string | null) {
     queryKey: ['events', 'one', id],
     enabled: !!id,
     queryFn: async () => {
-      await keysReady();
       return openRow('events', unwrap(await supabase.from('events').select(SELECT).eq('id', id!).single()) as EventWithMembers);
     },
   });
@@ -92,7 +90,7 @@ export function useEventMutations(householdId: string) {
     create: useMutation({
       mutationFn: async ({ memberIds, ...input }: EventInput) => {
         const row = unwrap(
-          await supabase.from('events').insert(sealFields('events', { ...input, household_id: householdId })).select('id').single(),
+          await supabase.from('events').insert({ ...input, household_id: householdId }).select('id').single(),
         );
         await syncMembers(householdId, row.id, memberIds, []);
         return row.id;
@@ -102,7 +100,7 @@ export function useEventMutations(householdId: string) {
     update: useMutation({
       mutationFn: async ({ id, existingMemberIds, input }: { id: string; existingMemberIds: string[]; input: EventInput }) => {
         const { memberIds, ...fields } = input;
-        unwrap(await supabase.from('events').update(sealFields('events', fields, householdId)).eq('id', id).select('id').single());
+        unwrap(await supabase.from('events').update(keepLocked(fields)).eq('id', id).select('id').single());
         await syncMembers(householdId, id, memberIds, existingMemberIds);
       },
       onSuccess: done,

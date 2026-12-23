@@ -75,7 +75,7 @@ function RewardForm({ id, existing }: { id?: string; existing: Reward | null }) 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {COST_PRESETS.map((c) => <Chip key={c} label={`★ ${c}`} selected={cost === String(c)} onPress={() => setCost(String(c))} />)}
       </View>
-      <Text variant="caption" tone="textMuted">The reward’s name is encrypted on this phone; only your family can read it.</Text>
+      <Text variant="caption" tone="textMuted">Everyone in your household can see this reward.</Text>
     </Screen>
   );
 }

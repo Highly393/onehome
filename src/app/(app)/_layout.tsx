@@ -7,7 +7,6 @@ import { useReminders } from '@/features/home/api';
 import { useLocationHeartbeat } from '@/features/location/api';
 import { usePushNotifications } from '@/features/notifications/push';
 import { WebDelights } from '@/features/delight/web-delights';
-import { KeyKeeper } from '@/features/security/key-keeper';
 import { syncReminderNotifications } from '@/features/reminders/local-notifications';
 import { useAskForLocationOnce, useSkyEffect } from '@/features/weather/use-sky-effect';
 import { WeatherEffects } from '@/features/weather/weather-effects';
@@ -46,7 +45,7 @@ export default function AppLayout() {
 
   if (!session) return null;
   return (
-    <KeyKeeper userId={session.user.id} householdId={current?.id ?? null}>
+    <>
       {current && session ? <ReminderSync householdId={current.id} /> : null}
       {current && session && process.env.EXPO_OS !== 'web' ? <LocationHeartbeat householdId={current.id} userId={session.user.id} /> : null}
       <Stack
@@ -106,6 +105,6 @@ export default function AppLayout() {
       </Stack>
       {current ? <AmbientWeather timezone={current.timezone} /> : null}
       <WebDelights />
-    </KeyKeeper>
+    </>
   );
 }

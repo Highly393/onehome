@@ -1,4 +1,4 @@
--- Library photos and PDFs: encrypted file details, files only in their own
+-- Library photos and PDFs: files only in their own
 -- item's folder, and downloads that follow the item (Adults only included).
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -37,14 +37,14 @@ select lives_ok(format($$ insert into public.library_items (household_id, kind, 
   'an adults-only photo item can be added');
 insert into ctx select 'A', id::text from public.library_items where kind = 'photo';
 
-select throws_ok(format($$ update public.library_items set file_path = %L, file_key_version = 1, file_meta = '{"name":"term.pdf"}' where id = %L $$,
-  pg_temp.path('H', 'P', 'f1.bin'), pg_temp.v('P')), '22023', null, 'a readable file name is rejected');
 select lives_ok(format($$ update public.library_items set file_path = %L, file_key_version = 1, file_meta = 'oh1.1.bWV0YQ==' where id = %L $$,
-  pg_temp.path('H', 'P', 'f1.bin'), pg_temp.v('P')), 'an encrypted file is recorded on its item');
+  pg_temp.path('H', 'P', 'f0.bin'), pg_temp.v('P')), 'an older app can still record an encrypted file');
+select lives_ok(format($$ update public.library_items set file_path = %L, file_key_version = null, file_meta = '{"name":"term.pdf"}' where id = %L $$,
+  pg_temp.path('H', 'P', 'f1.bin'), pg_temp.v('P')), 'a file is recorded on its item');
 select throws_ok(format($$ update public.library_items set file_path = %L, file_key_version = 1 where id = %L $$,
   pg_temp.path('H', 'A', 'f2.bin'), pg_temp.v('P')), '23514', null, 'a file path must be in its own item''s folder');
-select throws_ok(format($$ update public.library_items set file_path = %L, file_key_version = null where id = %L $$,
-  pg_temp.path('H', 'P', 'f3.bin'), pg_temp.v('P')), '23514', null, 'a file needs the key version it was sealed with');
+select throws_ok(format($$ update public.library_items set file_path = null, file_key_version = 1 where id = %L $$,
+  pg_temp.v('P')), '23514', null, 'a key version only makes sense on a file');
 select throws_ok(format($$ update public.library_items set file_path = %L, file_key_version = 1 where id = %L $$,
   pg_temp.v('H') || '/' || pg_temp.v('P') || '/../x.pdf', pg_temp.v('P')), '23514', null, 'file names are neutral .bin names');
 

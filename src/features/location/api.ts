@@ -3,12 +3,12 @@ import * as Location from 'expo-location';
 import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { keysReady, openJson, sealJson } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { MemberLocation } from '@/lib/models';
+import { openJson } from '@/lib/old-encryption';
 import { supabase } from '@/lib/supabase';
 
-import { placeLabel, shareablePosition, type SealedPosition } from './format';
+import { placeLabel, shareablePosition, type SharedPosition } from './format';
 
 const key = (householdId: string) => ['locations', householdId];
 
@@ -34,15 +34,18 @@ function useLocationsQuery(householdId: string, refetchInterval?: number) {
   return useQuery({
     queryKey: key(householdId),
     queryFn: async () => {
-      await keysReady(householdId);
       const rows = unwrap(
         await supabase.from('member_locations').select('*').eq('household_id', householdId).order('updated_at', { ascending: false }),
       ) as MemberLocation[];
-      // Coordinates travel sealed; anything we can't open isn't shown.
-      return rows.flatMap((r) => {
-        const pos = r.sealed ? openJson<SealedPosition>(LOCATION_CTX, r.sealed, householdId) : null;
-        return pos ? [{ ...r, ...pos }] : [];
-      });
+      // A position from an older version of the app is encrypted; if it can't be opened it isn't shown.
+      const opened = await Promise.all(
+        rows.map(async (r) => {
+          if (!r.sealed) return r;
+          const pos = await openJson<SharedPosition>('member_locations.sealed', r.sealed);
+          return pos ? { ...r, ...pos } : null;
+        }),
+      );
+      return opened.filter((r) => r !== null);
     },
     refetchInterval,
   });
@@ -110,8 +113,6 @@ async function readPosition(ask: boolean) {
   return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
 }
 
-const LOCATION_CTX = 'member_locations.sealed';
-
 async function upsertPosition(householdId: string, userId: string, precise: boolean, pos: Location.LocationObject) {
   let place: string | null = null;
   // Browsers have no place-name lookup; the map still shows the dot.
@@ -129,10 +130,9 @@ async function upsertPosition(householdId: string, userId: string, precise: bool
       .upsert({
         household_id: householdId,
         user_id: userId,
-        latitude: 0,
-        longitude: 0,
         precise,
-        sealed: sealJson(LOCATION_CTX, shareablePosition(pos.coords, precise, place), householdId),
+        ...shareablePosition(pos.coords, precise, place),
+        sealed: null,
       })
       .select('user_id'),
   );

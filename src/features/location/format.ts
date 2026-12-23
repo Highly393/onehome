@@ -64,20 +64,20 @@ export function regionFor(points: { latitude: number; longitude: number }[]) {
   };
 }
 
-/** What a location share contains; sealed with the family key before upload. */
-export interface SealedPosition {
+/** What a location share contains. */
+export interface SharedPosition {
   latitude: number;
   longitude: number;
   accuracy_m: number | null;
   place: string | null;
 }
 
-/** Approximate sharing rounds to about 1 km on the phone, before encryption. */
+/** Approximate sharing rounds to about 1 km on the phone, before it is sent. */
 export function shareablePosition(
   coords: { latitude: number; longitude: number; accuracy: number | null },
   precise: boolean,
   place: string | null,
-): SealedPosition {
+): SharedPosition {
   if (precise) return { latitude: coords.latitude, longitude: coords.longitude, accuracy_m: coords.accuracy ?? null, place };
   return {
     latitude: Math.round(coords.latitude * 100) / 100,

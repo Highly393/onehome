@@ -35,8 +35,9 @@ Later updates: run the same command again. Small JavaScript-only fixes can also 
 
 ## 3. Export compliance (asked once per build)
 
-OneHome encrypts family data end to end with its own code (standard algorithms such as
-AES / XChaCha20 and X25519), so `app.json` declares that it uses encryption. App Store Connect
+OneHome still carries its own code to open content that older versions encrypted (standard
+algorithms: XChaCha20 and X25519), so `app.json` declares that it uses encryption. Once that
+code is removed the declaration can change to exempt. App Store Connect
 will show the build as **Missing Compliance** until you answer:
 
 - *What type of encryption algorithms does your app implement?* →

@@ -11,6 +11,8 @@ export interface FoodRules {
   allergies: Allergen[];
   health: HealthTag[];
   cuisines: Cuisine[];
+  /** Profiles saved while they were encrypted that this phone can't open, so their needs aren't counted. */
+  unreadable?: number;
 }
 
 export const EMPTY_RULES: FoodRules = { members: 0, profiles: 0, diets: [], halal: false, allergies: [], health: [], cuisines: [] };

@@ -13,7 +13,7 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 | “Remind me to call Mum at 6pm” / “Remind everyone about…” | Personal or household reminder |
 | “Remind Omar to…” | A task for Omar (reminders only alert the person who sets them) |
 | “Add milk, 2 kg rice and eggs to the shopping list” | List items; you can remove any, add more or pick another list |
-| “Remember the wifi password is …” | Encrypted note in Library |
+| “Remember the wifi password is …” | Note in Library |
 | “What's the wifi password?” | Looks in notes, then the calendar, then tasks |
 | “What's on this weekend?” / “What does Omar have tomorrow?” | Calendar answer, with links |
 | “When am I free tomorrow?” | Free gaps between 8 am and 9 pm |
@@ -29,7 +29,7 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 | “Push football back an hour”, “Bring dinner forward by half an hour” | Shifts the event, keeping its length |
 | “Cancel my reminder about the oven” | Finds the reminder and asks you to confirm |
 | “Set an alarm for 6:30” | A reminder (it notifies; it doesn't ring like an alarm clock) |
-| “The door code is 4512”, “Layla is allergic to peanuts” | Encrypted note in Library |
+| “The door code is 4512”, “Layla is allergic to peanuts” | Note in Library |
 | “Hi”, “Thanks”, “What time is it?”, “What's the date?” | Answered straight away |
 | “Undo” | Reverses the last thing saved |
 
@@ -44,8 +44,8 @@ OneHome AI is the assistant in **More → OneHome AI**. You type or say what you
 
 - **Understanding runs on the phone** with fixed rules (`src/features/assistant/`). No AI provider is connected. What you type is not sent anywhere.
 - **Voice is on-device only.** The mic uses Apple's and Android's speech recognisers with `requiresOnDeviceRecognition`, so audio never goes to Apple or Google servers. If a phone can't do that (some older Android phones, web), the mic stays off and says why. It never falls back to a cloud recogniser.
-- **Answers** come from the same encrypted rows the other screens read, decrypted on the phone. The conversation is kept in memory only and is gone when you leave the screen.
-- **Saving** goes through the app's normal encrypted paths (`sealFields`) and the database's row-level security, so the assistant can never do more than your role allows. Cards also check your role first (children can't add events; teens can only give tasks to themselves).
+- **Answers** come from the same rows the other screens read, worked out on the phone. The conversation is kept in memory only and is gone when you leave the screen.
+- **Saving** goes through the app's normal save paths and the database's row-level security, so the assistant can never do more than your role allows. Cards also check your role first (children can't add events; teens can only give tasks to themselves).
 
 ## No silent mistakes with dates
 
