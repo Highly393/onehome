@@ -7,8 +7,10 @@ import { Chip, Icon, Text } from '@/components/ui';
 import { HELP, startSuggestions, type Answer, type AnswerLine } from '@/features/assistant/answer';
 import { CancelCard, CancelReminderCard, CompleteCard, EventCard, ListCard, MealsCard, MoveCard, NoteCard, ReminderCard, TaskCard, TickOffCard, type Done } from '@/features/assistant/cards';
 import type { LoadedEvent } from '@/features/assistant/data';
+import { rewordWithAppleAI } from '@/features/assistant/apple-ai';
 import { findEvents, findItems, findReminders, findTasks, respond, type Env } from '@/features/assistant/respond';
-import { understand, understandAs, type Context, type Intent, type SwitchType } from '@/features/assistant/understand';
+import { understandAll, type Part } from '@/features/assistant/split';
+import { understandAs, type Context, type Intent, type SwitchType } from '@/features/assistant/understand';
 import { useVoice } from '@/features/assistant/voice';
 import { localeDayFirst } from '@/features/assistant/when';
 import { useUserId } from '@/features/auth/auth-provider';
@@ -119,72 +121,83 @@ export default function Assistant() {
       const now = new Date();
       const ctx: Context = { now, selfId: userId, members, lists: listRefs, dayFirst };
       const env: Env = { householdId: household.id, ctx };
-      const intent = understand(text, ctx);
       push({ id: nextId.current++, role: 'user', text });
       const say = (answer: Answer) => push({ id: nextId.current++, role: 'answer', answer });
 
-      if (!isSlow(intent)) {
-        if (intent.type === 'help') say(HELP);
-        else if (intent.type === 'unclear') say({ text: intent.reason, lines: [], suggestions: intent.suggestions });
-        else if (intent.type === 'chat') say({ text: intent.reply, lines: [], suggestions: intent.suggestions });
-        else if (intent.type === 'undo') {
-          const last = [...turnsRef.current].reverse().find((x): x is CardTurn => x.role === 'card' && x.state === 'done' && !!x.done?.undo);
-          if (!last) say({ text: 'There is nothing to undo here yet.', lines: [] });
-          else {
-            say({ text: `Undoing: ${last.done!.text}`, lines: [] });
-            void undoTurn(last);
+      const show = async ({ text, intent }: Part) => {
+        if (!isSlow(intent)) {
+          if (intent.type === 'help') say(HELP);
+          else if (intent.type === 'unclear') say({ text: intent.reason, lines: [], suggestions: intent.suggestions });
+          else if (intent.type === 'chat') say({ text: intent.reply, lines: [], suggestions: intent.suggestions });
+          else if (intent.type === 'undo') {
+            const last = [...turnsRef.current].reverse().find((x): x is CardTurn => x.role === 'card' && x.state === 'done' && !!x.done?.undo);
+            if (!last) say({ text: 'There is nothing to undo here yet.', lines: [] });
+            else {
+              say({ text: `Undoing: ${last.done!.text}`, lines: [] });
+              void undoTurn(last);
+            }
+          } else if ((intent.type === 'move' || intent.type === 'cancel' || intent.type === 'complete') && !intent.query) {
+            say({ text: intent.errors[0] ?? 'Which one do you mean?', lines: [] });
+          } else if (intent.type === 'tickOff' && !intent.listId) {
+            say({ text: intent.errors[0] ?? 'There is no list for that yet.', lines: [] });
+          } else {
+            push({ id: nextId.current++, role: 'card', text, intent, now, state: 'open' });
           }
-        } else if ((intent.type === 'move' || intent.type === 'cancel' || intent.type === 'complete') && !intent.query) {
-          say({ text: intent.errors[0] ?? 'Which one do you mean?', lines: [] });
-        } else if (intent.type === 'tickOff' && !intent.listId) {
-          say({ text: intent.errors[0] ?? 'There is no list for that yet.', lines: [] });
-        } else {
-          push({ id: nextId.current++, role: 'card', text, intent, now, state: 'open' });
+          return;
         }
-        return;
-      }
 
-      const thinkingId = nextId.current++;
-      push({ id: thinkingId, role: 'thinking' });
-      try {
-        if (intent.type === 'ask') {
-          replace(thinkingId, { id: thinkingId, role: 'answer', answer: await respond(intent, text, env) });
-        } else if (intent.type === 'complete') {
-          const tasks = await findTasks(env, intent.query);
-          replace(
-            thinkingId,
-            tasks.length
-              ? { id: thinkingId, role: 'card', text, intent, now, tasks, state: 'open' }
-              : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find an open task like “${intent.query}”.`, lines: [], suggestions: ['What tasks do I have?'] } },
-          );
-        } else if (intent.type === 'move' || intent.type === 'cancel') {
-          const events = await findEvents(env, intent.query, intent.type === 'cancel' ? intent.day : null);
-          replace(
-            thinkingId,
-            events.length
-              ? { id: thinkingId, role: 'card', text, intent, now, events, state: 'open' }
-              : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find “${intent.query}” in the calendar from today on.`, lines: [], suggestions: ["What's on this week?"] } },
-          );
-        } else if (intent.type === 'cancelReminder') {
-          const reminders = await findReminders(env, intent.query);
-          replace(
-            thinkingId,
-            reminders.length
-              ? { id: thinkingId, role: 'card', text, intent, now, reminders, state: 'open' }
-              : { id: thinkingId, role: 'answer', answer: { text: intent.query ? `I couldn't find an upcoming reminder about “${intent.query}”.` : 'You have no upcoming reminders.', lines: [], suggestions: ['Show my reminders'] } },
-          );
-        } else if (intent.type === 'tickOff' && intent.listId) {
-          const { items, missing } = await findItems(env, intent.listId, intent.names);
-          replace(
-            thinkingId,
-            items.length
-              ? { id: thinkingId, role: 'card', text, intent, now, items, missing, state: 'open' }
-              : { id: thinkingId, role: 'answer', answer: { text: `${intent.names.join(', ')} ${intent.names.length === 1 ? "isn't" : "aren't"} on ${intent.listName}.`, lines: [], suggestions: [`What's on the ${intent.listName} list?`] } },
-          );
+        const thinkingId = nextId.current++;
+        push({ id: thinkingId, role: 'thinking' });
+        try {
+          if (intent.type === 'ask') {
+            replace(thinkingId, { id: thinkingId, role: 'answer', answer: await respond(intent, text, env) });
+          } else if (intent.type === 'complete') {
+            const tasks = await findTasks(env, intent.query);
+            replace(
+              thinkingId,
+              tasks.length
+                ? { id: thinkingId, role: 'card', text, intent, now, tasks, state: 'open' }
+                : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find an open task like “${intent.query}”.`, lines: [], suggestions: ['What tasks do I have?'] } },
+            );
+          } else if (intent.type === 'move' || intent.type === 'cancel') {
+            const events = await findEvents(env, intent.query, intent.type === 'cancel' ? intent.day : null);
+            replace(
+              thinkingId,
+              events.length
+                ? { id: thinkingId, role: 'card', text, intent, now, events, state: 'open' }
+                : { id: thinkingId, role: 'answer', answer: { text: `I couldn't find “${intent.query}” in the calendar from today on.`, lines: [], suggestions: ["What's on this week?"] } },
+            );
+          } else if (intent.type === 'cancelReminder') {
+            const reminders = await findReminders(env, intent.query);
+            replace(
+              thinkingId,
+              reminders.length
+                ? { id: thinkingId, role: 'card', text, intent, now, reminders, state: 'open' }
+                : { id: thinkingId, role: 'answer', answer: { text: intent.query ? `I couldn't find an upcoming reminder about “${intent.query}”.` : 'You have no upcoming reminders.', lines: [], suggestions: ['Show my reminders'] } },
+            );
+          } else if (intent.type === 'tickOff' && intent.listId) {
+            const { items, missing } = await findItems(env, intent.listId, intent.names);
+            replace(
+              thinkingId,
+              items.length
+                ? { id: thinkingId, role: 'card', text, intent, now, items, missing, state: 'open' }
+                : { id: thinkingId, role: 'answer', answer: { text: `${intent.names.join(', ')} ${intent.names.length === 1 ? "isn't" : "aren't"} on ${intent.listName}.`, lines: [], suggestions: [`What's on the ${intent.listName} list?`] } },
+            );
+          }
+        } catch (e) {
+          replace(thinkingId, { id: thinkingId, role: 'answer', answer: { text: `Sorry, I couldn't check that: ${toUserMessage(e)}`, lines: [] } });
         }
-      } catch (e) {
-        replace(thinkingId, { id: thinkingId, role: 'answer', answer: { text: `Sorry, I couldn't check that: ${toUserMessage(e)}`, lines: [] } });
+      };
+
+      let parts = understandAll(text, ctx);
+      // Something the rules can't read: on iPhones with Apple Intelligence, reword it on the phone.
+      if (parts.length === 1 && parts[0]!.intent.type === 'unclear') {
+        const waitId = nextId.current++;
+        push({ id: waitId, role: 'thinking' });
+        parts = (await rewordWithAppleAI(text, ctx)) ?? parts;
+        setTurns((all) => all.filter((t) => t.id !== waitId));
       }
+      for (const part of parts) await show(part);
     },
     [userId, members, listRefs, dayFirst, household.id, undoTurn],
   );

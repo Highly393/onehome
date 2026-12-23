@@ -309,8 +309,9 @@ export function answerFind(query: string, notes: AnswerNote[], events: AnswerEve
 }
 
 export const HELP: Answer = {
-  text: 'I can add things to your family plan and answer questions about it. Everything I read stays on this phone, and I always show you what I will save first.',
+  text: 'I can add things to your family plan and answer questions about it. Everything I read stays on this phone, and I always show you what I will save first. You can ask for several things at once.',
   lines: [
+    { key: 'x', text: 'Dentist Friday at 4pm and add milk to the shopping list', detail: 'Several at once' },
     { key: 'e', text: 'Dentist next Tuesday at 4pm', detail: 'Add an event' },
     { key: 'r', text: 'Football every Saturday 10 to 11am', detail: 'Repeating event' },
     { key: 't', text: 'Omar needs to take the bins out tomorrow', detail: 'Task for someone' },
