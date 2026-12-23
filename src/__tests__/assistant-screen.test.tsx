@@ -370,3 +370,13 @@ describe('voice', () => {
     expect(call.input).toMatchObject({ starts_at: new Date(2026, 11, 8, 17).toISOString(), ends_at: new Date(2026, 11, 8, 18).toISOString() });
   });
 });
+
+describe('several requests at once', () => {
+  it('shows a card for each', async () => {
+    await show();
+    await ask('dentist friday 4pm and add milk to the shopping list');
+    expect(screen.getByText('Add to the calendar')).toBeTruthy();
+    expect(screen.getByText('Add to Groceries')).toBeTruthy();
+    expect(mockEvents.create.mutate).not.toHaveBeenCalled();
+  });
+});
