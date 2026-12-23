@@ -18,10 +18,13 @@ export interface MapPerson {
 }
 
 /** Apple Maps on iPhone (Google Maps on Android) with a pin per person. */
-export function FamilyMapView({ people, focus, onSelect, height }: { people: MapPerson[]; focus: string | null; onSelect: (id: string) => void; height: number }) {
+export function FamilyMapView({ people, focus, onSelect, home, height }: { people: MapPerson[]; focus: string | null; onSelect: (id: string) => void; home?: { latitude: number; longitude: number } | null; height: number }) {
   const { colors, scheme } = useTheme();
   const map = useRef<MapView>(null);
-  const region = regionFor(people);
+  const lat = home?.latitude ?? 25.2048;
+  const lng = home?.longitude ?? 55.2708;
+  const region = regionFor(people) ?? { latitude: lat, longitude: lng, latitudeDelta: 0.4, longitudeDelta: 0.4 };
+  const who = people.map((p) => p.userId).sort().join();
 
   useEffect(() => {
     const p = people.find((x) => x.userId === focus);
@@ -30,12 +33,19 @@ export function FamilyMapView({ people, focus, onSelect, height }: { people: Map
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
 
+  // The map only reads its first region, so move it when somebody starts or stops sharing.
+  useEffect(() => {
+    map.current?.animateToRegion(region, 450);
+    // Not on every location tick: that would fight with someone panning the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [who, lat, lng]);
+
   return (
     <View style={{ height, borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceAlt }}>
       <MapView
         ref={map}
         style={StyleSheet.absoluteFill}
-        initialRegion={region ?? { latitude: 25.2048, longitude: 55.2708, latitudeDelta: 0.4, longitudeDelta: 0.4 }}
+        initialRegion={region}
         userInterfaceStyle={scheme}
         showsPointsOfInterests={false}
         showsCompass={false}
