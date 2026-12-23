@@ -43,10 +43,13 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Start a throwaway Supabase and apply every migration
+        id: start
         run: ./scripts/supabase.sh start --exclude studio,imgproxy,logflare,vector,edge-runtime,postgres-meta,supavisor
       - name: Access rules
         run: npm run test:db
       - name: Journeys with several accounts
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: npm run test:integration
       - name: Back up, wipe and restore
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: ./scripts/restore-drill.sh

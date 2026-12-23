@@ -77,6 +77,9 @@ select pg_temp.login('b1000000-0000-0000-0000-00000000000b');
 select is((select count(*)::int from storage.objects where bucket_id = 'library-files'), 0, 'turning on Adults only hides the file from a teen at once');
 
 -- Deletes -----------------------------------------------------------------------
+-- Supabase blocks deleting file rows with SQL. This is the switch its Storage API
+-- uses, so the access rules underneath can be tested.
+select set_config('storage.allow_delete_query', 'true', true);
 select pg_temp.login('b1000000-0000-0000-0000-00000000000c');
 delete from storage.objects where bucket_id = 'library-files' and name = pg_temp.path('H', 'P', 'f1.bin');
 select pg_temp.login('b1000000-0000-0000-0000-00000000000a');
