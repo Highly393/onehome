@@ -79,19 +79,100 @@ export function choreProgress(doneToday: number, open: number): { label: string;
   return { label: `${doneToday} of ${total} done`, fraction: doneToday / total };
 }
 
-/** Scale for the wall: one unit is a tidy fraction of the screen width, within limits. */
-export function wallScale(width: number, height?: number): number {
-  let base = width / 1500;
-  // On a wide screen the whole wall should fit without scrolling, so height limits the scale too.
-  if (height && width >= 1180) base = Math.min(base, height / 940);
-  return Math.min(2.2, Math.max(0.6, base));
+/** One line of the family board: what a person has left to do, and their stars. */
+export interface PersonRow {
+  /** null is "Anyone": chores nobody has been given. */
+  userId: string | null;
+  name: string;
+  color?: string | null;
+  tasks: HubTask[];
+  overdue: number;
+  /** Only for people on the points chart. */
+  stars?: number;
 }
 
-/** How many columns fit: a TV gets three, a tablet two, a phone one. */
-export function hubColumns(width: number): 1 | 2 | 3 {
-  if (width >= 1180) return 3;
-  if (width >= 760) return 2;
-  return 1;
+/**
+ * Chores and stars on one board. Whoever has the most to do comes first,
+ * people who are done stay on it ("All clear"), and "Anyone" is last.
+ * Helpers appear only when they have a chore.
+ */
+export function familyBoard(columns: ChoreColumn[], standings: Standing[], members: HubMember[]): PersonRow[] {
+  const stars = new Map(standings.map((s) => [s.user_id, s.balance]));
+  const busy: PersonRow[] = columns.map((c) => ({ ...c, stars: c.userId ? stars.get(c.userId) : undefined }));
+  const seen = new Set(columns.map((c) => c.userId));
+  const clear: PersonRow[] = members
+    .filter((m) => !seen.has(m.user_id) && m.role !== 'helper')
+    .map((m) => ({ userId: m.user_id, name: m.name, color: m.color, tasks: [], overdue: 0, stars: stars.get(m.user_id) }))
+    .sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1) || a.name.localeCompare(b.name));
+  return [...busy.filter((r) => r.userId), ...clear, ...busy.filter((r) => !r.userId)];
+}
+
+/**
+ * How the hub is arranged:
+ * - "phone": one scrolling column, for a phone held upright.
+ * - "shelf": a phone on its side, like a bedside clock. Everything fits, nothing scrolls.
+ * - "tablet": a tablet held upright, two columns.
+ * - "wall": a tablet on its side, a laptop or a TV, three columns.
+ */
+export type HubLayout = 'phone' | 'shelf' | 'tablet' | 'wall';
+
+export function hubLayout(width: number, height: number): HubLayout {
+  if (width > height && height < 520 && width >= 540) return 'shelf';
+  if (width < 700) return 'phone';
+  // Too short for a fixed page (a small desktop window): scroll instead.
+  if (height < 640) return 'phone';
+  return width >= 1000 && width > height ? 'wall' : 'tablet';
+}
+
+/** One unit of size for a layout, so text grows with the screen but never gets too small to read. */
+export function hubScale(layout: HubLayout, width: number, height: number): number {
+  const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+  if (layout === 'phone') return clamp(width / 393, 0.88, 1.15);
+  if (layout === 'shelf') return clamp(Math.min(width / 820, height / 385), 0.86, 1.3);
+  if (layout === 'tablet') return clamp(Math.min(width / 800, height / 1080), 0.88, 1.8);
+  return clamp(Math.min(width / 1200, height / 780), 0.84, 3.4);
+}
+
+/** The clock's digits, "9:05" or "21:05", without AM/PM: the sky already says which. */
+export function clockText(now: Date, hour12: boolean): string {
+  const h = now.getHours();
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return hour12 ? `${h % 12 || 12}:${mm}` : `${String(h).padStart(2, '0')}:${mm}`;
+}
+
+/** Whether this device writes one in the afternoon as "1 PM" rather than "13". */
+export function usesHour12(): boolean {
+  return !new Date(2020, 0, 1, 13, 0).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).includes('13');
+}
+
+export interface DaySpan {
+  color: string;
+  start: Date;
+  end: Date;
+}
+export interface DayDot {
+  color: string | null;
+  past: boolean;
+  now: boolean;
+}
+
+/** Today as a row of dots, midnight to midnight. A dot takes the colour of the event it falls in. */
+export function dayDots(spans: DaySpan[], now: Date, count = 48): DayDot[] {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const step = 86_400_000 / count;
+  const current = Math.min(count - 1, Math.floor((now.getHours() * 60 + now.getMinutes()) / (1440 / count)));
+  return Array.from({ length: count }, (_, i) => {
+    const from = midnight + i * step;
+    const hit = spans.find((s) => s.start.getTime() < from + step && s.end.getTime() > from);
+    return { color: hit?.color ?? null, past: i < current, now: i === current };
+  });
+}
+
+/** How many rows fit in a height; when some won't, room is kept for a "+2 more" line. */
+export function rowsThatFit(height: number, row: number, gap: number, total: number, more: number): number {
+  const fit = (h: number) => Math.max(0, Math.floor((h + gap) / (row + gap)));
+  const all = fit(height);
+  return total <= all ? total : Math.max(1, Math.min(total, fit(height - more - gap)));
 }
 
 /** Seconds between data refreshes while the hub is open: often enough to feel live. */
