@@ -1,0 +1,2 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1080,height:1920}});await p.goto('file:///tmp/w/fridge/a.html');await p.evaluate(()=>document.fonts.ready);
+const stills=process.argv[2]==='s';for(const i of stills?[12,150,310,330,350,450]:[...Array(456).keys()]){await p.evaluate(t=>draw(t),i/24);await p.screenshot({path:`f/${stills?'s':''}${String(i).padStart(4,'0')}.jpg`,quality:92,type:'jpeg'})}await b.close()})();
