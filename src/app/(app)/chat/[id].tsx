@@ -1,42 +1,57 @@
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, EmptyState, ErrorState, Icon, SkeletonList, Text, useToast } from '@/components/ui';
+import { Avatar, DotField, ErrorState, Icon, SkeletonList, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import {
-  isGroupedWithNext,
+  isSending,
+  MESSAGE_PAGE,
   messagePreview,
+  outgoing,
   readBy,
   useChatChannel,
   useConversation,
   useMessageMutations,
   useMessages,
+  useOlderMessages,
 } from '@/features/chat/api';
+import { MessageBubble } from '@/features/chat/bubble';
+import type { ChatMessage } from '@/features/chat/cache';
 import { Composer } from '@/features/chat/composer';
-import { ChatAudio, ChatDocument, ChatImage } from '@/features/chat/media';
+import { dayLabel } from '@/features/chat/format';
+import { type MenuAction, MessageMenu } from '@/features/chat/message-menu';
+import { nameColor, useChatColors } from '@/features/chat/theme';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { setActiveConversation } from '@/features/reminders/local-notifications';
-import { formatTime, relativeDay } from '@/lib/dates';
+import { formatTime, isSameDay } from '@/lib/dates';
 import { toUserMessage } from '@/lib/errors';
-import type { Message } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
-
-type Meta = { width?: number; height?: number; durationMs?: number } | null;
 
 export default function ChatThread() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors, spacing, radius } = useTheme();
+  const { colors, scheme, spacing } = useTheme();
+  const chat = useChatColors();
+  const insets = useSafeAreaInsets();
   const household = useCurrentHousehold();
   const userId = useUserId();
   const toast = useToast();
   const conversation = useConversation(id);
   const messages = useMessages(id);
-  const { send, remove, markRead } = useMessageMutations(id, userId);
-  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const older = useOlderMessages(id);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [menuFor, setMenuFor] = useState<ChatMessage | null>(null);
   const [typing, setTyping] = useState<Record<string, number>>({});
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [scrolledUp, setScrolledUp] = useState(false);
+  const [noMore, setNoMore] = useState(false);
+  const [focused, setFocused] = useState(true);
+  const list = useRef<FlatList<ChatMessage>>(null);
 
-  const { sendTyping } = useChatChannel(id, userId, (from) => setTyping((t) => ({ ...t, [from]: Date.now() + 4000 })));
+  const { sendTyping, sendRemoved } = useChatChannel(id, userId, (from) => setTyping((t) => ({ ...t, [from]: Date.now() + 4000 })));
+  const { send, discard, remove, markRead } = useMessageMutations(id, userId, sendRemoved);
 
   // Expire typing indicators.
   useEffect(() => {
@@ -51,180 +66,246 @@ export default function ChatThread() {
   // Keep pushes for this chat quiet while it's on screen.
   useFocusEffect(
     useCallback(() => {
+      setFocused(true);
       setActiveConversation(id);
-      return () => setActiveConversation(null);
+      return () => {
+        setFocused(false);
+        setActiveConversation(null);
+      };
     }, [id]),
   );
 
-  // Mark read whenever the newest message changes while the chat is open.
-  const newestId = messages.data?.[0]?.id;
+  const data = useMemo(() => messages.data ?? [], [messages.data]);
+
+  // Mark read whenever someone else's newest message is on screen.
+  const newestTheirs = data.find((m) => m.sender_id !== userId)?.id;
   useEffect(() => {
-    if (newestId && !newestId.startsWith('temp-')) markRead.mutate();
+    if (focused && newestTheirs) markRead.mutate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newestId]);
+  }, [newestTheirs, focused]);
 
-  const nameOf = (uid?: string | null) => (uid ? household.membersById.get(uid)?.profile?.display_name : undefined) ?? 'Former member';
+  // Whoever just sent something has stopped typing.
+  const newest = data[0];
+  const typingNow = Object.keys(typing).filter((u) => !(newest?.sender_id === u && typing[u]! - 4000 < new Date(newest.created_at).getTime()));
+
+  const nameOf = useCallback(
+    (uid?: string | null) => (uid ? household.membersById.get(uid)?.profile?.display_name : undefined) ?? 'Former member',
+    [household.membersById],
+  );
+  const firstName = (uid: string) => nameOf(uid).split(' ')[0]!;
   const isDirect = conversation.data?.kind === 'direct';
-  const members = conversation.data?.conversation_members ?? [];
+  const members = useMemo(() => conversation.data?.conversation_members ?? [], [conversation.data]);
+  const otherId = isDirect ? members.find((m) => m.user_id !== userId)?.user_id : undefined;
   const otherCount = isDirect ? 1 : Math.max(1, household.members.length - 1);
-  const title = isDirect ? nameOf(members.find((m) => m.user_id !== userId)?.user_id) : `${household.name} chat`;
-  const typers = Object.keys(typing).map((u) => nameOf(u).split(' ')[0]);
-  const lastMineId = messages.data?.find((m) => m.sender_id === userId && !m.id.startsWith('temp-'))?.id;
+  const title = !conversation.data ? 'Chat' : isDirect ? nameOf(otherId) : `${household.name} chat`;
+  const typingText = !typingNow.length
+    ? null
+    : isDirect
+      ? 'typing…'
+      : typingNow.length === 1
+        ? `${firstName(typingNow[0]!)} is typing…`
+        : `${typingNow.map(firstName).join(', ')} are typing…`;
+  const subtitle = isDirect ? 'Private chat' : ['You', ...household.members.filter((m) => m.user_id !== userId).map((m) => firstName(m.user_id))].join(', ');
 
-  const actions = (m: Message) => {
-    const mine = m.sender_id === userId;
-    const buttons: Parameters<typeof Alert.alert>[2] = [{ text: 'Reply', onPress: () => setReplyTo(m) }];
-    if (mine) {
-      buttons.push({
-        text: 'Delete for everyone',
-        style: 'destructive',
-        onPress: () => remove.mutate(m, { onError: (e) => toast.error(e) }),
-      });
-    }
-    buttons.push({ text: 'Cancel', style: 'cancel' });
-    Alert.alert(mine ? 'Your message' : nameOf(m.sender_id), messagePreview(m).slice(0, 120), buttons);
+  const scrollToNewest = () => list.current?.scrollToOffset({ offset: 0, animated: true });
+
+  const jumpTo = useCallback(
+    (messageId: string) => {
+      const index = data.findIndex((m) => m.id === messageId);
+      if (index < 0) return;
+      list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+      setHighlight(messageId);
+      setTimeout(() => setHighlight(null), 1400);
+    },
+    [data],
+  );
+
+  const onError = useCallback((m: string) => toast.error(m), [toast]);
+
+  const loadOlder = () => {
+    if (noMore || older.isPending || data.length < MESSAGE_PAGE) return;
+    older.mutate(undefined, {
+      onSuccess: (more) => setNoMore(!more),
+      onError: (e) => toast.error(e),
+    });
   };
 
-  const renderItem = ({ item, index }: { item: Message; index: number }) => {
-    const data = messages.data ?? [];
-    const mine = item.sender_id === userId;
-    const grouped = isGroupedWithNext(data, index);
-    const older = data[index + 1];
-    const created = new Date(item.created_at);
-    const newDay = !older || relativeDay(new Date(older.created_at)) !== relativeDay(created);
-    const sender = item.sender_id ? household.membersById.get(item.sender_id) : undefined;
-    const pending = item.id.startsWith('temp-');
-    const quoted = item.reply_to ? data.find((m) => m.id === item.reply_to) : undefined;
-    const readers = mine && !pending ? readBy(item, members) : [];
-    const allRead = readers.length >= otherCount;
-    const fg = mine ? colors.onPrimary : colors.text;
-    const meta = item.attachment_meta as Meta;
+  const failed = (m: ChatMessage) => !!m.local && (m.local.state === 'failed' || !isSending(m.id));
 
+  const menu = (): { title: string; note?: string; actions: MenuAction[] } => {
+    const m = menuFor;
+    if (!m) return { title: '', actions: [] };
+    const mine = m.sender_id === userId;
+    const copy: MenuAction[] = m.body
+      ? [{ label: 'Copy', icon: 'copy-outline', onPress: () => void Clipboard.setStringAsync(m.body!).then(() => toast.show('Copied', 'info')) }]
+      : [];
+    if (m.local) {
+      return {
+        title: messagePreview(m),
+        note: m.local.error ?? 'This message hasn’t been sent.',
+        actions: [
+          ...(failed(m) ? [{ label: 'Try again', icon: 'refresh' as const, onPress: () => send.mutate({ ...m.local!.input, id: m.id }) }] : []),
+          ...copy,
+          { label: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => discard(m.id) },
+        ],
+      };
+    }
+    const readers = mine ? readBy(m, members) : [];
+    return {
+      title: messagePreview(m),
+      note: mine
+        ? `Sent ${formatTime(new Date(m.created_at))} · ${readers.length ? `Read by ${readers.map(firstName).join(', ')}` : 'Not read yet'}`
+        : `${nameOf(m.sender_id)} · ${formatTime(new Date(m.created_at))}`,
+      actions: [
+        { label: 'Reply', icon: 'arrow-undo-outline', onPress: () => setReplyTo(m) },
+        ...copy,
+        ...(mine
+          ? [{ label: 'Delete for everyone', icon: 'trash-outline' as const, destructive: true, onPress: () => remove.mutate(m, { onError: (e) => toast.error(e) }) }]
+          : []),
+      ],
+    };
+  };
+
+  const renderItem = ({ item, index }: { item: ChatMessage; index: number }) => {
+    const before = data[index + 1];
+    const mine = item.sender_id === userId;
+    const created = new Date(item.created_at);
+    const newDay = !before || !isSameDay(new Date(before.created_at), created);
+    const first = newDay || before.sender_id !== item.sender_id;
+    const sender = item.sender_id ? household.membersById.get(item.sender_id) : undefined;
+    const quoted = item.reply_to ? data.find((m) => m.id === item.reply_to) : undefined;
     return (
       <View>
         {newDay ? (
-          <Text variant="caption" tone="textMuted" align="center" style={{ marginVertical: spacing.md }}>
-            {relativeDay(created)}
-          </Text>
+          <View style={[styles.pill, { backgroundColor: chat.pill, marginTop: 12, marginBottom: 2 }]}>
+            <Text variant="caption" tone="textSecondary" style={{ fontWeight: '600' }}>{dayLabel(created)}</Text>
+          </View>
         ) : null}
-        <View style={{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'flex-end', gap: 8, marginTop: grouped ? 2 : spacing.sm }}>
-          {!mine ? (
-            <View style={{ width: 28 }}>
-              {!grouped ? <Avatar name={sender?.profile?.display_name} color={sender?.profile?.avatar_color} size={28} /> : null}
-            </View>
-          ) : null}
-          <Pressable
-            onLongPress={pending ? undefined : () => actions(item)}
-            delayLongPress={300}
-            accessibilityLabel={`${mine ? 'You' : nameOf(item.sender_id)} at ${formatTime(created)}: ${messagePreview(item)}`}
-            accessibilityHint="Long press to reply or delete"
-            style={{
-              maxWidth: '80%',
-              backgroundColor: mine ? colors.primary : colors.surface,
-              borderRadius: radius.lg,
-              borderWidth: mine ? 0 : StyleSheet.hairlineWidth,
-              borderColor: colors.border,
-              padding: item.attachment_kind === 'image' ? 4 : 0,
-              paddingHorizontal: item.attachment_kind === 'image' ? 4 : 12,
-              paddingVertical: item.attachment_kind === 'image' ? 4 : 8,
-              opacity: pending ? 0.6 : 1,
-              gap: 4,
-            }}>
-            {!mine && !grouped && !isDirect ? (
-              <Text variant="caption" style={{ color: colors.primary, fontWeight: '700', paddingHorizontal: item.attachment_kind === 'image' ? 6 : 0 }}>
-                {nameOf(item.sender_id)}
-              </Text>
-            ) : null}
-            {item.reply_to ? (
-              <View style={{ borderLeftWidth: 3, borderLeftColor: mine ? colors.onPrimary : colors.primary, backgroundColor: mine ? 'rgba(255,255,255,0.18)' : colors.surfaceAlt, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>
-                <Text variant="caption" style={{ color: fg, fontWeight: '700' }}>{quoted ? (quoted.sender_id === userId ? 'You' : nameOf(quoted.sender_id)) : 'Message'}</Text>
-                <Text variant="caption" style={{ color: fg, opacity: 0.85 }} numberOfLines={2}>{quoted ? messagePreview(quoted) : 'Original message not loaded'}</Text>
-              </View>
-            ) : null}
-            {item.attachment_kind === 'image' && item.attachment_path ? <ChatImage path={item.attachment_path} meta={meta} /> : null}
-            {item.attachment_kind === 'audio' && item.attachment_path ? <ChatAudio path={item.attachment_path} meta={meta} mine={mine} /> : null}
-            {item.attachment_kind === 'file' && item.attachment_path ? (
-              <ChatDocument path={item.attachment_path} meta={item.attachment_meta} mine={mine} onError={(m) => toast.error(m)} />
-            ) : null}
-            {item.body ? (
-              <Text style={{ color: fg, paddingHorizontal: item.attachment_kind === 'image' ? 6 : 0 }} selectable>
-                {item.body}
-              </Text>
-            ) : null}
-            <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 3, paddingHorizontal: item.attachment_kind === 'image' ? 6 : 0 }}>
-              <Text variant="caption" style={{ color: mine ? colors.onPrimary : colors.textMuted, opacity: 0.8 }}>
-                {pending ? 'Sending…' : formatTime(created)}
-              </Text>
-              {mine && !pending ? (
-                <Icon
-                  name={readers.length ? 'checkmark-done' : 'checkmark'}
-                  size={15}
-                  color={allRead ? colors.onPrimary : 'rgba(255,255,255,0.65)'}
-                />
-              ) : null}
-            </View>
-          </Pressable>
-        </View>
-        {item.id === lastMineId && readers.length && !isDirect ? (
-          <Text variant="caption" tone="textMuted" style={{ alignSelf: 'flex-end', marginTop: 2 }}>
-            Seen by {readers.length === otherCount ? 'everyone' : readers.map((r) => nameOf(r).split(' ')[0]).join(', ')}
-          </Text>
-        ) : null}
-        {item.id === lastMineId && isDirect && allRead ? (
-          <Text variant="caption" tone="textMuted" style={{ alignSelf: 'flex-end', marginTop: 2 }}>Seen</Text>
-        ) : null}
+        <MessageBubble
+          message={item}
+          mine={mine}
+          first={first}
+          sender={!isDirect && !mine ? { name: nameOf(item.sender_id), color: nameColor(sender?.profile?.avatar_color, scheme, chat.accent) } : undefined}
+          quote={
+            item.reply_to
+              ? {
+                  id: item.reply_to,
+                  name: quoted ? (quoted.sender_id === userId ? 'You' : nameOf(quoted.sender_id)) : 'Message',
+                  text: quoted ? messagePreview(quoted) : 'An earlier message',
+                }
+              : undefined
+          }
+          failed={failed(item)}
+          read={mine && !item.local && readBy(item, members).length >= otherCount}
+          highlighted={highlight === item.id}
+          onReply={setReplyTo}
+          onMenu={setMenuFor}
+          onQuotePress={jumpTo}
+          onError={onError}
+        />
       </View>
     );
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
-      <Stack.Screen options={{ title }} />
-      {messages.isPending ? (
-        <View style={{ padding: spacing.xl }}>
-          <SkeletonList rows={5} />
-        </View>
-      ) : messages.error ? (
-        <View style={{ padding: spacing.xl }}>
-          <ErrorState message={toUserMessage(messages.error)} onRetry={() => messages.refetch()} />
-        </View>
-      ) : (
-        <FlatList
-          inverted
-          data={messages.data}
-          keyExtractor={(m) => m.id}
-          renderItem={renderItem}
-          contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={
-            typers.length ? (
-              <Text variant="caption" tone="textSecondary" style={{ marginTop: spacing.sm, fontStyle: 'italic' }} accessibilityLiveRegion="polite">
-                {typers.length === 1 ? `${typers[0]} is typing…` : `${typers.join(', ')} are typing…`}
-              </Text>
-            ) : undefined
-          }
-          ListEmptyComponent={
-            // Inverted lists render the empty component upside down without this flip.
-            <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
-              <EmptyState icon="chatbubbles-outline" title="Say hello" message="Messages here are private to the people in this chat." />
+    <View style={{ flex: 1, backgroundColor: chat.bar }}>
+      <View style={[styles.header, { paddingTop: insets.top + 6, borderBottomColor: colors.border }]}>
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/chat'))} accessibilityRole="button" accessibilityLabel="Go back" testID="chat-back" hitSlop={8} style={styles.back}>
+          <Icon name="chevron-back" size={27} color={chat.accent} />
+        </Pressable>
+        {isDirect ? (
+          <Avatar name={nameOf(otherId)} color={otherId ? household.membersById.get(otherId)?.profile?.avatar_color : undefined} size={38} />
+        ) : (
+          <View style={[styles.family, { backgroundColor: chat.accent }]}>
+            <Icon name="home" size={19} color={chat.onAccent} />
+          </View>
+        )}
+        <Pressable disabled={isDirect} onPress={() => router.push('/household/members')} accessibilityRole={isDirect ? 'header' : 'button'} style={{ flex: 1 }}>
+          <Text variant="heading" numberOfLines={1}>{title}</Text>
+          <Text variant="caption" numberOfLines={1} style={{ color: typingText ? chat.accent : colors.textSecondary }} accessibilityLiveRegion="polite">
+            {typingText ?? subtitle}
+          </Text>
+        </Pressable>
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: chat.wallpaper }}>
+          <DotField color={chat.wallpaperDot} pitch={18} dot={2.4} />
+          {messages.isPending ? (
+            <View style={{ padding: spacing.xl }}>
+              <SkeletonList rows={5} />
             </View>
-          }
+          ) : messages.error && !messages.data ? (
+            <View style={{ padding: spacing.xl }}>
+              <ErrorState message={toUserMessage(messages.error)} onRetry={() => messages.refetch()} />
+            </View>
+          ) : !data.length ? (
+            <View style={{ flex: 1, justifyContent: 'center', padding: spacing.xl }}>
+              <View style={[styles.pill, { backgroundColor: chat.pill, paddingVertical: 10, paddingHorizontal: 16 }]}>
+                <Text variant="caption" tone="textSecondary" align="center">
+                  Say hello 👋 {'\n'}Messages here are private to the people in this chat.
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <FlatList
+              ref={list}
+              inverted
+              data={data}
+              keyExtractor={(m) => m.id}
+              renderItem={renderItem}
+              contentContainerStyle={{ paddingVertical: spacing.sm }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              // Reading further up, a new message doesn't push the page along.
+              maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 60 }}
+              onScroll={(e) => setScrolledUp(e.nativeEvent.contentOffset.y > 300)}
+              scrollEventThrottle={32}
+              onEndReached={loadOlder}
+              onEndReachedThreshold={0.4}
+              onScrollToIndexFailed={(info) => {
+                list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+                setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5 }), 80);
+              }}
+              ListHeaderComponent={
+                typingText ? (
+                  <View style={{ marginTop: 8, marginHorizontal: 12, alignSelf: 'flex-start', backgroundColor: chat.theirs, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 }}>
+                    <Icon name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
+                  </View>
+                ) : undefined
+              }
+              ListFooterComponent={older.isPending ? <ActivityIndicator style={{ margin: 12 }} color={chat.accent} /> : undefined}
+            />
+          )}
+          {scrolledUp ? (
+            <Pressable onPress={scrollToNewest} accessibilityRole="button" accessibilityLabel="Jump to the newest message" testID="chat-jump" style={[styles.jump, { backgroundColor: chat.pill }]}>
+              <Icon name="chevron-down" size={22} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
+        <Composer
+          conversationId={id}
+          onSend={(input) => {
+            send.mutate(outgoing(input));
+            setReplyTo(null);
+            scrollToNewest();
+          }}
+          onTyping={sendTyping}
+          replyTo={replyTo}
+          replyName={replyTo ? (replyTo.sender_id === userId ? 'yourself' : nameOf(replyTo.sender_id)) : undefined}
+          onCancelReply={() => setReplyTo(null)}
+          onError={onError}
         />
-      )}
-      <Composer
-        onSend={(input) => {
-          send.mutate(input, { onError: (e) => toast.error(e) });
-          setReplyTo(null);
-        }}
-        onTyping={sendTyping}
-        replyTo={replyTo}
-        replyName={replyTo ? (replyTo.sender_id === userId ? 'yourself' : nameOf(replyTo.sender_id)) : undefined}
-        onCancelReply={() => setReplyTo(null)}
-        onError={(m) => toast.error(m)}
-      />
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+      <MessageMenu visible={!!menuFor} {...menu()} onClose={() => setMenuFor(null)} />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  back: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
+  family: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  pill: { alignSelf: 'center', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 3 },
+  jump: { position: 'absolute', right: 12, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.2)' },
+});

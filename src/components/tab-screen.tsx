@@ -56,11 +56,14 @@ export function TabScreen({
   onRefresh,
   refreshing = false,
   hero,
+  tabBar = true,
 }: {
   children: ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
   hero: TabHero;
+  /** False for a screen opened on top of the tabs, which has no tab bar to fade under. */
+  tabBar?: boolean;
 }) {
   const { spacing, scheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -168,7 +171,7 @@ export function TabScreen({
           <View style={[styles.sheet, { backgroundColor: page, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
         </Reveal>
       </Animated.ScrollView>
-      <TabBarFade color={page} />
+      {tabBar ? <TabBarFade color={page} /> : null}
     </View>
   );
 }

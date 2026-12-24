@@ -8,8 +8,8 @@ import {
 } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
-import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActionSheetIOS, Alert, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Text } from '@/components/ui';
@@ -27,8 +27,29 @@ import {
   safeFileName,
   type SendInput,
 } from './api';
+import { useChatColors } from './theme';
+
+/** Half-written messages, kept per chat while the app is open. */
+const drafts = new Map<string, string>();
+
+/** Room for the home indicator is only needed while the keyboard is away. */
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setOpen(true));
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return open;
+}
 
 interface Props {
+  conversationId: string;
   onSend: (input: SendInput) => void;
   onTyping: () => void;
   replyTo: Message | null;
@@ -37,10 +58,18 @@ interface Props {
   onError: (message: string) => void;
 }
 
-export function Composer({ onSend, onTyping, replyTo, replyName, onCancelReply, onError }: Props) {
+export function Composer({ conversationId, onSend, onTyping, replyTo, replyName, onCancelReply, onError }: Props) {
   const { colors, spacing, radius } = useTheme();
+  const chat = useChatColors();
   const insets = useSafeAreaInsets();
-  const [draft, setDraft] = useState('');
+  const keyboardOpen = useKeyboardOpen();
+  const [draft, setText] = useState(() => drafts.get(conversationId) ?? '');
+  const [height, setHeight] = useState(0);
+  const setDraft = (text: string) => {
+    drafts.set(conversationId, text);
+    setText(text);
+    if (!text) setHeight(0);
+  };
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const rec = useAudioRecorderState(recorder, 200);
   const [recording, setRecording] = useState(false);
@@ -138,62 +167,87 @@ export function Composer({ onSend, onTyping, replyTo, replyName, onCancelReply, 
     onSend({ replyTo: replyTo?.id ?? null, attachment: { kind: 'audio', uri: recorder.uri, mimeType: 'audio/mp4', meta: { durationMs } } });
   };
 
-  const iconButton = (name: Parameters<typeof Icon>[0]['name'], label: string, onPress: () => void, filled = false, testID?: string) => (
+  const iconButton = (name: Parameters<typeof Icon>[0]['name'], label: string, onPress: () => void, color = colors.textSecondary, testID?: string) => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} hitSlop={4} style={styles.icon}>
+      <Icon name={name} size={24} color={color} />
+    </Pressable>
+  );
+  const roundButton = (name: Parameters<typeof Icon>[0]['name'], label: string, onPress: () => void, testID: string) => (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      hitSlop={6}
-      style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: filled ? colors.primary : 'transparent' }}>
-      <Icon name={name} size={filled ? 20 : 24} color={filled ? colors.onPrimary : colors.textSecondary} />
+      hitSlop={4}
+      style={({ pressed }) => [styles.round, { backgroundColor: chat.accent, opacity: pressed ? 0.8 : 1 }]}>
+      <Icon name={name} size={22} color={chat.onAccent} />
     </Pressable>
   );
+  const typed = !!draft.trim();
 
   return (
-    <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: insets.bottom + spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.background, gap: spacing.sm }}>
+    <View style={{ paddingHorizontal: spacing.sm, paddingTop: 6, paddingBottom: keyboardOpen ? 6 : Math.max(insets.bottom, 6), backgroundColor: chat.bar, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: 6 }}>
       {replyTo ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surface, borderRadius: radius.md, borderLeftWidth: 3, borderLeftColor: colors.primary, padding: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: chat.input, borderRadius: radius.md, borderLeftWidth: 4, borderLeftColor: chat.accent, padding: 8 }}>
           <View style={{ flex: 1 }}>
-            <Text variant="caption" style={{ color: colors.primary, fontWeight: '700' }}>Replying to {replyName ?? 'message'}</Text>
+            <Text variant="caption" style={{ color: chat.accent, fontWeight: '700' }}>Replying to {replyName ?? 'message'}</Text>
             <Text variant="caption" tone="textSecondary" numberOfLines={1}>{messagePreview(replyTo)}</Text>
           </View>
           <Pressable onPress={onCancelReply} accessibilityRole="button" accessibilityLabel="Cancel reply" hitSlop={10}>
-            <Icon name="close" size={18} color={colors.textMuted} />
+            <Icon name="close" size={20} color={colors.textSecondary} />
           </Pressable>
         </View>
       ) : null}
       {recording ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          {iconButton('trash-outline', 'Cancel recording', () => finishRecording(false))}
+          {iconButton('trash-outline', 'Cancel recording', () => finishRecording(false), colors.danger)}
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger }} />
             <Text>Recording {formatDuration(rec.durationMillis)}</Text>
           </View>
-          {iconButton('arrow-up', 'Send voice message', () => finishRecording(true), true, 'chat-send-voice')}
+          {roundButton('send', 'Send voice message', () => finishRecording(true), 'chat-send-voice')}
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
-          {iconButton('add-circle-outline', 'Send a photo or document', chooseSource, false, 'chat-attach')}
-          <TextInput
-            value={draft}
-            onChangeText={(t) => {
-              setDraft(t);
-              if (t) onTyping();
-            }}
-            placeholder="Message"
-            placeholderTextColor={colors.textMuted}
-            multiline
-            maxLength={MAX_MESSAGE_LENGTH}
-            accessibilityLabel="Message"
-            testID="chat-input"
-            style={{ flex: 1, maxHeight: 120, minHeight: 42, color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, fontSize: 16, fontFamily: fonts.regular }}
-          />
-          {draft.trim()
-            ? iconButton('arrow-up', 'Send', sendText, true, 'chat-send')
-            : iconButton('mic-outline', 'Record a voice message', startRecording, false, 'chat-mic')}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+          {iconButton('add', 'Send a photo or document', chooseSource, chat.accent, 'chat-attach')}
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: chat.input, borderRadius: 22 }}>
+            <TextInput
+              value={draft}
+              onChangeText={(t) => {
+                setDraft(t);
+                if (t) onTyping();
+              }}
+              // In a browser Enter sends and Shift+Enter makes a new line, but not on touch keyboards.
+              onKeyPress={
+                Platform.OS === 'web'
+                  ? (e) => {
+                      const k = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+                      if (k.key !== 'Enter' || k.shiftKey || k.isComposing || globalThis.matchMedia?.('(pointer: coarse)').matches) return;
+                      e.preventDefault();
+                      sendText();
+                    }
+                  : undefined
+              }
+              onContentSizeChange={Platform.OS === 'web' ? (e) => setHeight(e.nativeEvent.contentSize.height) : undefined}
+              placeholder="Message"
+              placeholderTextColor={colors.textSecondary}
+              multiline
+              rows={1}
+              maxLength={MAX_MESSAGE_LENGTH}
+              accessibilityLabel="Message"
+              testID="chat-input"
+              style={[{ flex: 1, maxHeight: 130, minHeight: 42, color: colors.text, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, fontSize: 16, lineHeight: 22, fontFamily: fonts.regular }, Platform.OS === 'web' && draft ? { height: Math.max(42, height) } : null]}
+            />
+            {typed ? null : iconButton('camera-outline', 'Take a photo', () => pick('camera'), colors.textSecondary, 'chat-camera')}
+          </View>
+          {typed ? roundButton('send', 'Send', sendText, 'chat-send') : roundButton('mic', 'Record a voice message', startRecording, 'chat-mic')}
         </View>
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  icon: { width: 38, height: 42, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+});

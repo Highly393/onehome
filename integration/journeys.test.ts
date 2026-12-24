@@ -197,6 +197,31 @@ describe('WhatsApp-style chat', () => {
   });
 });
 
+describe('chat list and resending', () => {
+  it('returns each chat with only its newest message, and accepts a message’s own id once', async () => {
+    const conv = (await parent.client.rpc('household_conversation', { p_household: householdId })).data!;
+    const id = crypto.randomUUID();
+    const first = await parent.client.from('messages').insert({ id, conversation_id: conv, body: `newest ${run}` }).select('id').single();
+    expect(first.data?.id).toBe(id);
+    const again = await parent.client.from('messages').insert({ id, conversation_id: conv, body: `newest ${run}` });
+    expect(again.error?.code).toBe('23505');
+
+    const list = await kid.client
+      .from('conversations')
+      .select('id, conversation_members(user_id, last_read_at), messages(id, body, sender_id, created_at, attachment_kind)')
+      .eq('household_id', householdId)
+      .order('created_at', { referencedTable: 'messages', ascending: false })
+      .limit(1, { referencedTable: 'messages' });
+    expect(list.error).toBeNull();
+    expect(list.data!.find((c) => c.id === conv)!.messages.map((m) => m.id)).toEqual([id]);
+    const count = await kid.client.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', conv).neq('sender_id', kid.id);
+    expect(count.count).toBeGreaterThan(0);
+
+    const outsider = await stranger.client.from('messages').insert({ id: crypto.randomUUID(), conversation_id: conv, body: 'no' });
+    expect(outsider.error).not.toBeNull();
+  });
+});
+
 describe('realtime', () => {
   it('delivers new messages live and typing signals, but not to outsiders', async () => {
     const conv = (await parent.client.rpc('household_conversation', { p_household: householdId })).data!;

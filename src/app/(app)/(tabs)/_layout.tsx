@@ -13,7 +13,8 @@ export default function TabsLayout() {
   const userId = useUserId();
   const counts = useDashboardCounts(household.id);
   const conversations = useConversations(household.id, userId);
-  const unread = (conversations.data?.filter((c) => c.unread).length ?? 0) + (counts.data?.unread_announcements ?? 0);
+  const unreadMessages = conversations.data?.reduce((n, c) => n + c.unreadCount, 0) ?? 0;
+  const announcements = counts.data?.unread_announcements ?? 0;
 
   return (
     <NativeTabs
@@ -25,6 +26,11 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="chat">
+        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} md="chat" />
+        <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
+        {unreadMessages ? <NativeTabs.Trigger.Badge>{unreadMessages > 99 ? '99+' : String(unreadMessages)}</NativeTabs.Trigger.Badge> : null}
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="calendar">
         <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
         <NativeTabs.Trigger.Label>Calendar</NativeTabs.Trigger.Label>
@@ -33,14 +39,10 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'checkmark.circle', selected: 'checkmark.circle.fill' }} md="task_alt" />
         <NativeTabs.Trigger.Label>Tasks</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="lists">
-        <NativeTabs.Trigger.Icon sf={{ default: 'cart', selected: 'cart.fill' }} md="shopping_cart" />
-        <NativeTabs.Trigger.Label>Lists</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="more">
         <NativeTabs.Trigger.Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} md="apps" />
         <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
-        {unread ? <NativeTabs.Trigger.Badge>{String(Math.min(unread, 99))}</NativeTabs.Trigger.Badge> : null}
+        {announcements ? <NativeTabs.Trigger.Badge>{String(Math.min(announcements, 99))}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
     </NativeTabs>
   );

@@ -40,10 +40,12 @@ export default function ListsScreen() {
 
   return (
     <TabScreen
+      tabBar={false}
       onRefresh={() => lists.refetch()}
       refreshing={lists.isRefetching}
       hero={{
         word: 'Lists',
+        left: router.canGoBack() ? <HeroButton icon="chevron-back" label="Go back" onPress={() => router.back()} color={pastelInk.mint} /> : undefined,
         color: pastel.mint,
         icon: 'cart',
         sub: 'Shared with the family',

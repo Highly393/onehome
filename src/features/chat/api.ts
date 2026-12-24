@@ -1,14 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
+import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 
 import { openFile, openJson, openRow, openRows } from '@/lib/old-encryption';
-import { unwrap } from '@/lib/errors';
+import { toUserMessage, unwrap } from '@/lib/errors';
 import { blobBytes, cachedFileUri, readPickedBytes } from '@/lib/local-file';
 import type { Json } from '@/lib/database.types';
 import type { Conversation, Message } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
+
+import { type ChatMessage, mergeFetched, nextCreatedAt, upsertMessage } from './cache';
 
 export const MESSAGE_PAGE = 100;
 export const MEDIA_BUCKET = 'chat-media';
@@ -227,58 +230,90 @@ export const MAX_MESSAGE_LENGTH = 4000;
 
 export interface ConversationSummary extends Conversation {
   memberIds: string[];
+  members: { user_id: string; last_read_at: string | null }[];
   lastReadAt: string | null;
-  lastMessage: Pick<Message, 'body' | 'sender_id' | 'created_at' | 'attachment_kind'> | null;
+  lastMessage: Pick<Message, 'id' | 'body' | 'sender_id' | 'created_at' | 'attachment_kind'> | null;
   unread: boolean;
+  unreadCount: number;
 }
 
-/** Household chat plus the direct chats the user is part of (RLS filters the rest). */
+const listKey = (householdId: string) => ['conversations', 'list', householdId];
+const messagesKey = (conversationId: string) => ['messages', conversationId];
+
+/**
+ * Household chat plus the direct chats the user is part of (RLS filters the
+ * rest). The chats and the newest message of each come in one request; only
+ * chats with something new need another, to count it.
+ */
 export function useConversations(householdId: string, userId: string) {
   return useQuery({
-    queryKey: ['conversations', householdId],
+    queryKey: listKey(householdId),
     queryFn: async () => {
       const rows = unwrap(
         await supabase
           .from('conversations')
-          .select('*, conversation_members(user_id, last_read_at)')
+          .select('*, conversation_members(user_id, last_read_at), messages(id, body, sender_id, created_at, attachment_kind)')
           .eq('household_id', householdId)
-          .order('last_message_at', { ascending: false, nullsFirst: false }),
+          .order('last_message_at', { ascending: false, nullsFirst: false })
+          .order('created_at', { referencedTable: 'messages', ascending: false })
+          .limit(1, { referencedTable: 'messages' }),
       );
-      const ids = rows.map((r) => r.id);
-      const latest = new Map<string, ConversationSummary['lastMessage']>();
-      if (ids.length) {
-        // One small query per conversation keeps this simple; households have few chats.
-        await Promise.all(
-          ids.map(async (id) => {
-            const m = unwrap(
-              await supabase
-                .from('messages')
-                .select('body, sender_id, created_at, attachment_kind')
-                .eq('conversation_id', id)
-                .order('created_at', { ascending: false })
-                .limit(1),
-            );
-            latest.set(id, m[0] ? await openRow('messages', m[0]) : null);
-          }),
-        );
-      }
-      return rows.map(({ conversation_members, ...c }): ConversationSummary => {
-        const me = conversation_members.find((m) => m.user_id === userId);
-        const lastMessage = latest.get(c.id) ?? null;
-        const lastReadAt = me?.last_read_at ?? null;
-        return {
-          ...c,
-          memberIds: conversation_members.map((m) => m.user_id),
-          lastReadAt,
-          lastMessage,
-          unread:
-            !!lastMessage &&
-            lastMessage.sender_id !== userId &&
-            (!lastReadAt || new Date(lastMessage.created_at) > new Date(lastReadAt)),
-        };
-      });
+      return Promise.all(
+        rows.map(async ({ conversation_members: members, messages, ...c }): Promise<ConversationSummary> => {
+          const lastMessage = messages[0] ? await openRow('messages', messages[0]) : null;
+          const lastReadAt = members.find((m) => m.user_id === userId)?.last_read_at ?? null;
+          const unread =
+            !!lastMessage && lastMessage.sender_id !== userId && (!lastReadAt || new Date(lastMessage.created_at) > new Date(lastReadAt));
+          let unreadCount = 0;
+          if (unread) {
+            let q = supabase.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', c.id).neq('sender_id', userId);
+            if (lastReadAt) q = q.gt('created_at', lastReadAt);
+            const { count } = await q;
+            unreadCount = Math.max(1, count ?? 1);
+          }
+          return { ...c, memberIds: members.map((m) => m.user_id), members, lastReadAt, lastMessage, unread, unreadCount };
+        }),
+      );
     },
   });
+}
+
+/**
+ * Keeps every chat fresh wherever the person is in the app: new messages go
+ * straight into the open chat, the chat list and the count on the Chats tab.
+ * The database only sends each person the messages they are allowed to read.
+ */
+export function useChatRealtime(userId: string) {
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    const refreshList = () => qc.invalidateQueries({ queryKey: ['conversations'] });
+    let joined = false;
+    const channel = supabase
+      .channel(`chats:${userId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, async ({ new: row }) => {
+        const key = messagesKey((row as Message).conversation_id);
+        refreshList();
+        if (!qc.getQueryData(key)) return;
+        const [message] = await openMessages([row as Message]);
+        // Only if the chat is still on the phone: opening it later loads everything.
+        qc.setQueryData<ChatMessage[]>(key, (old) => (old && message ? upsertMessage(old, message) : old));
+      })
+      // Someone started a private chat with me, or I read a chat on another device.
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_members', filter: `user_id=eq.${userId}` }, refreshList)
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        // Back after losing signal: fetch whatever was missed.
+        if (joined) {
+          refreshList();
+          qc.invalidateQueries({ queryKey: ['messages'] });
+        }
+        joined = true;
+      });
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, qc]);
 }
 
 export function useConversation(id: string | null) {
@@ -303,21 +338,58 @@ export async function openMessages(rows: Message[]): Promise<Message[]> {
   );
 }
 
-/** Newest-first page of messages, which suits an inverted list. */
+/** Messages being sent right now, by id. */
+const sending = new Set<string>();
+/** False for a message that was still sending when the app was closed. */
+export const isSending = (id: string) => sending.has(id);
+
+/** The newest `count` messages before a moment, newest first. */
+async function fetchMessages(conversationId: string, count: number, before?: string): Promise<Message[]> {
+  const rows: Message[] = [];
+  let cursor = before;
+  while (rows.length < count) {
+    // The server hands out at most 1,000 rows at a time.
+    const size = Math.min(1000, count - rows.length);
+    let q = supabase.from('messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(size);
+    if (cursor) q = q.lt('created_at', cursor);
+    const page = unwrap(await q);
+    rows.push(...page);
+    if (page.length < size) break;
+    cursor = page[page.length - 1]!.created_at;
+  }
+  return openMessages(rows);
+}
+
+/** Newest-first messages, which suits an inverted list. Shows what is on the phone at once, then catches up. */
 export function useMessages(conversationId: string) {
+  const qc = useQueryClient();
   return useQuery({
-    queryKey: ['messages', conversationId],
+    queryKey: messagesKey(conversationId),
+    refetchOnMount: 'always',
     queryFn: async () => {
-      return openMessages(
-        unwrap(
-          await supabase
-            .from('messages')
-            .select('*')
-            .eq('conversation_id', conversationId)
-            .order('created_at', { ascending: false })
-            .limit(MESSAGE_PAGE),
-        ),
-      );
+      const before = (qc.getQueryData<ChatMessage[]>(messagesKey(conversationId)) ?? []).filter((m) => !m.local);
+      // Someone who scrolled back keeps the messages they loaded.
+      const rows = await fetchMessages(conversationId, Math.max(MESSAGE_PAGE, before.length));
+      const cached = qc.getQueryData<ChatMessage[]>(messagesKey(conversationId)) ?? [];
+      return mergeFetched(rows, cached, new Set(before.map((m) => m.id)), isSending);
+    },
+  });
+}
+
+/** Loads the page before the oldest message on screen. Resolves to false once the start of the chat is reached. */
+export function useOlderMessages(conversationId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const key = messagesKey(conversationId);
+      const oldest = [...(qc.getQueryData<ChatMessage[]>(key) ?? [])].reverse().find((m) => !m.local);
+      if (!oldest) return false;
+      const older = await fetchMessages(conversationId, MESSAGE_PAGE, oldest.created_at);
+      qc.setQueryData<ChatMessage[]>(key, (old) => {
+        const have = new Set((old ?? []).map((m) => m.id));
+        return [...(old ?? []), ...older.filter((m) => !have.has(m.id))];
+      });
+      return older.length === MESSAGE_PAGE;
     },
   });
 }
@@ -346,69 +418,89 @@ export function attachmentMeta(a: Attachment): Record<string, unknown> {
   return { name: safeFileName(a.meta?.name ?? 'Document'), mimeType: a.mimeType, size: a.meta?.size ?? null };
 }
 
-export function useMessageMutations(conversationId: string, userId: string) {
+/** A message with the id it had on the phone. `id` is set when trying again. */
+export interface OutgoingMessage extends SendInput {
+  id: string;
+}
+
+export function outgoing(input: SendInput): OutgoingMessage {
+  return { ...input, id: Crypto.randomUUID() };
+}
+
+async function insertMessage(conversationId: string, input: OutgoingMessage): Promise<Message> {
+  const attachment_path = input.attachment ? await uploadAttachment(conversationId, input.attachment) : null;
+  const discard = async () => {
+    if (attachment_path) await supabase.storage.from(MEDIA_BUCKET).remove([attachment_path]);
+  };
+  const { data, error } = await supabase
+    .from('messages')
+    .insert({
+      id: input.id,
+      conversation_id: conversationId,
+      body: input.body?.trim() || null,
+      reply_to: input.replyTo ?? null,
+      attachment_path,
+      attachment_kind: input.attachment?.kind ?? null,
+      attachment_meta: (input.attachment ? attachmentMeta(input.attachment) : null) as Json,
+    })
+    .select('*')
+    .single();
+  if (!error) return data;
+  if (error.code === '23505') {
+    // An earlier try did arrive and only its answer got lost. Use that one.
+    await discard();
+    return unwrap(await supabase.from('messages').select('*').eq('id', input.id).single());
+  }
+  // Refused by the server: don't leave the upload behind. Without an answer
+  // (no signal) the message may have arrived, so its photo has to stay.
+  if (error.code) await discard();
+  throw error;
+}
+
+export function useMessageMutations(conversationId: string, userId: string, onRemoved?: () => void) {
   const qc = useQueryClient();
-  const key = ['messages', conversationId];
+  const key = messagesKey(conversationId);
   return {
     send: useMutation({
-      mutationFn: async (input: SendInput) => {
-        let attachment_path: string | null = null;
-        if (input.attachment) attachment_path = await uploadAttachment(conversationId, input.attachment);
-        try {
-          const row = unwrap(
-            await supabase
-              .from('messages')
-              .insert(
-                {
-                  conversation_id: conversationId,
-                  body: input.body?.trim() || null,
-                  reply_to: input.replyTo ?? null,
-                  attachment_path,
-                  attachment_kind: input.attachment?.kind ?? null,
-                  attachment_meta: (input.attachment ? attachmentMeta(input.attachment) : null) as Json,
-                },
-              )
-              .select('*')
-              .single(),
-          );
-          return row;
-        } catch (e) {
-          // Don't leave an orphaned upload behind if the message failed.
-          if (attachment_path) await supabase.storage.from(MEDIA_BUCKET).remove([attachment_path]);
-          throw e;
-        }
+      // One at a time, so messages arrive in the order they were written.
+      scope: { id: `send:${conversationId}` },
+      mutationFn: (input: OutgoingMessage) => insertMessage(conversationId, input),
+      // Show the message immediately. If it can't be sent it stays, with a way to try again.
+      onMutate: ({ id, ...input }: OutgoingMessage) => {
+        sending.add(id);
+        const a = input.attachment;
+        qc.setQueryData<ChatMessage[]>(key, (old) =>
+          upsertMessage(old, {
+            id,
+            conversation_id: conversationId,
+            sender_id: userId,
+            body: input.body?.trim() || null,
+            created_at: nextCreatedAt(old?.filter((m) => m.id !== id)),
+            edited_at: null,
+            reply_to: input.replyTo ?? null,
+            attachment_path: a ? `local:${a.uri}` : null,
+            attachment_kind: a?.kind ?? null,
+            attachment_meta: (a ? (a.kind === 'file' ? { ...a.meta, mimeType: a.mimeType } : (a.meta ?? null)) : null) as Json,
+            local: { state: 'sending', input },
+          }),
+        );
       },
-      // Optimistic: show the message immediately, roll back on failure.
-      onMutate: async (input: SendInput) => {
-        await qc.cancelQueries({ queryKey: key });
-        const previous = qc.getQueryData<Message[]>(key);
-        const temp: Message = {
-          id: `temp-${Date.now()}`,
-          conversation_id: conversationId,
-          sender_id: userId,
-          body: input.body?.trim() || null,
-          created_at: new Date().toISOString(),
-          edited_at: null,
-          reply_to: input.replyTo ?? null,
-          attachment_path: input.attachment ? `local:${input.attachment.uri}` : null,
-          attachment_kind: input.attachment?.kind ?? null,
-          attachment_meta: (input.attachment
-            ? input.attachment.kind === 'file'
-              ? { ...input.attachment.meta, mimeType: input.attachment.mimeType }
-              : input.attachment.meta ?? null
-            : null) as Json,
-        };
-        qc.setQueryData<Message[]>(key, (old) => [temp, ...(old ?? [])]);
-        return { previous };
-      },
-      onError: (_e, _v, ctx) => {
-        if (ctx?.previous) qc.setQueryData(key, ctx.previous);
-      },
-      onSettled: () => {
-        qc.invalidateQueries({ queryKey: key });
+      onSuccess: (row, input) => {
+        sending.delete(input.id);
+        // Keep showing the copy on the phone rather than downloading it back.
+        if (row.attachment_path && input.attachment) qc.setQueryData(['attachment', row.attachment_path, null], input.attachment.uri);
+        qc.setQueryData<ChatMessage[]>(key, (old) => upsertMessage(old, row));
         qc.invalidateQueries({ queryKey: ['conversations'] });
       },
+      onError: (e, input) => {
+        sending.delete(input.id);
+        qc.setQueryData<ChatMessage[]>(key, (old) =>
+          old?.map((m) => (m.id === input.id && m.local ? { ...m, local: { ...m.local, state: 'failed', error: toUserMessage(e) } } : m)),
+        );
+      },
     }),
+    /** Throws away a message that never left this phone. */
+    discard: (id: string) => qc.setQueryData<ChatMessage[]>(key, (old) => old?.filter((m) => m.id !== id)),
     remove: useMutation({
       mutationFn: async (message: Pick<Message, 'id' | 'attachment_path'>) => {
         const id = message.id;
@@ -419,11 +511,24 @@ export function useMessageMutations(conversationId: string, userId: string) {
         const rows = unwrap(await supabase.from('messages').delete().eq('id', id).select('id'));
         if (!rows.length) throw new Error('You can only delete your own messages');
       },
-      onSettled: () => qc.invalidateQueries({ queryKey: key }),
+      onSuccess: (_d, message) => {
+        qc.setQueryData<ChatMessage[]>(key, (old) => old?.filter((m) => m.id !== message.id));
+        onRemoved?.();
+      },
+      onSettled: () => {
+        qc.invalidateQueries({ queryKey: key });
+        qc.invalidateQueries({ queryKey: ['conversations'] });
+      },
     }),
     markRead: useMutation({
       mutationFn: async () => {
         unwrap(await supabase.rpc('mark_conversation_read', { p_conversation: conversationId }));
+      },
+      // The count on the tab goes the moment the chat opens.
+      onMutate: () => {
+        qc.setQueriesData<ConversationSummary[]>({ queryKey: ['conversations', 'list'] }, (old) =>
+          old?.map((c) => (c.id === conversationId ? { ...c, unread: false, unreadCount: 0 } : c)),
+        );
       },
       onSuccess: () => qc.invalidateQueries({ queryKey: ['conversations'] }),
     }),
@@ -443,8 +548,9 @@ export function isGroupedWithNext(messages: Pick<Message, 'sender_id' | 'created
 }
 
 /**
- * Live updates for one open chat: new messages, read receipts, and a
- * "typing…" signal sent over Realtime broadcast (never stored).
+ * Live signals for one open chat: read receipts, deleted messages, and a
+ * "typing…" signal sent over Realtime broadcast (never stored). New messages
+ * arrive through useChatRealtime.
  */
 export function useChatChannel(conversationId: string, userId: string, onTyping: (userId: string) => void) {
   const qc = useQueryClient();
@@ -458,12 +564,13 @@ export function useChatChannel(conversationId: string, userId: string, onTyping:
   useEffect(() => {
     const channel = supabase
       .channel(`chat:${conversationId}`, { config: { broadcast: { self: false } } })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` }, () => {
-        qc.invalidateQueries({ queryKey: ['messages', conversationId] });
-        qc.invalidateQueries({ queryKey: ['conversations'] });
-      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_members', filter: `conversation_id=eq.${conversationId}` }, () => {
         qc.invalidateQueries({ queryKey: ['conversations', 'one', conversationId] });
+      })
+      // Says only that something went; the messages are then read again from the server.
+      .on('broadcast', { event: 'removed' }, () => {
+        qc.invalidateQueries({ queryKey: messagesKey(conversationId) });
+        qc.invalidateQueries({ queryKey: ['conversations'] });
       })
       .on('broadcast', { event: 'typing' }, ({ payload }) => {
         const from = (payload as { userId?: string })?.userId;
@@ -485,5 +592,9 @@ export function useChatChannel(conversationId: string, userId: string, onTyping:
     channelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId } }).catch(() => undefined);
   }, [userId]);
 
-  return { sendTyping };
+  const sendRemoved = useCallback(() => {
+    channelRef.current?.send({ type: 'broadcast', event: 'removed', payload: {} }).catch(() => undefined);
+  }, []);
+
+  return { sendTyping, sendRemoved };
 }

@@ -1,5 +1,5 @@
 import { TabStack } from '@/components/tab-screen';
 
 export default function Layout() {
-  return <TabStack title="Lists" />;
+  return <TabStack title="Chats" />;
 }
