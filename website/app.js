@@ -72,59 +72,11 @@
   addEventListener('load', redrawStars);
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(redrawStars, 150); });
 
-  /* ---------- Lock screen and hero ---------- */
-  const lock = $('#lock'), nav = $('#nav'), hero = $('#hero');
   const h = nowHour();
-  const heroSky = paintSky(hero, h);
-  paintSky(lock, h);
-  document.querySelector('meta[name=theme-color]').content = css(heroSky.top);
-  if (heroSky.dark) $('#heroScreen').src = '/assets/screens/home-dark.webp';
-  const pod = partOfDay(h);
-  $('#heroNote').textContent = `It's ${pod} where you are, so this page is too. The app does the same.`;
-  $('#lockGreet').textContent = pod === 'night' ? 'Good night' : pod === 'sunrise' || pod === 'morning' ? 'Good morning' : pod === 'afternoon' ? 'Good afternoon' : 'Good evening';
-
-  let firstTick = true;
-  const tick = () => {
-    const d = new Date();
-    const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-    if (firstTick && !reduce) $('#lockTime').innerHTML = [...t].map((c, i) => `<span class="dg" style="--i:${i}">${c}</span>`).join('');
-    else $('#lockTime').textContent = t;
-    firstTick = false;
-    $('#lockDate').textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-  };
-  tick(); setInterval(tick, 10000);
-
-  // Skip the lock for deep links and reloads further down the page
-  const skipLock = (location.hash && location.hash !== '#top') || scrollY > innerHeight;
-  if (skipLock) {
-    lock.classList.add('gone');
-    nav.classList.add('show');
-    document.documentElement.classList.add('no-lock');
-  }
-
   let ticking = false;
-  function onScroll() {
-    ticking = false;
-    const p = Math.min(Math.max(scrollY / innerHeight, 0), 1);
-    if (!lock.classList.contains('gone') || p < 1) {
-      if (!document.documentElement.classList.contains('no-lock')) {
-        lock.style.transform = `translate3d(0,${-p * 100}%,0)`;
-        lock.classList.toggle('gone', p >= 1);
-        $('.lock-inner', lock).style.opacity = String(1 - p * 1.4);
-      }
-    }
-    nav.classList.toggle('show', p > 0.85 || document.documentElement.classList.contains('no-lock'));
-    updateDay();
-  }
+  const onScroll = () => { ticking = false; updateDay(); };
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
-  $('#lockOpen').addEventListener('click', () => scrollTo({ top: innerHeight, behavior: reduce ? 'auto' : 'smooth' }));
-  addEventListener('keydown', e => {
-    if (lock.classList.contains('gone')) return;
-    if (['Enter', ' ', 'ArrowUp'].includes(e.key) && document.activeElement === document.body) {
-      e.preventDefault(); scrollTo({ top: innerHeight, behavior: reduce ? 'auto' : 'smooth' });
-    }
-  });
-  $$('a[href="#top"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); scrollTo({ top: innerHeight, behavior: 'smooth' }); }));
+  $$('a[href="#top"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); }));
 
   /* ---------- Film ---------- */
   const frame = $('#filmFrame'), video = $('#filmVideo');
@@ -287,36 +239,6 @@
     });
   });
 
-  // Hero phone: follows the pointer, sways on its own otherwise
-  const hp = $('.hero .phone');
-  let mx = 0, my = 0, hx = 0, hy = 0, heroVisible = true, t0 = performance.now();
-  let spin = 0, spinDrag = false;
-  if (fine) addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, { passive: true });
-  new IntersectionObserver(es => { heroVisible = es[0].isIntersecting; if (heroVisible) requestAnimationFrame(heroLoop); }).observe(hero);
-  function heroLoop(now) {
-    if (!heroVisible || reduce) return;
-    const t = (now - t0) / 1000;
-    const idleY = Math.sin(t * 0.6) * 6, idleX = Math.cos(t * 0.45) * 3;
-    const sp = Math.min(Math.max(scrollY / innerHeight - 1, 0), 1);
-    if (!spinDrag) spin += (0 - spin) * 0.05;
-    const ty = -14 + idleY + mx * 26 + sp * 18 + spin, tx = 6 + idleX - my * 16 - sp * 6;
-    hy += (ty - hy) * (spinDrag ? 0.35 : 0.08); hx += (tx - hx) * 0.08;
-    hp.style.setProperty('--ry', hy.toFixed(2) + 'deg');
-    hp.style.setProperty('--rx', hx.toFixed(2) + 'deg');
-    hp.style.setProperty('--gx', (50 + hy * 2.2).toFixed(1) + '%');
-    hp.style.setProperty('--gy', (25 - hx * 2.4).toFixed(1) + '%');
-    requestAnimationFrame(heroLoop);
-  }
-  hy = -14; hx = 6;
-  if (reduce) { hp.style.setProperty('--ry', '-8deg'); hp.style.setProperty('--rx', '4deg'); } else requestAnimationFrame(heroLoop);
-
-  // Lock screen orb leans toward the pointer
-  const orb = $('.orb');
-  if (fine && !reduce) lock.addEventListener('pointermove', e => {
-    const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
-    orb.style.transform = `rotateY(${(x * 36).toFixed(1)}deg) rotateX(${(-y * 36).toFixed(1)}deg)`;
-  });
-
   // Film rises into place: tipped back and small, then flat as it reaches the middle
   const filmFrame = $('#filmFrame');
   function filmDepth() {
@@ -363,14 +285,6 @@
     }
   }
 
-  // Feature phones shift with the pointer
-  const shots = $('.more-shots');
-  if (fine && !reduce) $('.more').addEventListener('pointermove', e => {
-    const r = shots.getBoundingClientRect();
-    shots.style.setProperty('--mx', clamp((e.clientX - r.left) / r.width - 0.5, -1, 1).toFixed(2));
-    shots.style.setProperty('--my', clamp((e.clientY - r.top) / r.height - 0.5, -1, 1).toFixed(2));
-  });
-
   addEventListener('scroll', () => { filmDepth(); stageTurn(); }, { passive: true });
   filmDepth(); stageTurn();
 
@@ -379,17 +293,12 @@
 
   // Scroll progress
   const bar = $('#progress');
-  // Hero entrance once the lock lifts
-  const heroEl = $('#hero');
-  const enterHero = () => heroEl.classList.add('enter');
-  if (root.classList.contains('no-lock') || reduce) enterHero();
-
   // Reveal on scroll, with stagger inside lists
   const autoReveal = [
     ['.film .sub', ''], ['.wall .sub', ''], ['.wall .eyebrow', ''], ['.wall-frame', 'scale'], ['.wall .hero-cta', ''], ['.wall-note', ''],
     ['.weather .sub', ''], ['.chips', ''], ['.wx-card', 'right'], ['.weather .fine', ''],
-    ['.more-shots', 'left'], ['.feats > div', ''], ['.privacy .sub', ''], ['.priv-list li', 'left'], ['.privacy .link', ''], ['.access', 'right'],
-    ['.get .sub', ''], ['.get-item', 'scale'], ['.faq-list details', ''], ['.foot-grid', 'blur'], ['.logo3d', 'scale'], ['.day-head .sub', ''], ['.film-frame', 'blur'],
+    ['.privacy .sub', ''], ['.priv-list li', 'left'], ['.privacy .link', ''], ['.access', 'right'],
+    ['.get .sub', ''], ['.faq-list details', ''], ['.foot-grid', 'blur'], ['.logo3d', 'scale'], ['.day-head .sub', ''], ['.film-frame', 'blur'],
   ];
   autoReveal.forEach(([sel, kind]) => $$(sel).forEach(el => { if (!el.hasAttribute('data-reveal')) el.setAttribute('data-reveal', kind); }));
   $$('[data-reveal]').forEach(el => {
@@ -398,7 +307,7 @@
   });
 
   // Dot-matrix headlines light up letter by letter
-  $$('h2.dot:not(.portal-title)').forEach(h2 => {
+  $$('h2.dot').forEach(h2 => {
     const text = h2.textContent.trim();
     h2.setAttribute('aria-label', text);
     let n = 0;
@@ -586,7 +495,6 @@
     mTick = false;
     const max = document.documentElement.scrollHeight - innerHeight;
     bar.style.setProperty('--p', (max > 0 ? scrollY / max : 0).toFixed(4));
-    if (!heroEl.classList.contains('enter') && scrollY / innerHeight > 0.5) enterHero();
     activeSection();
     curtainsUpdate();
   }
@@ -605,7 +513,7 @@
     setTimeout(() => root.classList.add('loaded'), 520); // the bands cover the screen here
     setTimeout(() => loader.classList.add('gone'), 1150);
   };
-  if (!loader || reduce || root.classList.contains('no-lock')) { if (loader) loader.classList.add('gone'); root.classList.add('loaded'); }
+  if (!loader || reduce || location.hash.length > 1 || scrollY > innerHeight) { if (loader) loader.classList.add('gone'); root.classList.add('loaded'); }
   else {
     const line = $('#loaderLine'), start = performance.now();
     let ready = false, shown = 0;
@@ -646,61 +554,144 @@
     if (/btn-(ink|light|primary)/.test(b.className) && !b.classList.contains('btn-sm')) b.insertAdjacentHTML('beforeend', `<i class="ba" aria-hidden="true">${arrow}${arrow}</i>`);
   });
 
-  /* ---------- Hero phone: thickness, a back, and drag to spin ---------- */
-  if (!reduce) {
-    for (let i = 1; i <= 14; i++) { const e = document.createElement('i'); e.className = 'phone-edge'; e.style.transform = `translateZ(${-i}px)`; hp.prepend(e); }
-    hp.insertAdjacentHTML('beforeend', '<div class="phone-back" aria-hidden="true"><i></i><img src="/assets/mark-white.png" alt="" width="120" height="99"><span>OneHome</span></div>');
-    if (fine) $('.hero-phone').insertAdjacentHTML('beforeend', '<p class="hero-spin" aria-hidden="true">Drag the phone to spin it</p>');
-    let lastX = 0;
-    hp.addEventListener('pointerdown', e => { spinDrag = true; lastX = e.clientX; hp.classList.add('dragging'); hp.setPointerCapture(e.pointerId); });
-    hp.addEventListener('pointermove', e => { if (!spinDrag) return; spin = clamp(spin + (e.clientX - lastX) * 0.7, -200, 200); lastX = e.clientX; });
-    const endSpin = () => { spinDrag = false; hp.classList.remove('dragging'); };
-    hp.addEventListener('pointerup', endSpin); hp.addEventListener('pointercancel', endSpin);
-    hp.addEventListener('dragstart', e => e.preventDefault());
+  /* ---------- Opening: the house turns, and the day ends as you scroll ---------- */
+  const heroEl = $('#top'), houseCv = $('#house');
+  const house = (() => {
+    const N = 13, MID = 6, c = houseCv.getContext('2d');
+    const sets = { day: [], night: [] };
+    const st = { lapse: null, wake };
+    let mx = 0, my = 0, spin = 0, drag = false, at = 0, light = 0, vis = true, raf = 0, sx = 0, sy = 0, drawn = '';
+    const load = (set, i) => {
+      if (sets[set][i]) return;
+      const im = new Image();
+      im.onload = () => { im.ok = true; drawn = ''; wake(); };
+      im.src = `/assets/hero/${set}-${String(i).padStart(2, '0')}.webp`;
+      sets[set][i] = im;
+    };
+    load('day', MID);
+    // The rest of the turn arrives once the page itself is up
+    const rest = () => { load('night', MID); if (!reduce) for (let k = 1; k <= MID; k++) for (const s of ['day', 'night']) { load(s, MID - k); load(s, MID + k); } };
+    if (document.readyState === 'complete') rest(); else addEventListener('load', rest, { once: true });
+    const near = (set, i) => { for (let k = 0; k < N; k++) for (const j of [i - k, i + k]) if (sets[set][j] && sets[set][j].ok) return sets[set][j]; };
+    function progress() { const r = heroEl.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1); }
+    function frame() {
+      raf = 0;
+      const p = reduce ? 0 : progress();
+      const n = st.lapse != null ? st.lapse : clamp((p - 0.16) / 0.5, 0, 1);
+      const smooth = n * n * (3 - 2 * n);
+      if (!drag) spin *= 0.94;
+      const target = clamp((p - 0.2) * 9 + mx * 7 + spin, -MID, MID);
+      at += (target - at) * (drag ? 0.5 : 0.1); light += (smooth - light) * 0.2;
+      sx += (mx - sx) * 0.08; sy += (my - sy) * 0.08;
+      const s = heroEl.style;
+      s.setProperty('--p', p.toFixed(4)); s.setProperty('--n', light.toFixed(3));
+      s.setProperty('--mx', sx.toFixed(3)); s.setProperty('--my', sy.toFixed(3));
+      const i = Math.round(at) + MID, key = i + ':' + light.toFixed(2);
+      if (key !== drawn) {
+        const d = near('day', i), nt = near('night', i);
+        c.clearRect(0, 0, houseCv.width, houseCv.height);
+        if (d && (light < 0.995 || !nt)) { c.globalAlpha = 1; c.drawImage(d, 0, 0); }
+        if (nt && light > 0.005) { c.globalAlpha = light; c.drawImage(nt, 0, 0); }
+        c.globalAlpha = 1; drawn = key;
+      }
+      const busy = drag || Math.abs(target - at) > 0.01 || Math.abs(smooth - light) > 0.002 || Math.abs(mx - sx) > 0.002 || Math.abs(my - sy) > 0.002 || Math.abs(spin) > 0.05;
+      if (vis && busy) wake();
+    }
+    function wake() { if (!raf && vis) raf = requestAnimationFrame(frame); }
+    new IntersectionObserver(es => { vis = es[0].isIntersecting; wake(); }).observe(heroEl);
+    addEventListener('scroll', wake, { passive: true }); addEventListener('resize', wake);
+    if (!reduce) {
+      if (fine) $('#heroPin').addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; wake(); }, { passive: true });
+      let lastX = 0;
+      houseCv.addEventListener('pointerdown', e => { drag = true; lastX = e.clientX; houseCv.classList.add('dragging'); houseCv.setPointerCapture(e.pointerId); wake(); });
+      houseCv.addEventListener('pointermove', e => { if (!drag) return; spin = clamp(spin + (e.clientX - lastX) * 0.035, -12, 12); lastX = e.clientX; });
+      const end = () => { drag = false; houseCv.classList.remove('dragging'); wake(); };
+      houseCv.addEventListener('pointerup', end); houseCv.addEventListener('pointercancel', end);
+    }
+    wake();
+    return st;
+  })();
+
+  /* ---------- 3D gallery: ten screens on a ring, one block of colour each ---------- */
+  {
+    // screen, name, giant word, line, background, word colour, text colour
+    const G = [
+      ['home', 'Today', 'TODAY', "Who's doing what, what's next and whether to take an umbrella.", '#EF6236', '#FFD3A8', '#1B0E08'],
+      ['calendar', 'Calendar', 'CALENDAR', 'Appointments, birthdays and pick-ups for everyone in one place.', '#B9A2F0', '#6A3FD0', '#1A1033'],
+      ['tasks', 'Chores', 'CHORES', 'Put stars on a chore and watch it get done.', '#FFC94D', '#E4552B', '#2A1C00'],
+      ['rewards', 'Rewards', 'STARS', 'Kids save up points for rewards you picked together.', '#12347A', '#FFC94D', '#FFFFFF'],
+      ['votes', 'Dinner votes', 'DINNER', 'Everyone votes, and the winner goes into the week.', '#FF9EC4', '#C2185B', '#3A0620'],
+      ['shop', 'Shopping', 'SHOP', "The week's meals become one shared list.", '#58B87C', '#0F4A2C', '#062414'],
+      ['map', 'Family map', 'WHERE', 'See who is nearby, if they choose to share.', '#1E4FC2', '#8FC1FF', '#FFFFFF'],
+      ['chat', 'Chat', 'CHAT', 'Photos, voice notes and replies, just for your home.', '#BFE3FF', '#1E4FC2', '#0B1E45'],
+      ['memories', 'Memories', 'MEMORIES', 'Trips, birthdays and days out in a shared album.', '#7A1E3A', '#FF9EC4', '#FFFFFF'],
+      ['ai', 'OneHome AI', 'ASK', "Ask what's on this week, or add milk to the list.", '#24156B', '#9C8CFF', '#FFFFFF'],
+    ];
+    const gal = $('#gallery'), view = $('#galView'), ring = $('#galRing'), word = $('#galWord span');
+    const n = G.length, step = 360 / n;
+    ring.innerHTML = G.map((g, i) => `<div class="gp" data-i="${i}" style="--i:${i}"><div class="gp-f"><img src="/assets/screens/${g[0]}.webp" alt="" width="540" height="1169" loading="lazy" draggable="false"></div><div class="gp-b"><img src="/assets/mark-white.png" alt="" width="120" height="99" loading="lazy"></div></div>`).join('');
+    const phones = $$('.gp', ring), faces = phones.map(p => $('.gp-f', p));
+    let a = reduce ? 0 : 200, goal = a, vel = 0, drag = false, moved = 0, lastX = 0, cur = 0, raf = 0, wordT = 0;
+    const mod = (v, m) => ((v % m) + m) % m;
+    const fit = () => {
+      const w = word.offsetWidth || 1;
+      // The word sits a ring's radius behind the screen, so it can be wider than the page and still fit
+      const depth = (1500 + parseFloat(getComputedStyle(phones[0]).width) * 2.05) / 1500;
+      word.style.setProperty('--sx', clamp(innerWidth * 0.96 * depth / w, 0.3, 1.7).toFixed(3));
+    };
+    function show(i) {
+      if (i === cur) return;
+      cur = i;
+      const g = G[i];
+      gal.style.setProperty('--bg', g[4]); gal.style.setProperty('--wd', g[5]); gal.style.setProperty('--gi', g[6]);
+      $('#galName').textContent = g[1]; $('#galText').textContent = g[3];
+      clearTimeout(wordT);
+      word.classList.add('swap');
+      wordT = setTimeout(() => { word.textContent = G[cur][2]; fit(); word.classList.remove('swap'); }, reduce ? 0 : 200);
+    }
+    function paint() {
+      ring.style.setProperty('--a', a.toFixed(2) + 'deg');
+      faces.forEach((f, i) => { const c = Math.cos((i * step + a) * Math.PI / 180); f.style.setProperty('--sh', clamp(0.62 - c * 0.66, 0, 0.6).toFixed(2)); });
+    }
+    function loop() {
+      raf = 0;
+      if (!drag) {
+        if (Math.abs(vel) > 0.25) { goal += vel; vel *= 0.93; if (Math.abs(vel) <= 0.25) goal = Math.round(goal / step) * step; }
+        a += (goal - a) * (reduce ? 1 : 0.09);
+      } else a = goal;
+      paint();
+      // Colours change for the screen you're heading to, not every one that flies past
+      if (Math.abs(goal - a) < step * 1.5 && Math.abs(vel) < 3) show(mod(Math.round(-goal / step), n));
+      if (drag || Math.abs(vel) > 0.25 || Math.abs(goal - a) > 0.02) wake();
+    }
+    const wake = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    const turn = d => { vel = 0; goal = (Math.round(goal / step) - d) * step; wake(); };
+    $('#galPrev').addEventListener('click', () => turn(-1));
+    $('#galNext').addEventListener('click', () => turn(1));
+    view.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); turn(d); } });
+    view.addEventListener('pointerdown', e => { if (e.button) return; drag = true; moved = 0; vel = 0; goal = a; lastX = e.clientX; view.classList.add('dragging'); view.setPointerCapture(e.pointerId); wake(); });
+    view.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(dx); vel = dx * 0.16; goal += vel; });
+    const end = e => {
+      if (!drag) return;
+      drag = false; view.classList.remove('dragging');
+      if (moved < 6 && e.type === 'pointerup') {
+        // A tap brings that screen to the front
+        vel = 0;
+        const facing = x => Math.cos((x.dataset.i * step + a) * Math.PI / 180);
+        const hit = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest('.gp')).filter(x => x && facing(x) > 0.1).sort((x, y) => facing(y) - facing(x))[0];
+        goal = Math.round(goal / step) * step;
+        if (hit) { let d = mod(+hit.dataset.i - mod(Math.round(-goal / step), n), n); if (d > n / 2) d -= n; goal -= d * step; }
+      } else if (Math.abs(vel) <= 0.25 || reduce) { vel = 0; goal = Math.round(goal / step) * step; }
+      wake();
+    };
+    view.addEventListener('pointerup', end); view.addEventListener('pointercancel', end);
+    paint(); fit();
+    if (document.fonts) document.fonts.ready.then(fit);
+    addEventListener('resize', fit);
+    // It spins into place the first time you reach it
+    new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { goal = 0; wake(); o.disconnect(); } }, { threshold: 0.45 }).observe(gal);
+    new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { $$('img', ring).forEach(i => { i.loading = 'eager'; }); o.disconnect(); } }, { rootMargin: '900px' }).observe(gal);
   }
-
-  /* ---------- Step inside: the doorway opens as you scroll ---------- */
-  const portal = $('#portal'), words = $$('.portal-title .pw');
-  if ($('#room')) paintSky($('#room'), h);
-  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  function portalUpdate() {
-    if (!portal || reduce) return;
-    const r = portal.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) return;
-    const q = clamp(1 - r.top / innerHeight, 0, 1);
-    words.forEach((w, i) => w.style.setProperty('--w', clamp(q * 1.8 - i * 0.18, 0, 1).toFixed(3)));
-    const p = clamp(-r.top / (r.height - innerHeight), 0, 1);
-    const e = ease(clamp((p - 0.08) / 0.78, 0, 1));
-    const narrow = innerWidth < 700;
-    const s = portal.style;
-    s.setProperty('--p', e.toFixed(4));
-    s.setProperty('--dt', ((narrow ? 56 : 58) * (1 - e)).toFixed(2));
-    s.setProperty('--db', (6 * (1 - e)).toFixed(2));
-    s.setProperty('--dx', ((narrow ? 30 : 40) * (1 - e)).toFixed(2));
-    s.setProperty('--dr', (300 * (1 - e)).toFixed(1));
-    s.setProperty('--dr2', (18 * (1 - e)).toFixed(1));
-  }
-  addEventListener('scroll', portalUpdate, { passive: true });
-  addEventListener('resize', portalUpdate);
-  portalUpdate();
-
-
-  /* ---------- Everything else: sideways cards ---------- */
-  const more = $('.more'), feats = $('.more .feats');
-  const sideways = matchMedia('(min-width: 981px) and (min-height: 680px)');
-  function moreUpdate() {
-    if (!more || reduce) return;
-    if (!sideways.matches) { feats.style.setProperty('--hx', '0px'); return; }
-    const r = more.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) return;
-    const p = clamp(-r.top / (r.height - innerHeight), 0, 1);
-    const travel = Math.max(0, feats.scrollWidth - feats.parentElement.clientWidth);
-    feats.style.setProperty('--hx', (-travel * ease(p)).toFixed(1) + 'px');
-  }
-  addEventListener('scroll', moreUpdate, { passive: true });
-  addEventListener('resize', moreUpdate);
-  moreUpdate();
-
 
   /* ---------- Small things, for people who look closely ---------- */
   const egg = $('#egg');
@@ -728,20 +719,19 @@
     typed = (typed + k).slice(-4);
     if (typed === 'home') { starShower(18); toast('<span class="av av-s">S</span><span>Welcome home. <b>Dinner is at 7.</b></span>'); }
   });
-  // 3. Tap the lock-screen clock five times: a whole day passes in six seconds
+  // 3. Tap the house five times: a whole day passes in six seconds
   let taps = 0, tapT = 0;
-  $('#lockTime').addEventListener('click', () => {
+  $('#house').addEventListener('click', () => {
     taps++; clearTimeout(tapT); tapT = setTimeout(() => { taps = 0; }, 1200);
     if (taps < 5 || reduce) return;
     taps = 0;
-    const t0 = performance.now(), from = nowHour();
+    const t0 = performance.now();
     toast('<span class="av av-o">O</span><span>A whole day, in <b>six seconds</b>.</span>');
     (function lapse(now) {
-      const k = Math.min((now - t0) / 6000, 1), hr = from + k * 24;
-      paintSky(lock, hr); paintSky(hero, hr);
-      const H = Math.floor(hr % 24), M = Math.floor((hr % 1) * 60);
-      $('#lockTime').textContent = `${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`;
-      if (k < 1) requestAnimationFrame(lapse); else { paintSky(lock, nowHour()); paintSky(hero, nowHour()); tick(); }
+      const k = clamp((now - t0) / 6000, 0, 1);
+      house.lapse = k < 1 ? 0.5 - Math.cos(k * Math.PI * 2) / 2 : null;
+      house.wake();
+      if (k < 1) requestAnimationFrame(lapse);
     })(t0);
   });
   // 4. Leave the tab and it asks you to come back
@@ -757,7 +747,7 @@
   if (fc) { bed(); setInterval(bed, 30000); }
   // 6. A note for the people who open the console
   console.log('%c\u2302 OneHome', 'font:700 28px Poppins,sans-serif;color:#3B7BF6');
-  console.log('%cBuilt for every family under one roof. Curious? Try the Konami code, type "home", or tap the lock-screen clock five times.', 'font:14px Poppins,sans-serif;color:#4A5063');
+  console.log('%cBuilt for every family under one roof. Curious? Try the Konami code, type "home", or tap the house five times.', 'font:14px Poppins,sans-serif;color:#4A5063');
 
 
   /* ---------- High-end motion ---------- */
@@ -790,27 +780,25 @@
     addEventListener('pointerdown', () => { running = false; });
   }
 
-  // Depth in the hero, pictures drifting inside frames
+  // Pictures drift inside frames
   const wallImg = $('.wall-frame img');
   function depth() {
-    if (reduce) return;
-    const r = heroEl.getBoundingClientRect();
-    const hp = clamp(-r.top / innerHeight, 0, 1);
-    heroEl.style.setProperty('--hp', root.classList.contains('no-lock') || innerWidth <= 980 ? hp.toFixed(3) : clamp((scrollY / innerHeight - 1) * 1, 0, 1).toFixed(3));
-    if (wallImg) { const w = wallImg.parentElement.getBoundingClientRect(); if (w.bottom > 0 && w.top < innerHeight) wallImg.style.setProperty('--ip', (((w.top + w.height / 2) - innerHeight / 2) * -0.06).toFixed(1) + 'px'); }
+    if (reduce || !wallImg) return;
+    const w = wallImg.parentElement.getBoundingClientRect();
+    if (w.bottom > 0 && w.top < innerHeight) wallImg.style.setProperty('--ip', (((w.top + w.height / 2) - innerHeight / 2) * -0.06).toFixed(1) + 'px');
   }
   addEventListener('scroll', depth, { passive: true }); depth();
 
   // A curtain between sections when you jump from the menu
   const wipe = $('#wipe'), wipeLabel = $('#wipeLabel');
-  if (!reduce) $$('#navLinks a, .soon-pill, .cta a[href^="#"], .hero-cta a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+  if (!reduce) $$('#navLinks a, .cta a[href^="#"], .hero-cta a[href^="#"]').forEach(a => a.addEventListener('click', e => {
     const id = a.getAttribute('href'); const t = id && id.startsWith('#') && $(id);
     if (!t) return;
     e.preventDefault();
     wipeLabel.textContent = a.textContent.trim();
     wipe.classList.remove('out'); wipe.classList.add('in');
     setTimeout(() => {
-      const y = t.getBoundingClientRect().top + scrollY - (id === '#day' ? 0 : 70);
+      const y = t.getBoundingClientRect().top + scrollY - (id === '#day' || id === '#gallery' ? 0 : 70);
       window.scrollTo({ top: y, behavior: 'instant' });
       history.replaceState(null, '', id);
       setTimeout(() => { wipe.classList.add('out'); wipe.classList.remove('in'); }, 260);

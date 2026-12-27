@@ -4,6 +4,7 @@ The marketing site for OneHome. Plain HTML, CSS and JavaScript with no build ste
 
 - `index.html`, `styles.css`, `app.js`: the page
 - `assets/`: screens, film, fonts, icons
+- `assets/hero/`: the house (13 angles, by day and by night) and the objects that fly past, rendered by `scripts/render-website-hero.py`
 - `vercel.json`: caching, security headers and short links (`/app`, `/android`, `/privacy`, `/terms`)
 
 Preview locally: `python3 -m http.server -d website 8080`.
