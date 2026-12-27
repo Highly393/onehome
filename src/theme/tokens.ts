@@ -107,16 +107,22 @@ export const colors: Record<ColorScheme, ThemeColors> = {
 export const spacing = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, huge: 48 } as const;
 export const radius = { sm: 9, md: 13, lg: 20, xl: 28, pill: 999 } as const;
 
-/** Poppins type scale: friendly, round and a little bold. */
+/**
+ * Poppins type scale. Reading sizes are 24, 16 and 13, with one oversized number (72)
+ * for the thing a screen says first. Weight, not another size, separates a heading from
+ * body. Line heights sit on a 4-point grid.
+ */
 export const typography = {
+  /** The one number a screen leads with (Doto). */
+  lead: { fontSize: 72, lineHeight: 72, fontWeight: '700', letterSpacing: -2, fontFamily: 'Doto_900Black' },
   /** Dot-matrix headline (Doto). */
   display: { fontSize: 36, lineHeight: 40, fontWeight: '700', letterSpacing: 0, fontFamily: 'Doto_900Black' },
-  title: { fontSize: 21, lineHeight: 28, fontWeight: '700', letterSpacing: -0.2 },
-  heading: { fontSize: 16, lineHeight: 22, fontWeight: '600', letterSpacing: -0.1 },
-  body: { fontSize: 15, lineHeight: 21, fontWeight: '400', letterSpacing: 0 },
-  bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: '600', letterSpacing: 0 },
-  caption: { fontSize: 12.5, lineHeight: 18, fontWeight: '400', letterSpacing: 0 },
-  overline: { fontSize: 11, lineHeight: 15, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' },
+  title: { fontSize: 24, lineHeight: 32, fontWeight: '700', letterSpacing: -0.2 },
+  heading: { fontSize: 16, lineHeight: 24, fontWeight: '600', letterSpacing: -0.1 },
+  body: { fontSize: 16, lineHeight: 24, fontWeight: '400', letterSpacing: 0 },
+  bodyStrong: { fontSize: 16, lineHeight: 24, fontWeight: '600', letterSpacing: 0 },
+  caption: { fontSize: 13, lineHeight: 20, fontWeight: '400', letterSpacing: 0 },
+  overline: { fontSize: 11, lineHeight: 16, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' },
 } as const;
 
 /** Flat pastel floods with white type. One per area of the app. */

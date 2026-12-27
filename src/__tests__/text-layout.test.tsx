@@ -28,7 +28,7 @@ describe('text is never cut off', () => {
       </>,
     );
     expect(styleOf('chosen').lineHeight).toBe(44);
-    expect(styleOf('plain').lineHeight).toBe(21);
+    expect(styleOf('plain').lineHeight).toBe(24);
   });
 
   it('fits the initial in a large avatar', async () => {
