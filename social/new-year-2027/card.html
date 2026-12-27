@@ -1,0 +1,36 @@
+<!doctype html><meta charset=utf8>
+<style>
+@font-face{font-family:P;font-weight:500;src:url(poppins-latin-500-normal.woff2)}
+@font-face{font-family:P;font-weight:600;src:url(poppins-latin-600-normal.woff2)}
+*{margin:0}body{background:#0E1430;font-family:P;color:#fff;position:relative;overflow:hidden}
+canvas{position:absolute;inset:0}
+.t{position:absolute;left:0;right:0;text-align:center}
+h1{font-weight:600;letter-spacing:-.025em;line-height:1.1}
+p{font-weight:500;color:#C6D3EE;margin-top:14px}
+img{position:absolute;left:50%;transform:translateX(-50%)}
+</style><canvas id=c></canvas><div class=t><h1>Happy New Year</h1><p>From our home to yours</p></div><img src=logo.png>
+<script>
+// One dot grid, like the app's Home card. Fireworks and 2027 are dots switched on.
+// Each firework is a family member's avatar colour from the app.
+const story=location.hash=='#story',W=1080,H=story?1920:1350,G=18,X=W/G,Y=Math.ceil(H/G);
+document.body.style.cssText=`width:${W}px;height:${H}px`;
+const c=document.getElementById('c');c.width=W;c.height=H;const x=c.getContext('2d');
+const F={2:['01110','10001','00001','00010','00100','01000','11111'],0:['01110','10001','10001','10001','10001','10001','01110'],7:['11111','00001','00010','00010','00100','00100','00100']};
+const g=[...Array(Y)].map(()=>Array(X).fill(null));
+const lit=(i,j,col,a,r)=>{if(g[j]&&i>=0&&i<X&&(!g[j][i]||g[j][i].a<a))g[j][i]={col,a,r}};
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function burst(cx,cy,R,n,col){for(let k=0;k<n;k++){const t=k/n*2*Math.PI+.13;
+ for(let r=R*.22;r<=R;r+=.5){const f=r/R,i=Math.round(cx+Math.cos(t)*r),j=Math.round(cy+Math.sin(t)*r+f*f*R*.1);
+  lit(i,j,f>.86?'#FFFFFF':col,.25+.75*f,3+3.6*f)}}}
+const B=story?[[14,21,11,14,'#F59E0B'],[46,19,12,16,'#8FC0FF'],[5,55,5.5,10,'#8B5CF6'],[53,47,5.5,10,'#10B981']]
+ :[[12,14,10,14,'#F59E0B'],[46,13,10.5,16,'#8FC0FF'],[29,23,5.5,10,'#8B5CF6'],[54,28,4.5,8,'#10B981']];
+B.forEach(b=>burst(...b));
+function word(s,row,k){const w=s.length*5*k+(s.length-1)*k,x0=Math.round((X-w)/2);
+ // keep a clear margin around the digits
+ for(let j=row-2;j<row+7*k+2;j++)for(let i=x0-2;i<x0+w+2;i++)if(g[j])g[j][i]=null;
+ [...s].forEach((ch,n)=>F[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b=='1')for(let a=0;a<k;a++)for(let d=0;d<k;d++)lit(x0+n*6*k+i*k+a,row+j*k+d,'#FFFFFF',2,7.6)})))}
+if(story){word('20',32,3);word('27',56,3)}else word('2027',33,2);
+for(let j=0;j<Y;j++)for(let i=0;i<X;i++){const o=g[j][i];x.globalAlpha=o?Math.min(1,o.a):.13;x.fillStyle=o?o.col:'#8FA6DC';x.beginPath();x.arc(i*G+9,j*G+9,o?o.r:2,0,7);x.fill()}
+const T=document.querySelector('.t'),h=document.querySelector('h1'),p=document.querySelector('p'),L=document.querySelector('img');
+T.style.top=(story?1425:905)+'px';h.style.fontSize=(story?96:92)+'px';p.style.fontSize='42px';L.style.width='150px';L.style.top=(story?1640:1160)+'px';
+</script>
