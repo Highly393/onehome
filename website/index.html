@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>OneHome: one app for the whole family</title>
 <meta name="description" content="OneHome is a free family app: a shared calendar, chores with points and rewards, family meal votes, shopping lists, chat, a family map and memories. Private to your home.">
-<meta name="theme-color" content="#0D1330">
+<meta name="theme-color" content="#3B7BF6">
 <link rel="canonical" href="https://onehome-website.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="OneHome: one app for the whole family">
 <meta property="og:description" content="Calendar, chores, meals, chat and memories for everyone under your roof. Private by design, free to use.">
-<meta property="og:image" content="https://onehome-website.vercel.app/assets/og.png">
+<meta property="og:image" content="https://onehome-website.vercel.app/assets/og-home.jpg">
 <meta property="og:url" content="https://onehome-website.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/assets/icon-180.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="preload" href="/assets/fonts/doto-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/hero/day-06.webp" as="image" type="image/webp">
 <link rel="preload" href="/assets/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <script>document.documentElement.classList.add('js')</script>
@@ -40,31 +41,13 @@
 <div class="egg" id="egg" role="status" aria-live="polite"></div>
 <div class="wipe" id="wipe" aria-hidden="true"><img src="/assets/mark-white.png" alt="" width="120" height="99"><span id="wipeLabel"></span></div>
 
-<!-- Lock screen: the first thing you see, like the app -->
-<div class="lock" id="lock" aria-label="Welcome">
-  <canvas class="stars" aria-hidden="true"></canvas>
-  <div class="lock-inner">
-    <p class="lock-time" id="lockTime" aria-hidden="true">--:--</p>
-    <p class="lock-date" id="lockDate"></p>
-    <div class="orb" aria-hidden="true">
-      <span class="orb-ring"></span>
-      <img src="/assets/mark-white.png" alt="" width="120" height="99">
-    </div>
-    <p class="lock-greet" id="lockGreet">Welcome home</p>
-  </div>
-  <button class="lock-open" id="lockOpen" type="button">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>Scroll up to open</span>
-    <i class="lock-bar" aria-hidden="true"></i>
-  </button>
-</div>
-
-<header class="nav" id="nav">
+<header class="nav show" id="nav">
   <a class="brand" href="#top" aria-label="OneHome home">
     <img src="/assets/mark-ink.webp" alt="" width="30" height="25">
     <span>One<b>Home</b></span>
   </a>
   <nav aria-label="Main" id="navLinks"><span class="nav-ink" aria-hidden="true"></span>
+    <a href="#gallery">Gallery</a>
     <a href="#day">Features</a>
     <a href="#devices">Devices</a>
     <a href="#hub">Wall screen</a>
@@ -77,52 +60,52 @@
 
 <main id="main">
 
-<!-- Opening: the hero waits underneath while the lock screen lifts away -->
-<div class="opening" id="top">
-  <section class="hero sky" id="hero">
+<!-- Opening: HOME, with a real house for its O. Scrolling takes it from day to night -->
+<section class="hero" id="top" aria-labelledby="heroTitle">
+  <div class="hero-pin" id="heroPin">
     <canvas class="stars" aria-hidden="true"></canvas>
-    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="swells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="hero-grid">
-      <div class="hero-copy">
-        <a class="soon-pill" href="#soon"><i aria-hidden="true"></i>Android app coming soon</a>
-        <h1 class="dot hero-title"><span class="ln"><span>One family.</span></span><span class="ln"><span>One home.</span></span></h1>
-        <p class="lede">Calendar, chores, meals, chat and memories for everyone under your roof. Private by design, and free.</p>
-        <div class="cta">
-          <a class="btn btn-ink" href="https://onehome-family.vercel.app" rel="noopener">Open the web app</a>
-          <a class="btn btn-ghost" href="#get">Ways to get it</a>
+    <div class="hero-stage" aria-hidden="true">
+      <div class="hero-far"><img src="/assets/hero/star.webp" alt="" width="400" height="400" style="--x:7;--y:15;--w:5;--k:.5;--r:-14"><img src="/assets/hero/letter.webp" alt="" width="400" height="400" style="--x:72;--y:9;--w:7;--k:.7;--r:8"><img src="/assets/hero/key.webp" alt="" width="400" height="400" style="--x:90;--y:55;--w:6;--k:.6;--r:20"></div>
+      <div class="hero-word"><span class="hw">H</span><span class="hw-o"></span><span class="hw">M</span><span class="hw">E</span></div>
+      <div class="hero-word lit"><span class="hw">H</span><span class="hw-o"></span><span class="hw">M</span><span class="hw">E</span></div>
+      <div class="hero-word top"><span class="hw">H</span><span class="hw-o"><i class="house-glow"></i><canvas class="house" id="house" width="680" height="788"></canvas></span><span class="hw">M</span><span class="hw">E</span></div>
+      <div class="hero-near"><img src="/assets/hero/ball.webp" alt="" width="400" height="400" style="--x:-3;--y:62;--w:17;--k:1.7;--r:40;--b:3"><img src="/assets/hero/apple.webp" alt="" width="400" height="400" style="--x:56;--y:70;--w:9;--k:1.25;--r:-24;--b:0"><img src="/assets/hero/crayon.webp" alt="" width="400" height="400" style="--x:88;--y:-6;--w:15;--k:2.1;--r:-50;--b:5"><img src="/assets/hero/star.webp" alt="" width="400" height="400" style="--x:74;--y:112;--w:20;--k:2.6;--r:70;--b:7"><img src="/assets/hero/letter.webp" alt="" width="400" height="400" style="--x:12;--y:122;--w:16;--k:2.3;--r:-60;--b:5"></div>
+    </div>
+    <div class="hero-foot">
+      <div class="hero-says">
+        <div class="hero-say day-say">
+          <h1 id="heroTitle">One family. One home.</h1>
+          <p>Calendar, chores, meals, chat and memories for everyone under your roof. Private by design, and free.</p>
         </div>
-        <p class="hero-note" id="heroNote">This page follows your sky.</p>
+        <div class="hero-say night-say">
+          <p class="hero-say-t">Lights on. Everyone's in.</p>
+          <p>Dinner is voted, chores are done and tomorrow is already on the calendar.</p>
+        </div>
       </div>
-      <div class="hero-phone">
-        <figure class="phone">
-          <img id="heroScreen" src="/assets/screens/home.webp" alt="OneHome home screen: a greeting, the family card with tasks and shopping counts, the next appointment and the meal planner." width="540" height="1169" fetchpriority="high">
-        </figure>
-        <div class="shadow3d" aria-hidden="true"></div>
-        <div class="float f1" aria-hidden="true"><span class="av av-l">L</span><div><b>Layla</b><small>finished Tidy your room</small></div><em>+20 ★</em></div>
-        <div class="float f2" aria-hidden="true"><span class="av av-o">O</span><div><b>Omar</b><small>voted yes to biryani</small></div></div>
+      <div class="cta">
+        <a class="btn btn-light" href="https://onehome-family.vercel.app" rel="noopener">Open the web app</a>
+        <a class="btn btn-ghost-dark" href="#get">Ways to get it</a>
       </div>
     </div>
-  </section>
-</div>
+  </div>
+</section>
 
-<!-- Step inside: a doorway that opens into the film -->
-<section class="portal" id="portal" aria-labelledby="portalTitle">
-  <div class="portal-pin">
-    <p class="portal-kicker">Your family, in one place</p>
-    <h2 id="portalTitle" class="portal-title dot"><span class="pw">Step</span> <span class="pw">inside</span><br><span class="pw">your</span> <span class="pw">home.</span></h2>
-    <div class="portal-door" id="portalDoor">
-      <div class="room sky" id="room">
-        <canvas class="stars" aria-hidden="true"></canvas>
-        <figure class="fl fl1" style="--sp:1.3;--rz:-8deg"><img src="/assets/screens/calendar.webp" alt="" width="540" height="1169" loading="lazy"></figure>
-        <figure class="fl fl2" style="--sp:.8;--rz:5deg"><img src="/assets/screens/tasks.webp" alt="" width="540" height="1169" loading="lazy"></figure>
-        <figure class="fl fl3" style="--sp:1;--rz:0deg"><img src="/assets/screens/home.webp" alt="" width="540" height="1169" loading="lazy"></figure>
-        <figure class="fl fl4" style="--sp:.9;--rz:-4deg"><img src="/assets/screens/votes.webp" alt="" width="540" height="1169" loading="lazy"></figure>
-        <figure class="fl fl5" style="--sp:1.4;--rz:7deg"><img src="/assets/screens/memories.webp" alt="" width="540" height="1169" loading="lazy"></figure>
-        <p class="room-line">Calendar, chores, dinner, lists and memories. <b>One place for everyone.</b></p>
-      </div>
-      <p class="portal-cue">Keep scrolling<span aria-hidden="true">↓</span></p>
+<!-- 3D gallery: a ring of screens you can spin -->
+<section class="gal" id="gallery" aria-labelledby="galTitle">
+  <div class="gal-head wrap">
+    <h2 id="galTitle" class="dot">Take a look around.</h2>
+    <p>Drag the ring to spin through the app.</p>
+  </div>
+  <div class="gal-view" id="galView" tabindex="0" role="group" aria-roledescription="carousel" aria-label="App screens. Use the left and right arrow keys to turn.">
+    <div class="gal-scene">
+      <p class="gal-word" id="galWord" aria-hidden="true"><span>TODAY</span></p>
+      <div class="gal-ring" id="galRing"></div>
     </div>
+  </div>
+  <div class="gal-foot wrap">
+    <button type="button" class="gal-btn" id="galPrev" aria-label="Previous screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="gal-cap" aria-live="polite"><h3 id="galName">Today</h3><p id="galText">Who's doing what, what's next and whether to take an umbrella.</p></div>
+    <button type="button" class="gal-btn" id="galNext" aria-label="Next screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
 </section>
 
@@ -327,26 +310,18 @@
   </div>
 </section>
 
-<!-- Everything else -->
-<section class="more" aria-labelledby="moreTitle">
-  <div class="wrap more-grid">
-    <div class="more-shots" aria-hidden="true">
-      <figure class="phone phone-tilt-l"><img src="/assets/screens/chat.webp" alt="" loading="lazy" width="540" height="1169"></figure>
-      <figure class="phone phone-tilt-r"><img src="/assets/screens/ai.webp" alt="" loading="lazy" width="540" height="1169"></figure>
-    </div>
-    <div>
-      <h2 id="moreTitle" class="dot">And the rest of home life.</h2>
-      <dl class="feats">
-        <div><dt>Family chat</dt><dd>A group chat and one-to-one chats with photos, voice notes, documents, replies and read ticks.</dd></div>
-        <div><dt>OneHome AI</dt><dd>Ask what's on this week, add milk to the list or set a reminder by typing or talking. It works on the phone and nothing is sent to an AI company.</dd></div>
-        <div><dt>Family library</dt><dd>Wi-Fi passwords, contacts, notes, photos and PDFs in one place. Mark something adults only and the kids won't see it.</dd></div>
-        <div><dt>Reminders and announcements</dt><dd>Personal or for the whole house, with a flag for the ones that matter.</dd></div>
-        <div><dt>Weather and news</dt><dd>A forecast with family tips like umbrellas and sunscreen, and headlines from the sources you pick. News is hidden for children.</dd></div>
-        <div><dt>A role for everyone</dt><dd>Owner, adult, teen, child or helper. Each sees what fits, enforced by the database, not just the screen.</dd></div>
-        <div><dt>Works offline</dt><dd>Opens instantly and keeps working without signal. Changes sync when you're back.</dd></div>
-        <div><dt>Sign in your way</dt><dd>Email, Google or Apple. Invite the family with a code or a link.</dd></div>
-      </dl>
-    </div>
+<!-- Everything else, as blocks of colour -->
+<section class="blocks" aria-labelledby="moreTitle">
+  <div class="wrap"><h2 id="moreTitle" class="dot">And the rest of home life.</h2></div>
+  <div class="blocks-grid">
+    <article class="bk bk-chat bk-big"><div><h3>Family chat</h3><p>A group chat and one-to-one chats with photos, voice notes, documents, replies and read ticks.</p></div><figure class="phone" aria-hidden="true"><img src="/assets/screens/chat.webp" alt="" loading="lazy" width="540" height="1169"></figure></article>
+    <article class="bk bk-lib"><h3>Family library</h3><p>Wi-Fi passwords, contacts, notes, photos and PDFs in one place. Mark something adults only and the kids won't see it.</p><img class="bk-obj" src="/assets/hero/key.webp" alt="" loading="lazy" width="400" height="400"></article>
+    <article class="bk bk-rem"><h3>Reminders</h3><p>Reminders and announcements, personal or for the whole house, with a flag for the ones that matter.</p><b class="bk-time dot" aria-hidden="true">16:00</b></article>
+    <article class="bk bk-wx"><h3>Weather and news</h3><p>A forecast with family tips like umbrellas and sunscreen, and headlines from the sources you pick. News is hidden for children.</p><i class="bk-sun" aria-hidden="true"></i></article>
+    <article class="bk bk-role"><h3>A role for everyone</h3><p>Owner, adult, teen, child or helper. Each sees what fits, enforced by the database, not just the screen.</p><div class="bk-avs" aria-hidden="true"><i>S</i><i>O</i><i>L</i><i>A</i></div></article>
+    <article class="bk bk-ai bk-big"><div><h3>OneHome AI</h3><p>Ask what's on this week, add milk to the list or set a reminder by typing or talking. It works on the phone and nothing is sent to an AI company.</p></div><figure class="phone" aria-hidden="true"><img src="/assets/screens/ai.webp" alt="" loading="lazy" width="540" height="1169"></figure></article>
+    <article class="bk bk-off"><h3>Works offline</h3><p>Opens instantly and keeps working without signal. Changes sync when you're back.</p></article>
+    <article class="bk bk-sign"><h3>Easy to join</h3><p>Sign in with your email. Invite the family with a code or a link.</p><img class="bk-obj" src="/assets/hero/letter.webp" alt="" loading="lazy" width="400" height="400"></article>
   </div>
 </section>
 
@@ -437,24 +412,24 @@
     <div class="logo3d" id="logo3d" aria-hidden="true"><div class="logo3d-in" id="logo3dIn"></div><div class="logo3d-shadow"></div></div>
     <h2 id="getTitle" class="dot">Bring everyone home.</h2>
     <p class="sub">Free. One person sets up the home and invites the rest with a link or a code.</p>
-    <div class="get-grid">
-      <article class="get-item get-web" data-tilt>
+  </div>
+  <div class="get-grid">
+      <article class="get-item get-web">
         <h3>In your browser</h3>
         <p>Works on any computer, tablet or phone. On iPhone, tap Share then Add to Home Screen to keep it like an app.</p>
         <a class="btn btn-ink" href="https://onehome-family.vercel.app" rel="noopener">Open the web app</a>
         <img class="qr" src="/assets/qr-web.svg" alt="QR code for the OneHome web app" width="120" height="120" loading="lazy">
       </article>
-      <article class="get-item get-android" data-tilt>
+      <article class="get-item get-android">
         <h3>On Android</h3>
         <p>The Android app is almost ready to download from this page. Until then, open the web app in Chrome and tap Install app to put it on your home screen.</p>
         <span class="btn btn-ink is-soon" aria-disabled="true">Android download coming soon</span>
       </article>
-      <article class="get-item get-ios" data-tilt>
+      <article class="get-item get-ios">
         <h3>On iPhone</h3>
         <p>The App Store version is on its way. Until then, the web app has everything the family needs.</p>
         <a class="btn btn-ghost" href="https://onehome-family.vercel.app" rel="noopener">Use the web app on iPhone</a>
       </article>
-    </div>
   </div>
 </section>
 
