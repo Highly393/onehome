@@ -4,6 +4,7 @@ The marketing site for OneHome. Plain HTML, CSS and JavaScript with no build ste
 
 - `index.html`, `styles.css`, `app.js`: the page
 - `assets/`: screens, film, fonts, icons
+- `assets/pixel/`: sprites from the "Mom?" pixel art film (family, cat, sock)
 - `assets/hero/`: the house (13 angles, by day and by night) and the objects that fly past, rendered by `scripts/render-website-hero.py`
 - `vercel.json`: caching, security headers and short links (`/app`, `/android`, `/privacy`, `/terms`)
 

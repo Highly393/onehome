@@ -112,18 +112,21 @@
 <!-- Film -->
 <section class="film" id="film" aria-labelledby="filmTitle">
   <div class="wrap">
-    <h2 id="filmTitle" class="dot">Thirty seconds of family life.</h2>
-    <p class="sub">The OneHome film. Sound on.</p>
-    <div class="film-frame" id="filmFrame">
-      <video id="filmVideo" preload="none" playsinline poster="/assets/film/poster.webp" width="1600" height="900">
-        <source src="/assets/film/onehome-film-wide.mp4" type="video/mp4">
-      </video>
-      <button class="film-play" id="filmPlay" type="button" aria-label="Play the OneHome film">
-        <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
-        <span>Play film</span>
-      </button>
+    <h2 id="filmTitle" class="dot">Mom? <br>A OneHome story.</h2>
+    <p class="sub">A pixel art short about the person who remembers everything. Sound on.</p>
+    <img class="px px-family" src="/assets/pixel/family.png" alt="" width="392" height="225" loading="lazy">
+    <div class="film-stage">
+      <div class="film-frame" id="filmFrame">
+        <video id="filmVideo" preload="none" playsinline poster="/assets/film/mom-poster.webp" width="1440" height="810">
+          <source src="/assets/film/mom-wide.mp4" type="video/mp4">
+        </video>
+        <button class="film-play" id="filmPlay" type="button" aria-label="Play the film Mom?">
+          <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+          <span>Play film</span>
+        </button>
+      </div>
     </div>
-    <p class="film-ratio" aria-hidden="true"><span id="filmRatio">2.39 : 1</span><span>OneHome · 0:30</span></p>
+    <p class="film-ratio"><span>Can you find every hidden sock?</span><span>1:23 · Voices: elevenlabs.io</span></p>
   </div>
 </section>
 
@@ -217,6 +220,7 @@
 
 <!-- Every screen -->
 <section class="devices" id="devices" aria-labelledby="devTitle">
+  <button type="button" class="hsock hsock-1" aria-label="A hidden sock"><img class="px" src="/assets/pixel/sock.png" alt="" width="29" height="36"></button>
   <div class="wrap">
     <p class="eyebrow" data-reveal>Phone, tablet, computer</p>
     <h2 id="devTitle" class="dot">One home. Every screen.</h2>
@@ -255,6 +259,7 @@
 
 <!-- Family Hub: the web-only purpose -->
 <section class="wall" id="hub" aria-labelledby="hubTitle">
+  <button type="button" class="hsock hsock-2" aria-label="A hidden sock"><img class="px" src="/assets/pixel/sock.png" alt="" width="29" height="36"></button>
   <div class="wrap">
     <p class="eyebrow">Only on the big screen</p>
     <h2 id="hubTitle" class="dot">The wall screen for your home.</h2>
@@ -272,6 +277,7 @@
 
 <!-- Weather playground -->
 <section class="weather" id="weather" aria-labelledby="wxTitle">
+  <button type="button" class="hsock hsock-3" aria-label="A hidden sock"><img class="px" src="/assets/pixel/sock.png" alt="" width="29" height="36"></button>
   <div class="wrap wx-grid">
     <div class="wx-copy">
       <h2 id="wxTitle" class="dot">It dresses for the weather.</h2>
@@ -312,6 +318,7 @@
 
 <!-- Everything else, as blocks of colour -->
 <section class="blocks" aria-labelledby="moreTitle">
+  <button type="button" class="hsock hsock-4" aria-label="A hidden sock"><img class="px" src="/assets/pixel/sock.png" alt="" width="29" height="36"></button>
   <div class="wrap"><h2 id="moreTitle" class="dot">And the rest of home life.</h2></div>
   <div class="blocks-grid">
     <article class="bk bk-chat bk-big"><div><h3>Family chat</h3><p>A group chat and one-to-one chats with photos, voice notes, documents, replies and read ticks.</p></div><figure class="phone" aria-hidden="true"><img src="/assets/screens/chat.webp" alt="" loading="lazy" width="540" height="1169"></figure></article>
@@ -451,7 +458,9 @@
 </main>
 
 <footer class="foot">
+  <button type="button" class="hsock hsock-5" aria-label="A hidden sock"><img class="px" src="/assets/pixel/sock.png" alt="" width="29" height="36"></button>
   <div class="wrap foot-grid">
+    <img class="px foot-cat" src="/assets/pixel/cat.png" alt="" width="59" height="83" loading="lazy">
     <div class="foot-brand">
       <img src="/assets/word-ink.webp" alt="OneHome" width="160" height="28">
       <p>Your whole family, one home.</p>
