@@ -1,4 +1,4 @@
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { router, useFocusEffect, useScrollToTop, type Href } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
@@ -30,6 +30,7 @@ import { countdown, dayNote, daysUntil, greetingFor, type SkyPhase } from '@/fea
 import { HomeHero, useHeroHeight } from '@/features/home/home-hero';
 import { heroIsDark } from '@/features/home/lead';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
+import { useTabBarSpace } from '@/features/navigation/tab-bar-space';
 import { useNews } from '@/features/news/api';
 import { NewsRow } from '@/features/news/news-row';
 import { useSkyEffect } from '@/features/weather/use-sky-effect';
@@ -64,6 +65,7 @@ function useNow(everyMs = 30_000) {
 export default function Home() {
   const { colors, spacing, radius, scheme, phase } = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useTabBarSpace();
   const { profile } = useAuth();
   const userId = useUserId();
   const household = useCurrentHousehold();
@@ -131,6 +133,7 @@ export default function Home() {
   const heroDark = heroIsDark(phase, effect);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollViewOffset(scrollRef);
+  useScrollToTop(scrollRef);
   const barAt = heroHeight - insets.top - 44;
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(offset.value, [barAt - 40, barAt], [0, 1], 'clamp') }));
   const [pastHero, setPastHero] = useState(false);
@@ -157,7 +160,7 @@ export default function Home() {
         ref={scrollRef}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingBottom: spacing.huge + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: spacing.huge + barSpace }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={heroDark ? '#FFFFFF' : '#0A1222'} progressViewOffset={insets.top} />}>
         <HomeHero
           offset={offset}

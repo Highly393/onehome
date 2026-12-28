@@ -15,10 +15,20 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     default: { View, Text, ScrollView, createAnimatedComponent: (c) => c },
-    useSharedValue: (v) => ({ value: v }),
+    useSharedValue: (v) => {
+      const box = { value: v, get: () => box.value, set: (next) => void (box.value = typeof next === 'function' ? next(box.value) : next) };
+      return require('react').useState(box)[0];
+    },
     useAnimatedStyle: (fn) => fn(),
     withRepeat: (v) => v,
-    withTiming: (v) => v,
+    withTiming: (v, _config, done) => {
+      done?.(true);
+      return v;
+    },
+    withSpring: (v) => v,
+    withDelay: (_ms, v) => v,
+    useAnimatedReaction: () => undefined,
+    isSharedValue: (v) => typeof v?.get === 'function',
     FadeIn: builder(),
     FadeInDown: builder(),
     FadeInUp: builder(),

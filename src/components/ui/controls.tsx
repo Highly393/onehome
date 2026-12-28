@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 
-import { EASE_OUT, EASE_POP } from '@/theme/motion';
+import { EASE_POP } from '@/theme/motion';
 import { motion } from '@/theme/tokens';
 
 import { useTheme } from '@/theme/theme-provider';
@@ -17,6 +17,14 @@ const tick = () => {
   haptics.select();
 };
 
+/** The highlight's front edge races ahead; the back edge catches up and settles. */
+const LEAD = { duration: 170 } as const;
+const CATCH_UP = { damping: 15, stiffness: 260, mass: 0.7 } as const;
+
+/**
+ * A glass track with a highlight that stretches to the option you tap, then snaps into
+ * place. Each end of the highlight moves on its own, which is what makes it stretch.
+ */
 export function Segmented<T extends string>({
   options,
   value,
@@ -27,33 +35,66 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   const { colors, scheme } = useTheme();
+  const reduced = useReducedMotion();
+  const dark = scheme === 'dark';
   const [width, setWidth] = useState(0);
   const index = Math.max(0, options.findIndex((o) => o.value === value));
-  const segment = width ? (width - 4) / options.length : 0;
+  const segment = width ? (width - PAD * 2) / options.length : 0;
+  const left = useSharedValue(0);
+  const right = useSharedValue(0);
+  const placed = useRef<{ index: number; segment: number } | null>(null);
+
+  useEffect(() => {
+    if (!segment) return;
+    const from = placed.current;
+    placed.current = { index, segment };
+    const l = PAD + index * segment;
+    const r = l + segment;
+    // Appearing, turning the phone and Reduce Motion all place it without a stretch.
+    if (!from || from.segment !== segment || reduced) {
+      left.set(l);
+      right.set(r);
+    } else if (index > from.index) {
+      right.set(withTiming(r, LEAD));
+      left.set(withDelay(70, withSpring(l, CATCH_UP)));
+    } else if (index < from.index) {
+      left.set(withTiming(l, LEAD));
+      right.set(withDelay(70, withSpring(r, CATCH_UP)));
+    }
+  }, [index, segment, reduced, left, right]);
+
+  // Pulled long, it also gets a touch thinner, as if it were made of something.
+  const thumb = useAnimatedStyle(() => {
+    const w = Math.max(0, right.get() - left.get());
+    const stretch = segment ? Math.max(0, Math.min(1, w / segment - 1)) : 0;
+    return { width: w, transform: [{ translateX: left.get() }, { scaleY: 1 - stretch * 0.1 }] };
+  });
+
   return (
     <View
+      testID="segmented"
       accessibilityRole="tablist"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={[styles.segment, { backgroundColor: colors.surfaceAlt, borderRadius: 11, borderCurve: 'continuous' }]}>
+      style={[
+        styles.segment,
+        {
+          backgroundColor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(40,24,70,0.08)',
+          boxShadow: dark ? 'inset 0 1px 2px rgba(0,0,0,0.4), inset 0 -1px 0 rgba(255,255,255,0.08)' : 'inset 0 1px 2px rgba(40,24,70,0.1), inset 0 -1px 0 rgba(255,255,255,0.7)',
+        },
+      ]}>
       {segment ? (
-        // The thumb slides between segments like UISegmentedControl's.
         <Animated.View
           pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 2,
-            bottom: 2,
-            left: 2,
-            width: segment,
-            borderRadius: 9,
-            borderCurve: 'continuous',
-            backgroundColor: scheme === 'dark' ? '#636366' : '#FFFFFF',
-            boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 1px 1px rgba(0,0,0,0.04)',
-            transform: [{ translateX: index * segment }],
-            transitionProperty: 'transform',
-            transitionDuration: 220,
-            transitionTimingFunction: EASE_OUT,
-          }}
+          style={[
+            styles.segmentThumb,
+            {
+              backgroundColor: dark ? 'rgba(255,255,255,0.24)' : '#FFFFFF',
+              boxShadow: dark
+                ? 'inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 8px rgba(0,0,0,0.3)'
+                : 'inset 0 -1px 1px rgba(40,24,70,0.06), 0 3px 8px rgba(40,24,70,0.16)',
+            },
+            thumb,
+          ]}
         />
       ) : null}
       {options.map((o) => {
@@ -63,12 +104,13 @@ export function Segmented<T extends string>({
             key={o.value}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
+            aria-selected={active}
             onPress={() => {
               if (!active) tick();
               onChange(o.value);
             }}
             style={styles.segmentItem}>
-            <Text variant="caption" style={{ fontWeight: active ? '600' : '500', color: colors.text }}>
+            <Text variant="caption" numberOfLines={1} style={{ fontWeight: active ? '600' : '500', color: colors.text }}>
               {o.label}
             </Text>
           </Pressable>
@@ -280,9 +322,12 @@ export function Divider({ inset = 0 }: { inset?: number }) {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: inset }} />;
 }
 
+const PAD = 3;
+
 const styles = StyleSheet.create({
-  segment: { flexDirection: 'row', padding: 2 },
-  segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 7 },
+  segment: { flexDirection: 'row', padding: PAD, borderRadius: 22 },
+  segmentThumb: { position: 'absolute', top: PAD, bottom: PAD, left: 0, borderRadius: 19 },
+  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 38, paddingHorizontal: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, paddingVertical: 7, borderWidth: StyleSheet.hairlineWidth },
   chipRow: { gap: 8, paddingRight: 8 },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

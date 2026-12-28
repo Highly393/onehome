@@ -5,7 +5,7 @@ export { PressableScale } from './pressable-scale';
 export { Checkbox, Chip, ChipRow, Divider, ListRow, SectionHeader, Segmented, SwitchRow } from './controls';
 export { DateTimeField } from './date-time-field';
 export { EmptyState, ErrorState, QueryState, Skeleton, SkeletonList } from './feedback';
-export { Glass } from './glass';
+export { Glass, hasLiquidGlass } from './glass';
 export { Icon, type IconName } from './icon';
 export { LiveDot } from './live-dot';
 export { Screen } from './screen';
