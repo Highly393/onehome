@@ -1,4 +1,4 @@
-import { Stack, useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect, useScrollToTop } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, type ReactNode } from 'react';
 import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabBarFade } from '@/components/tab-bar-fade';
 import { Blob, DotField, Icon, KineticWord, PressableScale, Reveal, Text, type IconName } from '@/components/ui';
+import { MenuButton } from '@/features/navigation/menu-button';
+import { useTabBarSpace } from '@/features/navigation/tab-bar-space';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
 import { fonts } from '@/theme/fonts';
@@ -67,6 +69,7 @@ export function TabScreen({
 }) {
   const { spacing, scheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useTabBarSpace();
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
   const size = Math.min(78, (width * 0.9) / (hero.word.length * 0.66));
@@ -75,6 +78,7 @@ export function TabScreen({
   // Depth on scroll: the big icon drifts slower than the page, the word lifts and fades.
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollViewOffset(scrollRef);
+  useScrollToTop(scrollRef);
   const iconParallax = useAnimatedStyle(() =>
     reduced ? {} : { transform: [{ translateY: interpolate(offset.value, [-200, 0, 300], [-70, 0, 110], 'clamp') }] },
   );
@@ -103,7 +107,7 @@ export function TabScreen({
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: spacing.huge + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: spacing.huge + (tabBar ? barSpace : insets.bottom) }}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -140,7 +144,7 @@ export function TabScreen({
           </Animated.View>
           <View style={styles.topRow}>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              {hero.left}
+              {hero.left ?? (tabBar ? <MenuButton /> : null)}
               {hero.sub ? (
                 <Text variant="overline" style={[{ color: '#FFFFFF' }, softInk]} numberOfLines={1}>
                   {hero.sub}

@@ -102,7 +102,7 @@ export default function CalendarScreen() {
         word: 'Calendar',
         color: pastel.lilac,
         icon: 'calendar',
-        sub: new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
+        sub: new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),
         actions: (
           <>
             <HeroPill label="Today" onPress={goToday} color={pastelInk.lilac} />

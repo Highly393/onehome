@@ -11,6 +11,7 @@ import type { Occurrence } from '@/features/calendar/recurrence';
 import { ShootingStar } from '@/features/delight/shooting-star';
 import { useCountUp } from '@/features/delight/use-count-up';
 import { useCurrentHousehold } from '@/features/household/household-provider';
+import { MenuButton } from '@/features/navigation/menu-button';
 import { useWeather } from '@/features/weather/api';
 import { useSkyEffect } from '@/features/weather/use-sky-effect';
 import { describeWeather } from '@/features/weather/weather';
@@ -100,7 +101,8 @@ export function HomeHero({ offset, page, greeting, date, person, unread, next, r
       <View style={{ flex: 1, paddingTop: insets.top + spacing.sm, paddingHorizontal: spacing.xxl, justifyContent: 'space-between' }}>
         <View style={{ gap: spacing.xxl }}>
           <View style={styles.row}>
-            <View style={{ flex: 1 }}>
+            <MenuButton dark={dark} />
+            <View style={{ flex: 1, marginLeft: spacing.xs }}>
               <Text variant="bodyStrong" accessibilityRole="header" numberOfLines={1} style={{ color: ink }}>
                 {greeting}
               </Text>

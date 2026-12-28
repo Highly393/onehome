@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect, useScrollToTop } from 'expo-router';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,8 @@ import { type ConversationSummary, messagePreview, readBy, useChatMutations, use
 import { listTime } from '@/features/chat/format';
 import { useChatColors } from '@/features/chat/theme';
 import { useCurrentHousehold } from '@/features/household/household-provider';
+import { MenuButton } from '@/features/navigation/menu-button';
+import { useTabBarSpace } from '@/features/navigation/tab-bar-space';
 import { toUserMessage } from '@/lib/errors';
 import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
@@ -32,11 +34,14 @@ export default function ChatList() {
   const { colors, spacing } = useTheme();
   const chat = useChatColors();
   const insets = useSafeAreaInsets();
+  const barSpace = useTabBarSpace();
   const household = useCurrentHousehold();
   const userId = useUserId();
   const toast = useToast();
   const conversations = useConversations(household.id, userId);
   const { openHousehold, openDirect } = useChatMutations(household.id);
+  const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(listRef);
   const [search, setSearch] = useState('');
   const [pulling, setPulling] = useState(false);
 
@@ -88,9 +93,12 @@ export default function ChatList() {
   return (
     <View style={{ flex: 1, backgroundColor: chat.bar }}>
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm }}>
-        <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.bold }} accessibilityRole="header">
-          Chats
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <MenuButton />
+          <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.bold }} accessibilityRole="header">
+            Chats
+          </Text>
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: chat.input, borderRadius: 12, paddingHorizontal: 12, height: 40 }}>
           <Icon name="search" size={17} color={colors.textSecondary} />
           <TextInput
@@ -107,10 +115,11 @@ export default function ChatList() {
         </View>
       </View>
       <ScrollView
+        ref={listRef}
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.huge * 2 }}
+        contentContainerStyle={{ paddingBottom: barSpace + spacing.huge }}
         refreshControl={
           <RefreshControl
             refreshing={pulling}
