@@ -83,7 +83,7 @@
   $('#filmPlay').addEventListener('click', () => {
     if (matchMedia('(max-aspect-ratio: 4/5)').matches) {
       frame.classList.add('tall');
-      video.querySelector('source').src = '/assets/film/onehome-film-tall.mp4';
+      video.querySelector('source').src = '/assets/film/mom-tall.mp4';
       video.removeAttribute('poster');
       video.load();
     }
@@ -246,7 +246,6 @@
     const r = filmFrame.getBoundingClientRect();
     const p = clamp((r.top - innerHeight * 0.12) / (innerHeight * 0.8), 0, 1);
     filmFrame.style.setProperty('--fp', p.toFixed(3));
-    const fr = $('#filmRatio'); if (fr) fr.textContent = p > 0.5 ? '2.39 : 1' : p > 0.08 ? '1.90 : 1' : '1.78 : 1';
   }
 
   // Day stage phone turns slowly as you scroll between moments
@@ -697,6 +696,16 @@
   const egg = $('#egg');
   let eggT = 0;
   function toast(html) { egg.innerHTML = html; egg.classList.add('show'); clearTimeout(eggT); eggT = setTimeout(() => egg.classList.remove('show'), 4200); }
+
+  /* ---------- Sock hunt: the cat from the film hid five around the page ---------- */
+  const socks = $$('.hsock');
+  let found = 0;
+  socks.forEach(b => b.addEventListener('click', () => {
+    if (b.classList.contains('got')) return;
+    b.classList.add('got');
+    found += 1;
+    toast(found < socks.length ? `<span>You found a sock. <b>${found} of ${socks.length}</b></span>` : `<span><b>All ${socks.length} socks!</b> The cat would like them back.</span>`);
+  }));
   function starShower(n = 36) {
     if (reduce) return;
     for (let i = 0; i < n; i++) {
