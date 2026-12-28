@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Alert, Platform, Pressable, View } from 'react-native';
 
@@ -30,6 +31,7 @@ export default function SettingsScreen() {
 
   return (
     <TabScreen
+      sock="settings"
       tabBar={false}
       hero={{
         word: 'Settings',
@@ -102,6 +104,8 @@ function Footer() {
   const version = Constants.expoConfig?.version ?? '';
   return (
     <View style={{ alignItems: 'center', gap: 4, paddingTop: 8 }}>
+      {/* The family from the "Mom?" film. */}
+      <Image source={require('@/../assets/images/pixel/family.png')} style={{ width: 196, height: 112 }} contentFit="contain" accessibilityLabel="A pixel art family" />
       <Text variant="caption" tone="textMuted" align="center">
         Made for families, private by design.
       </Text>

@@ -706,6 +706,11 @@
     found += 1;
     toast(found < socks.length ? `<span>You found a sock. <b>${found} of ${socks.length}</b></span>` : `<span><b>All ${socks.length} socks!</b> The cat would like them back.</span>`);
   }));
+  // The footer cat asks after its socks
+  const cat = $('#footCat');
+  if (cat) cat.addEventListener('click', () => {
+    $('#catSay').textContent = found === 0 ? "Where's my sock?" : found < socks.length ? `${found} of ${socks.length}. Keep looking.` : 'All my socks. Thank you!';
+  });
   function starShower(n = 36) {
     if (reduce) return;
     for (let i = 0; i < n; i++) {

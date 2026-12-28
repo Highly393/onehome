@@ -14,6 +14,7 @@ import { useDashboardCounts } from '@/features/home/api';
 import { greetingFor } from '@/features/home/day-context';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
+import { PeekingCat } from '@/features/socks/peeking-cat';
 import { addDays, endOfDay, formatTime, relativeDay, startOfDay } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { EASE_OUT } from '@/theme/motion';
@@ -249,6 +250,7 @@ function SideMenu({ onClosed }: { onClosed: () => void }) {
 
               <View style={{ flex: 1, minHeight: spacing.md }} />
               <NextUp background={lifted} onOpen={(href) => close(() => router.push(href))} />
+              <PeekingCat />
             </ScrollView>
           </Glass>
         </Animated.View>
