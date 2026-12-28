@@ -28,6 +28,7 @@ import { expandOccurrences } from '@/features/calendar/recurrence';
 import { useActivity, useAnnouncements, useDashboardCounts, useReminders } from '@/features/home/api';
 import { countdown, dayNote, daysUntil, greetingFor, type SkyPhase } from '@/features/home/day-context';
 import { HomeHero, useHeroHeight } from '@/features/home/home-hero';
+import { HiddenSock } from '@/features/socks/hidden-sock';
 import { heroIsDark } from '@/features/home/lead';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
 import { useTabBarSpace } from '@/features/navigation/tab-bar-space';
@@ -362,6 +363,7 @@ export default function Home() {
           <Text variant="caption" tone="textMuted">
             That’s everything for now.
           </Text>
+          <HiddenSock id="home" />
         </View>
         </View>
       </Animated.ScrollView>

@@ -1,6 +1,6 @@
 # OneHome AI
 
-OneHome AI is the assistant in **More → OneHome AI**. You type or say what you need. It shows a card with what it understood, and nothing is saved until you tap the button.
+OneHome AI is the assistant in **the side menu → OneHome AI**. You type or say what you need. It shows a card with what it understood, and nothing is saved until you tap the button.
 
 ## What it does
 

@@ -96,6 +96,7 @@ export default function CalendarScreen() {
 
   return (
     <TabScreen
+      sock="calendar"
       onRefresh={() => events.refetch()}
       refreshing={events.isRefetching}
       hero={{

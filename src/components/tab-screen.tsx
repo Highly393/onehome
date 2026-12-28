@@ -9,6 +9,8 @@ import { TabBarFade } from '@/components/tab-bar-fade';
 import { Blob, DotField, Icon, KineticWord, PressableScale, Reveal, Text, type IconName } from '@/components/ui';
 import { MenuButton } from '@/features/navigation/menu-button';
 import { useTabBarSpace } from '@/features/navigation/tab-bar-space';
+import { HiddenSock } from '@/features/socks/hidden-sock';
+import type { SockId } from '@/features/socks/store';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
 import { fonts } from '@/theme/fonts';
@@ -59,6 +61,7 @@ export function TabScreen({
   refreshing = false,
   hero,
   tabBar = true,
+  sock,
 }: {
   children: ReactNode;
   onRefresh?: () => void;
@@ -66,6 +69,8 @@ export function TabScreen({
   hero: TabHero;
   /** False for a screen opened on top of the tabs, which has no tab bar to fade under. */
   tabBar?: boolean;
+  /** A sock from the sock hunt, left at the end of the page. */
+  sock?: SockId;
 }) {
   const { spacing, scheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -172,7 +177,10 @@ export function TabScreen({
           </Animated.View>
         </View>
         <Reveal index={2}>
-          <View style={[styles.sheet, { backgroundColor: page, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>{children}</View>
+          <View style={[styles.sheet, { backgroundColor: page, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg }]}>
+            {children}
+            {sock ? <HiddenSock id={sock} /> : null}
+          </View>
         </Reveal>
       </Animated.ScrollView>
       {tabBar ? <TabBarFade color={page} /> : null}

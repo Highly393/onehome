@@ -41,11 +41,11 @@ export function aside(lower: string, memberNames: string[]): Aside | null {
   if (/^good ?night$/.test(l)) return say('Good night!', ["What's on tomorrow?"]);
   if (/^how are (?:you|u)(?: doing)?$/.test(l)) return say('All good, thanks. What can I sort out for you?', ["What's on today?"]);
   if (/^(?:what(?:'s|s| is) the weather|how(?:'s| is) the weather|will it rain|is it going to rain|how hot)\b/.test(l)) {
-    return say('I can’t read the forecast here. It’s on the Weather screen, under More.');
+    return say('I can’t read the forecast here. It’s on the Weather screen, in the side menu.');
   }
   const where = /^where(?:'s| is| are) (\w+)(?: now| right now)?$/.exec(l);
   if (where && memberNames.some((n) => n.toLowerCase().split(/\s+/)[0] === where[1])) {
-    return say('I can’t see locations. Open More, then Family map: it shows people who have turned sharing on.');
+    return say('I can’t see locations. Open the side menu, then Family map: it shows people who have turned sharing on.');
   }
   // Wiping a whole day or list in one go is left to the person.
   if (/^(?:clear|clean|empty|wipe|cancel|delete|remove)\b (?:(?:my|the|our) )?(?:whole )?(?:schedule|calendar|everything|all (?:my |the |our )?(?:events|plans))\b/.test(l) || /^clear (?:today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$/.test(l)) {

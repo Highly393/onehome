@@ -46,6 +46,7 @@ export default function TasksScreen() {
 
   return (
     <TabScreen
+      sock="tasks"
       onRefresh={() => tasks.refetch()}
       refreshing={tasks.isRefetching}
       hero={{

@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router/js-tabs';
 
 import { useUserId } from '@/features/auth/auth-provider';
 import { useConversations } from '@/features/chat/api';
-import { useDashboardCounts } from '@/features/home/api';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { GlassTabBar, type GlassTab } from '@/features/navigation/glass-tab-bar';
 import { useTheme } from '@/theme/theme-provider';
@@ -12,18 +11,15 @@ const TABS: GlassTab[] = [
   { name: 'chat', title: 'Chats', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
   { name: 'calendar', title: 'Calendar', icon: 'calendar-outline', iconActive: 'calendar' },
   { name: 'tasks', title: 'Tasks', icon: 'checkmark-circle-outline', iconActive: 'checkmark-circle' },
-  { name: 'more', title: 'More', icon: 'grid-outline', iconActive: 'grid' },
 ];
 
-/** The five tabs under one floating glass bar, the same on phones and the web. */
+/** The four tabs under one floating glass bar, on Android and the web. iPhone: `_layout.ios.tsx`. */
 export default function TabsLayout() {
   const { colors } = useTheme();
   const household = useCurrentHousehold();
   const userId = useUserId();
   const unread = useConversations(household.id, userId).data?.reduce((n, c) => n + c.unreadCount, 0);
-  const announcements = useDashboardCounts(household.id).data?.unread_announcements;
-  const badges: Record<string, number | undefined> = { chat: unread, more: announcements };
-  const tabs = TABS.map((t) => ({ ...t, badge: badges[t.name] }));
+  const tabs = TABS.map((t) => (t.name === 'chat' ? { ...t, badge: unread } : t));
 
   return (
     <Tabs

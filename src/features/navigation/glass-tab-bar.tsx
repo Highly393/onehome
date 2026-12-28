@@ -10,7 +10,7 @@ import { useTheme } from '@/theme/theme-provider';
 
 import { BarGlass } from './bar-glass';
 import { BEND_DEPTH, pullAt, tabAt, tabCenter } from './bend';
-import { TAB_BAR_HEIGHT, useTabBarBottom } from './tab-bar-space';
+import { TAB_BAR_HEIGHT, useTabBarBottom } from './bar-size';
 
 export interface GlassTab {
   name: string;
@@ -48,24 +48,27 @@ export function GlassTabBar({ tabs, index, onSelect }: { tabs: GlassTab[]; index
   /** Stays true after a slide until the next press, so letting go isn't also read as a tap on the first tab. */
   const slid = useSharedValue(false);
   const over = useSharedValue(index);
+  /** The tab being held down, if any. */
+  const [held, setHeld] = useState<number | null>(null);
 
-  const rest = width ? tabCenter(index, count, width, INSET) : 0;
+  // The highlight sits under the tab being held, otherwise under the open one. Working it out
+  // from both, rather than moving it from the press handlers, means it can't be left behind:
+  // a press can end after the tap has already changed tab.
+  const target = width ? tabCenter(held ?? index, count, width, INSET) : 0;
   useEffect(() => {
-    if (!rest || dragging.get()) return;
+    if (!target || dragging.get()) return;
     // The first placement, and any move with Reduce Motion on, is instant.
-    x.set(reduced || !x.get() ? rest : withSpring(rest, FOLLOW));
-  }, [rest, reduced, x, dragging]);
+    x.set(reduced || !x.get() ? target : withSpring(target, FOLLOW));
+  }, [target, reduced, x, dragging]);
 
   const press = (i: number) => {
     slid.set(false);
-    if (reduced) return;
-    x.set(withSpring(tabCenter(i, count, width, INSET), FOLLOW));
-    depth.set(withSpring(BEND_DEPTH, FOLLOW));
+    setHeld(i);
+    if (!reduced) depth.set(withSpring(BEND_DEPTH, FOLLOW));
   };
-  const release = (selected: boolean) => {
-    if (dragging.get()) return;
-    depth.set(reduced ? 0 : withSpring(0, RELEASE));
-    if (!selected) x.set(reduced ? rest : withSpring(rest, FOLLOW));
+  const release = () => {
+    setHeld(null);
+    if (!dragging.get()) depth.set(reduced ? 0 : withSpring(0, RELEASE));
   };
   const choose = (i: number) => {
     if (slid.get()) return;
@@ -136,7 +139,7 @@ export function GlassTabBar({ tabs, index, onSelect }: { tabs: GlassTab[]; index
                   x={x}
                   depth={depth}
                   onPressIn={() => press(i)}
-                  onPressOut={() => release(i === index)}
+                  onPressOut={release}
                   onPress={() => choose(i)}
                 />
               ))}
