@@ -115,7 +115,7 @@ describe('the side menu', () => {
         <MenuButton />
       </SideMenuProvider>,
     );
-    await fireEvent.press(screen.getByRole('button', { name: 'Menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Menu, 2 unread announcements' }));
   };
 
   it('opens from the button, goes to a page and closes', async () => {
@@ -142,5 +142,12 @@ describe('the side menu', () => {
     await open();
     expect(screen.queryByText('Memories')).toBeNull();
     expect(screen.getByText('Rewards')).toBeTruthy();
+  });
+
+  it('holds everything the More tab used to', async () => {
+    await open();
+    for (const label of ['Family Hub', 'Family library', 'Today in brief', 'Weather', 'News', 'Reminders', 'Notifications', 'Settings']) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
   });
 });

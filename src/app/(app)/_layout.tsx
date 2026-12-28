@@ -89,7 +89,8 @@ export default function AppLayout() {
           <Stack.Screen name="household/member/[userId]" options={{ title: 'Member' }} />
           <Stack.Screen name="household/invite" options={{ title: 'Invite someone', presentation: 'modal' }} />
           <Stack.Screen name="household/new" options={{ title: 'New household', presentation: 'modal' }} />
-          <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
+          <Stack.Screen name="settings" options={{ headerShown: false, title: 'Settings' }} />
+        <Stack.Screen name="profile" options={{ title: 'Your profile' }} />
           <Stack.Screen name="preferences" options={{ title: 'Notifications' }} />
           <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
           {/* The chat draws its own header. Back is an edge swipe only, so swiping a message can reply to it. */}

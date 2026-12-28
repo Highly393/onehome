@@ -115,7 +115,7 @@ export default function FamilyMapScreen() {
           </Text>
           {people.length === 0 ? (
             <Card>
-              <Text tone="textSecondary">Nobody is sharing yet. Turn on sharing above, and ask your family to do the same in More → Family map.</Text>
+              <Text tone="textSecondary">Nobody is sharing yet. Turn on sharing above, and ask your family to do the same from the menu, under Family map.</Text>
             </Card>
           ) : (
             <Card style={{ paddingVertical: 0 }}>

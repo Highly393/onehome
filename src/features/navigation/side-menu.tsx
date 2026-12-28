@@ -49,6 +49,9 @@ interface Item {
   urgent?: boolean;
 }
 
+/** Scanning needs the camera, so the web menu leaves it out. */
+const NATIVE = Platform.OS !== 'web';
+
 /** A pane of frosted glass that slides in over the page. Tap outside, drag it left or press Back to close. */
 function SideMenu({ onClosed }: { onClosed: () => void }) {
   const { colors, spacing, radius, scheme } = useTheme();
@@ -130,16 +133,39 @@ function SideMenu({ onClosed }: { onClosed: () => void }) {
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(x.get(), [away, 0], [0, 1], 'clamp') }));
 
-  const items: Item[] = [
-    { icon: 'home', label: 'Home', href: '/', active: pathname === '/' },
-    { icon: 'cart-outline', label: 'Shopping lists', href: '/lists', count: counts?.open_items },
-    { icon: 'restaurant-outline', label: 'Meal planner', href: '/meals' },
-    { icon: 'location-outline', label: 'Family map', href: '/family-map' },
-    ...(can.shareMemories(household.role) ? [{ icon: 'images-outline', label: 'Memories', href: '/memories' } satisfies Item] : []),
-    { icon: 'star-outline', label: 'Rewards', href: '/rewards' },
-    { icon: 'megaphone-outline', label: 'Announcements', href: '/announcements', count: counts?.unread_announcements, urgent: true },
-    { icon: 'sparkles-outline', label: 'OneHome AI', href: '/assistant' },
-    { icon: 'settings-outline', label: 'Household settings', href: '/household/settings' },
+  const sections: { title?: string; items: Item[] }[] = [
+    { items: [{ icon: 'home', label: 'Home', href: '/', active: pathname === '/' }] },
+    {
+      title: 'Family',
+      items: [
+        { icon: 'cart-outline', label: 'Shopping lists', href: '/lists', count: counts?.open_items },
+        { icon: 'restaurant-outline', label: 'Meal planner', href: '/meals' },
+        { icon: 'tv-outline', label: 'Family Hub', href: '/hub' },
+        { icon: 'location-outline', label: 'Family map', href: '/family-map' },
+        ...(can.shareMemories(household.role) ? [{ icon: 'images-outline', label: 'Memories', href: '/memories' } satisfies Item] : []),
+        { icon: 'star-outline', label: 'Rewards', href: '/rewards' },
+        { icon: 'book-outline', label: 'Family library', href: '/library' },
+      ],
+    },
+    {
+      title: 'Today',
+      items: [
+        { icon: 'newspaper-outline', label: 'Today in brief', href: '/digest' },
+        { icon: 'partly-sunny-outline', label: 'Weather', href: '/weather' },
+        ...(can.readNews(household.role) ? [{ icon: 'globe-outline', label: 'News', href: '/news' } satisfies Item] : []),
+        { icon: 'megaphone-outline', label: 'Announcements', href: '/announcements', count: counts?.unread_announcements, urgent: true },
+        { icon: 'alarm-outline', label: 'Reminders', href: '/reminders' },
+        { icon: 'notifications-outline', label: 'Notifications', href: '/notifications', count: counts?.unread_notifications, urgent: true },
+      ],
+    },
+    {
+      title: 'More tools',
+      items: [
+        ...(NATIVE ? [{ icon: 'scan-outline', label: 'Snap a document', href: '/scan' } satisfies Item] : []),
+        { icon: 'sparkles-outline', label: 'OneHome AI', href: '/assistant' },
+        { icon: 'settings-outline', label: 'Settings', href: '/settings' },
+      ],
+    },
   ];
   const go = (item: Item) => {
     haptics.select();
@@ -190,26 +216,34 @@ function SideMenu({ onClosed }: { onClosed: () => void }) {
                 </PressableScale>
               </Row>
 
-              {items.map((item, i) => (
-                <Row key={item.label} index={2 + i}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={item.count ? `${item.label}, ${item.count}` : item.label}
-                    accessibilityState={{ selected: !!item.active }}
-                    onPress={() => go(item)}
-                    style={({ pressed }) => [styles.item, { backgroundColor: item.active ? lifted : pressed ? hairline : 'transparent' }]}>
-                    <Icon name={item.icon} size={20} color={item.active ? colors.primary : colors.text} />
-                    <Text numberOfLines={1} style={{ flex: 1, fontWeight: item.active ? '600' : '500' }}>
-                      {item.label}
+              {sections.map((section, n) => (
+                <Row key={section.title ?? 'top'} index={2 + n * 2}>
+                  {section.title ? (
+                    <Text variant="overline" accessibilityRole="header" style={{ marginTop: spacing.md, marginBottom: spacing.xs, paddingHorizontal: spacing.md }}>
+                      {section.title}
                     </Text>
-                    {item.count ? (
-                      <View style={[styles.count, { backgroundColor: item.urgent ? '#D92D20' : hairline }]}>
-                        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: item.urgent ? '#FFFFFF' : colors.text }}>
-                          {item.count > 99 ? '99+' : item.count}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </Pressable>
+                  ) : null}
+                  {section.items.map((item) => (
+                    <Pressable
+                      key={item.label}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.count ? `${item.label}, ${item.count}` : item.label}
+                      accessibilityState={{ selected: !!item.active }}
+                      onPress={() => go(item)}
+                      style={({ pressed }) => [styles.item, { backgroundColor: item.active ? lifted : pressed ? hairline : 'transparent' }]}>
+                      <Icon name={item.icon} size={20} color={item.active ? colors.primary : colors.text} />
+                      <Text numberOfLines={1} style={{ flex: 1, fontWeight: item.active ? '600' : '500' }}>
+                        {item.label}
+                      </Text>
+                      {item.count ? (
+                        <View style={[styles.count, { backgroundColor: item.urgent ? '#D92D20' : hairline }]}>
+                          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: item.urgent ? '#FFFFFF' : colors.text }}>
+                            {item.count > 99 ? '99+' : item.count}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  ))}
                 </Row>
               ))}
 
@@ -274,6 +308,6 @@ function Row({ index, children }: { index: number; children: ReactNode }) {
 const styles = StyleSheet.create({
   panel: { position: 'absolute', left: MARGIN, borderRadius: 28, borderCurve: 'continuous', boxShadow: '0 18px 50px rgba(20,12,40,0.28)' },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 46, paddingHorizontal: 12, borderRadius: 14, borderCurve: 'continuous' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 42, paddingHorizontal: 12, borderRadius: 14, borderCurve: 'continuous' },
   count: { minWidth: 24, height: 20, borderRadius: 10, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center' },
 });

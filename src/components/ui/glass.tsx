@@ -2,8 +2,7 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-/** Real Liquid Glass: iOS 26 and later. */
-export const hasLiquidGlass = Platform.OS === 'ios' && isLiquidGlassAvailable();
+const hasLiquidGlass = Platform.OS === 'ios' && isLiquidGlassAvailable();
 
 /**
  * A pane that floats over a picture. Real Liquid Glass on iPhones that have it,

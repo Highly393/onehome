@@ -26,7 +26,7 @@ const SPEED = 42;
 
 /**
  * End credits for the family. Found by long-pressing the version number at the
- * bottom of More. They roll once, then hold on "The end". Tap anywhere to leave.
+ * bottom of Settings. They roll once, then hold on "The end". Tap anywhere to leave.
  */
 export default function Credits() {
   const household = useCurrentHousehold();
