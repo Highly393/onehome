@@ -81,12 +81,7 @@
   /* ---------- Film ---------- */
   const frame = $('#filmFrame'), video = $('#filmVideo');
   $('#filmPlay').addEventListener('click', () => {
-    if (matchMedia('(max-aspect-ratio: 4/5)').matches) {
-      frame.classList.add('tall');
-      video.querySelector('source').src = '/assets/film/mom-tall.mp4';
-      video.removeAttribute('poster');
-      video.load();
-    }
+    // Always the horizontal cut, on phones too
     frame.classList.add('playing');
     video.controls = true;
     video.play().catch(() => {});
