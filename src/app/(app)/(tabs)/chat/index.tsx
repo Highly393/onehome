@@ -1,7 +1,6 @@
 import { router, useFocusEffect, useScrollToTop } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabBarFade } from '@/components/tab-bar-fade';
 
@@ -14,6 +13,7 @@ import { useCurrentHousehold } from '@/features/household/household-provider';
 import { MenuButton } from '@/features/navigation/menu-button';
 import { useTabBarSpace } from '@/features/navigation/tab-bar-space';
 import { toUserMessage } from '@/lib/errors';
+import { useTopInset } from '@/lib/top-inset';
 import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -33,7 +33,7 @@ interface Row {
 export default function ChatList() {
   const { colors, spacing } = useTheme();
   const chat = useChatColors();
-  const insets = useSafeAreaInsets();
+  const topInset = useTopInset();
   const barSpace = useTabBarSpace();
   const household = useCurrentHousehold();
   const userId = useUserId();
@@ -92,7 +92,7 @@ export default function ChatList() {
 
   return (
     <View style={{ flex: 1, backgroundColor: chat.bar }}>
-      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm }}>
+      <View style={{ paddingTop: topInset + 6, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <MenuButton />
           <Text style={{ fontSize: 32, lineHeight: 40, fontFamily: fonts.bold }} accessibilityRole="header">
