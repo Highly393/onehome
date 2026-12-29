@@ -49,9 +49,8 @@
   <nav aria-label="Main" id="navLinks"><span class="nav-ink" aria-hidden="true"></span>
     <a href="#gallery">Gallery</a>
     <a href="#day">Features</a>
+    <a href="#try">Try it</a>
     <a href="#devices">Devices</a>
-    <a href="#hub">Wall screen</a>
-    <a href="#soon">Coming soon</a>
     <a href="#privacy">Privacy</a>
     <a href="#get">Download</a>
   </nav>
@@ -84,23 +83,24 @@
       </div>
       <div class="cta">
         <a class="btn btn-light" href="https://onehome-family.vercel.app" rel="noopener">Open the web app</a>
-        <a class="btn btn-ghost-dark" href="#get">Ways to get it</a>
+        <a class="hero-link" href="#get">Ways to get it</a>
       </div>
     </div>
   </div>
 </section>
 
-<!-- 3D gallery: a ring of screens you can spin -->
+<!-- 3D gallery: a fan of glass cards (WebGL), or a CSS ring where WebGL is missing -->
 <section class="gal" id="gallery" aria-labelledby="galTitle">
   <div class="gal-head wrap">
     <h2 id="galTitle" class="dot">Take a look around.</h2>
-    <p>Drag the ring to spin through the app.</p>
+    <p>Drag to flick through the app.</p>
   </div>
   <div class="gal-view" id="galView" tabindex="0" role="group" aria-roledescription="carousel" aria-label="App screens. Use the left and right arrow keys to turn.">
     <div class="gal-scene">
       <p class="gal-word" id="galWord" aria-hidden="true"><span>TODAY</span></p>
       <div class="gal-ring" id="galRing"></div>
     </div>
+    <canvas class="gal-gl" id="galGl" aria-hidden="true"></canvas>
   </div>
   <div class="gal-foot wrap">
     <button type="button" class="gal-btn" id="galPrev" aria-label="Previous screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -117,7 +117,7 @@
     <img class="px px-family" src="/assets/pixel/family.png" alt="" width="392" height="225" loading="lazy">
     <div class="film-stage">
       <div class="film-frame" id="filmFrame">
-        <video id="filmVideo" preload="none" playsinline poster="/assets/film/mom-poster.webp" width="1440" height="810">
+        <video id="filmVideo" preload="none" playsinline data-poster="/assets/film/mom-poster.webp" width="1440" height="810">
           <source src="/assets/film/mom-wide.mp4" type="video/mp4">
         </video>
         <button class="film-play" id="filmPlay" type="button" aria-label="Play the film Mom?">
@@ -158,63 +158,108 @@
         <time>06:45</time>
         <h3>Wake up to the day ahead.</h3>
         <p>A one-line brief of today: who's doing what, what's next and whether to take an umbrella. Swipe up and the whole family's day is there.</p>
-        <img class="m-shot" src="/assets/screens/home.webp" alt="Home screen with today's brief" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/home.webp" alt="Home screen with today's brief" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="07:30" data-h="7.5" data-screen="calendar">
         <time>07:30</time>
         <h3>The school run, sorted.</h3>
         <p>One calendar for appointments, birthdays and pick-ups. Month, week or agenda view, with repeats that look after themselves.</p>
-        <img class="m-shot" src="/assets/screens/calendar.webp" alt="Shared family calendar" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/calendar.webp" alt="Shared family calendar" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="08:10" data-h="8.2" data-screen="snap">
         <time>08:10</time>
         <h3>That letter in the school bag.</h3>
         <p>Snap a school letter, bill or invitation. OneHome reads it on your phone, finds the dates and amounts, and suggests the events and to-dos to add.</p>
-        <img class="m-shot" src="/assets/screens/snap.webp" alt="A school letter turned into suggested calendar events" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/snap.webp" alt="A school letter turned into suggested calendar events" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="16:00" data-h="16" data-screen="tasks">
         <time>16:00</time>
         <h3>Chores that pay in stars.</h3>
         <p>Put points on a chore. When a child finishes it, a parent gives the OK and the stars count toward a reward you picked together.</p>
-        <img class="m-shot" src="/assets/screens/tasks.webp" alt="Task list with star points on chores" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/tasks.webp" alt="Task list with star points on chores" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="17:15" data-h="17.25" data-screen="rewards">
         <time>17:15</time>
         <h3>Thirty minutes of screen time, earned.</h3>
         <p>Kids see their points, what's waiting for a parent and how close they are to the next reward. Parents approve, send back or add a bonus.</p>
-        <img class="m-shot" src="/assets/screens/rewards.webp" alt="Rewards screen with points and rewards to claim" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/rewards.webp" alt="Rewards screen with points and rewards to claim" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="18:00" data-h="18" data-screen="votes">
         <time>18:00</time>
         <h3>What's for dinner? Put it to a vote.</h3>
         <p>Everyone suggests dishes and votes, kids included. When most of the family says yes, it goes into the week's plan, fitted to everyone's diet and allergies.</p>
-        <img class="m-shot" src="/assets/screens/votes.webp" alt="Meal plan with family votes" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/votes.webp" alt="Meal plan with family votes" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="18:30" data-h="18.5" data-screen="shop">
         <time>18:30</time>
         <h3>The week's food, one list.</h3>
         <p>The meal plan becomes a merged shopping list. Whoever is at the shop ticks things off and everyone sees it at once.</p>
-        <img class="m-shot" src="/assets/screens/shop.webp" alt="Shopping list built from the meal plan" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/shop.webp" alt="Shopping list built from the meal plan" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="19:10" data-h="19.15" data-screen="map">
         <time>19:10</time>
         <h3>Where is everyone?</h3>
         <p>Family members who choose to share show up on the map, exact or approximate. It only updates while the app is open and keeps no history.</p>
-        <img class="m-shot" src="/assets/screens/map.webp" alt="Family map with members nearby" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/map.webp" alt="Family map with members nearby" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="21:00" data-h="21" data-screen="memories-dark">
         <time>21:00</time>
         <h3>Keep the good bits.</h3>
         <p>A shared album for trips, birthdays and days out, with an "On this day" look back. Only your family can open it, not helpers.</p>
-        <img class="m-shot" src="/assets/screens/memories-dark.webp" alt="Family memories album" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/memories-dark.webp" alt="Family memories album" loading="lazy" decoding="async" width="540" height="1169">
       </li>
       <li class="moment" data-time="22:30" data-h="22.5" data-screen="home-dark">
         <time>22:30</time>
         <h3>Lights out.</h3>
         <p>OneHome follows the sky outside: warm at sunrise, bright by day, rosy at sunset and dark at night. Tomorrow is already planned.</p>
-        <img class="m-shot" src="/assets/screens/home-dark.webp" alt="Home screen at night" decoding="async" width="540" height="1169">
+        <img class="m-shot" src="/assets/screens/home-dark.webp" alt="Home screen at night" loading="lazy" decoding="async" width="540" height="1169">
       </li>
     </ol>
+  </div>
+</section>
+
+<!-- Try it: two small working pieces of the app, with a sample family -->
+<section class="try" id="try" aria-labelledby="tryTitle">
+  <div class="wrap">
+    <h2 id="tryTitle" class="dot">Go on, tick one off.</h2>
+    <p class="sub" data-reveal>Chores and dinner work just like this in the app. Have a go with our sample family.</p>
+  </div>
+  <div class="try-grid">
+    <div class="try-chores" id="tryChores">
+      <div class="try-top">
+        <div><h3>Layla's chores</h3><p>50 stars and Layla picks Friday's film.</p></div>
+        <p class="try-count" aria-live="polite"><b class="dot" id="starCount">15</b><span>of 50 stars</span></p>
+      </div>
+      <div class="try-meter" aria-hidden="true"><i id="starMeter"></i></div>
+      <ul class="try-list">
+        <li><button type="button" class="chore" role="checkbox" aria-checked="false" data-stars="5">
+          <span class="chore-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></span>
+          <span class="chore-name">Make your bed</span><span class="chore-by"></span><span class="chore-pts">+5 ★</span>
+        </button></li>
+        <li><button type="button" class="chore" role="checkbox" aria-checked="false" data-stars="5">
+          <span class="chore-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></span>
+          <span class="chore-name">Feed the cat</span><span class="chore-by"></span><span class="chore-pts">+5 ★</span>
+        </button></li>
+        <li><button type="button" class="chore" role="checkbox" aria-checked="false" data-stars="10">
+          <span class="chore-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></span>
+          <span class="chore-name">Empty the dishwasher</span><span class="chore-by"></span><span class="chore-pts">+10 ★</span>
+        </button></li>
+        <li><button type="button" class="chore" role="checkbox" aria-checked="false" data-stars="15">
+          <span class="chore-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></span>
+          <span class="chore-name">Take out the bins</span><span class="chore-by"></span><span class="chore-pts">+15 ★</span>
+        </button></li>
+      </ul>
+      <div class="try-foot"><button type="button" class="btn btn-ink" id="tryClaim" disabled>Claim the film night</button><button type="button" class="try-again" id="tryReset" hidden>Start again</button></div>
+    </div>
+    <div class="try-vote" id="tryVote">
+      <div class="try-top"><div><h3>Friday's dinner</h3><p>Pick one. The rest of the family votes too.</p></div></div>
+      <ul class="try-list">
+        <li><button type="button" class="dish" aria-pressed="false" data-dish="Paneer tikka"><i class="dish-bar" aria-hidden="true"></i><span class="dish-name">Paneer tikka</span><span class="dish-who" aria-hidden="true"></span><b class="dish-n dot">0</b></button></li>
+        <li><button type="button" class="dish" aria-pressed="false" data-dish="Fish tacos"><i class="dish-bar" aria-hidden="true"></i><span class="dish-name">Fish tacos</span><span class="dish-who" aria-hidden="true"></span><b class="dish-n dot">0</b></button></li>
+        <li><button type="button" class="dish" aria-pressed="false" data-dish="Homemade pizza"><i class="dish-bar" aria-hidden="true"></i><span class="dish-name">Homemade pizza</span><span class="dish-who" aria-hidden="true"></span><b class="dish-n dot">0</b></button></li>
+      </ul>
+      <p class="vote-say" id="voteSay" aria-live="polite">Nobody has voted yet.</p>
+    </div>
   </div>
 </section>
 
@@ -222,7 +267,6 @@
 <section class="devices" id="devices" aria-labelledby="devTitle">
   <button type="button" class="hsock hsock-1" aria-label="A hidden sock"><img class="px" src="/assets/pixel/sock.png" alt="" width="29" height="36"></button>
   <div class="wrap">
-    <p class="eyebrow" data-reveal>Phone, tablet, computer</p>
     <h2 id="devTitle" class="dot">One home. Every screen.</h2>
     <p class="sub" data-reveal>The same family, the same lists and the same day, on whatever is closest. Change something on the phone and the tablet in the hallway shows it a moment later.</p>
     <div class="dev-tabs" role="tablist" aria-label="Choose a device" data-reveal>
@@ -249,11 +293,6 @@
       <div class="dev-say" data-for="tablet"><h3>On the kitchen counter</h3><p>Prop a tablet in the hallway or kitchen and open the Family Hub. Everyone sees today's plan, the chore board and dinner at a glance.</p></div>
       <div class="dev-say" data-for="desktop"><h3>On the big screen</h3><p>Plan the week in any browser, or put the hub on the TV. It updates by itself and keeps the screen awake.</p></div>
     </div>
-    <ul class="dev-facts" data-stagger>
-      <li data-reveal><b class="dot" data-count="1">1</b><span>family, kept in step on every device</span></li>
-      <li data-reveal><b class="dot" data-count="3">3</b><span>kinds of screen: phone, tablet and computer</span></li>
-      <li data-reveal><b class="dot" data-count="0">0</b><span>things to install on a computer or TV</span></li>
-    </ul>
   </div>
 </section>
 
@@ -261,7 +300,6 @@
 <section class="wall" id="hub" aria-labelledby="hubTitle">
   <button type="button" class="hsock hsock-2" aria-label="A hidden sock"><img class="px" src="/assets/pixel/sock.png" alt="" width="29" height="36"></button>
   <div class="wrap">
-    <p class="eyebrow">Only on the big screen</p>
     <h2 id="hubTitle" class="dot">The wall screen for your home.</h2>
     <p class="sub">Open OneHome on a TV, a tablet in the hallway or any browser and it becomes a calm family dashboard: the clock, the weather, who is where today, the chore board, dinner, and the star leaderboard. It updates by itself, keeps the screen awake, and shows only what your family shares.</p>
     <div class="wall-frame" data-tilt>
@@ -336,7 +374,6 @@
 <section class="steps" id="steps" aria-labelledby="stepsTitle">
   <div class="wrap">
     <div class="steps-head">
-      <p class="eyebrow" data-reveal>Set up in a minute</p>
       <h2 id="stepsTitle" class="dot">From one phone to the whole house.</h2>
     </div>
     <ol class="steps-list" data-stagger>
@@ -380,7 +417,6 @@
 <section class="soon" id="soon" aria-labelledby="soonTitle">
   <div class="soon-led" aria-hidden="true"><div class="soon-led-track" id="soonLed"></div></div>
   <div class="wrap">
-    <p class="eyebrow" data-reveal>On the way</p>
     <h2 id="soonTitle" class="dot">Coming soon.</h2>
     <p class="sub" data-reveal>OneHome already works in any browser. Here's what we're getting ready next.</p>
     <div class="soon-grid" data-stagger>
@@ -475,6 +511,14 @@
   </div>
 </footer>
 
+<!-- The cat from the film keeps you company down the page -->
+<div class="pal" id="pal" hidden>
+  <p class="pal-say" aria-hidden="true"><span id="palSay"></span></p>
+  <button type="button" class="pal-cat" id="palCat" aria-label="The pixel cat"><img class="px" src="/assets/pixel/cat.png" alt="" width="59" height="83"></button>
+  <button type="button" class="pal-x" id="palX" aria-label="Hide the cat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</div>
+
+<script src="/glass.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

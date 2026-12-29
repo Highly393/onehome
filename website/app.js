@@ -99,7 +99,10 @@
   let shown = 'home', front = imgA;
   // Preload stage screens
   const wide = matchMedia('(min-width: 981px)');
-  if (wide.matches) moments.forEach(m => { const i = new Image(); i.src = `/assets/screens/${m.dataset.screen}.webp`; });
+  const near = (el, margin, f) => new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); f(); } }, { rootMargin: margin }).observe(el);
+  near(day, '1200px', () => { if (wide.matches) moments.forEach(m => { const i = new Image(); i.src = `/assets/screens/${m.dataset.screen}.webp`; }); });
+  // The film's cover picture waits until you're close to it
+  near(video, '900px', () => { if (!frame.classList.contains('playing')) video.poster = video.dataset.poster; });
 
   function swapTo(name) {
     if (name === shown) return;
@@ -294,7 +297,7 @@
   const bar = $('#progress');
   // Reveal on scroll, with stagger inside lists
   const autoReveal = [
-    ['.film .sub', ''], ['.wall .sub', ''], ['.wall .eyebrow', ''], ['.wall-frame', 'scale'], ['.wall .hero-cta', ''], ['.wall-note', ''],
+    ['.film .sub', ''], ['.wall .sub', ''], ['.wall-frame', 'scale'], ['.wall .hero-cta', ''], ['.wall-note', ''],
     ['.weather .sub', ''], ['.chips', ''], ['.wx-card', 'right'], ['.weather .fine', ''],
     ['.privacy .sub', ''], ['.priv-list li', 'left'], ['.privacy .link', ''], ['.access', 'right'],
     ['.get .sub', ''], ['.faq-list details', ''], ['.foot-grid', 'blur'], ['.logo3d', 'scale'], ['.day-head .sub', ''], ['.film-frame', 'blur'],
@@ -568,9 +571,12 @@
       sets[set][i] = im;
     };
     load('day', MID);
-    // The rest of the turn arrives once the page itself is up
+    // The rest of the turn arrives on the first scroll, touch or pointer move, so a quick visit stays light
     const rest = () => { load('night', MID); if (!reduce) for (let k = 1; k <= MID; k++) for (const s of ['day', 'night']) { load(s, MID - k); load(s, MID + k); } };
-    if (document.readyState === 'complete') rest(); else addEventListener('load', rest, { once: true });
+    const WAKE = ['scroll', 'pointermove', 'pointerdown', 'touchstart', 'keydown'];
+    const first = () => { WAKE.forEach(t => removeEventListener(t, first)); rest(); };
+    WAKE.forEach(t => addEventListener(t, first, { passive: true }));
+    if (scrollY > 0) first();
     const near = (set, i) => { for (let k = 0; k < N; k++) for (const j of [i - k, i + k]) if (sets[set][j] && sets[set][j].ok) return sets[set][j]; };
     function progress() { const r = heroEl.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1); }
     function frame() {
@@ -611,7 +617,7 @@
     return st;
   })();
 
-  /* ---------- 3D gallery: ten screens on a ring, one block of colour each ---------- */
+  /* ---------- 3D gallery: ten glass cards in a fan (a CSS ring without WebGL), one block of colour each ---------- */
   {
     // screen, name, giant word, line, background, word colour, text colour
     const G = [
@@ -632,10 +638,31 @@
     const phones = $$('.gp', ring), faces = phones.map(p => $('.gp-f', p));
     let a = reduce ? 0 : 200, goal = a, vel = 0, drag = false, moved = 0, lastX = 0, cur = 0, raf = 0, wordT = 0;
     const mod = (v, m) => ((v % m) + m) % m;
+    // Glass cards. Null where WebGL can't run well, and the ring stays
+    let glass = window.OneHomeGlass ? window.OneHomeGlass($('#galGl'), G.map(g => `/assets/screens/${g[0]}.webp`)) : null;
+    const lifts = G.map(() => 0), lit = [0, 0], tint = hex(G[0][4]).map(x => x / 255);
+    let over = -1, open = reduce ? 1 : 0, gvis = false;
+    const openGoal = () => { if (reduce) return 1; const r = view.getBoundingClientRect(); return clamp((innerHeight - r.top) / (innerHeight * 0.75) - 0.25, 0, 1); };
+    if (glass) {
+      gal.classList.add('gl');
+      glass.onready = () => wake();
+      glass.lost = () => { glass = null; gal.classList.remove('gl'); $$('img', ring).forEach(i => { i.loading = 'eager'; }); wake(); };
+    }
+    // Eases hover, light, colour and the opening of the fan. True while anything still moves
+    function settle() {
+      const k = reduce ? 1 : 0.12; let left = 0;
+      const to = (v, t) => { const d = t - v; left = Math.max(left, Math.abs(d)); return Math.abs(d) < 0.002 ? t : v + d * k; };
+      G.forEach((_, i) => { lifts[i] = to(lifts[i], i === over && !drag ? 1 : 0); });
+      hex(G[cur][4]).forEach((x, i) => { tint[i] = to(tint[i], x / 255); });
+      lit[0] = to(lit[0], reduce ? 0 : glx); lit[1] = to(lit[1], reduce ? 0 : gly);
+      open = to(open, openGoal());
+      return left > 0.002;
+    }
+    let glx = 0, gly = 0;
     const fit = () => {
       const w = word.offsetWidth || 1;
       // The word sits a ring's radius behind the screen, so it can be wider than the page and still fit
-      const depth = (1500 + parseFloat(getComputedStyle(phones[0]).width) * 2.05) / 1500;
+      const depth = (1500 + phoneWidth() * 2.05) / 1500;
       word.style.setProperty('--sx', clamp(innerWidth * 0.96 * depth / w, 0.3, 1.7).toFixed(3));
     };
     function show(i) {
@@ -649,6 +676,7 @@
       wordT = setTimeout(() => { word.textContent = G[cur][2]; fit(); word.classList.remove('swap'); }, reduce ? 0 : 200);
     }
     function paint() {
+      if (glass) { const e = open * open * (3 - 2 * open); glass.draw(-a / step, e, lifts, lit, tint); return; }
       ring.style.setProperty('--a', a.toFixed(2) + 'deg');
       faces.forEach((f, i) => { const c = Math.cos((i * step + a) * Math.PI / 180); f.style.setProperty('--sh', clamp(0.62 - c * 0.66, 0, 0.6).toFixed(2)); });
     }
@@ -658,12 +686,13 @@
         if (Math.abs(vel) > 0.25) { goal += vel; vel *= 0.93; if (Math.abs(vel) <= 0.25) goal = Math.round(goal / step) * step; }
         a += (goal - a) * (reduce ? 1 : 0.09);
       } else a = goal;
+      const busy = glass ? settle() : false;
       paint();
       // Colours change for the screen you're heading to, not every one that flies past
       if (Math.abs(goal - a) < step * 1.5 && Math.abs(vel) < 3) show(mod(Math.round(-goal / step), n));
-      if (drag || Math.abs(vel) > 0.25 || Math.abs(goal - a) > 0.02) wake();
+      if (drag || busy || Math.abs(vel) > 0.25 || Math.abs(goal - a) > 0.02) wake();
     }
-    const wake = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    const wake = () => { if (!raf && (gvis || !glass)) raf = requestAnimationFrame(loop); };
     const turn = d => { vel = 0; goal = (Math.round(goal / step) - d) * step; wake(); };
     $('#galPrev').addEventListener('click', () => turn(-1));
     $('#galNext').addEventListener('click', () => turn(1));
@@ -677,6 +706,12 @@
         // A tap brings that screen to the front
         vel = 0;
         const facing = x => Math.cos((x.dataset.i * step + a) * Math.PI / 180);
+        if (glass) {
+          const r = $('#galGl').getBoundingClientRect(), i = glass.hit(e.clientX - r.left, e.clientY - r.top);
+          goal = Math.round(goal / step) * step;
+          if (i >= 0) { let d = mod(i - mod(Math.round(-goal / step), n), n); if (d > n / 2) d -= n; goal -= d * step; }
+          wake(); return;
+        }
         const hit = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest('.gp')).filter(x => x && facing(x) > 0.1).sort((x, y) => facing(y) - facing(x))[0];
         goal = Math.round(goal / step) * step;
         if (hit) { let d = mod(+hit.dataset.i - mod(Math.round(-goal / step), n), n); if (d > n / 2) d -= n; goal -= d * step; }
@@ -684,12 +719,29 @@
       wake();
     };
     view.addEventListener('pointerup', end); view.addEventListener('pointercancel', end);
-    paint(); fit();
+    const size = () => { if (glass) { glass.resize(phoneWidth()); paint(); } };
+    const phoneWidth = () => { const p = getComputedStyle(gal).getPropertyValue('--ph'), t = document.createElement('i'); t.style.cssText = `position:absolute;width:${p}`; gal.appendChild(t); const w = t.offsetWidth; t.remove(); return w; };
+    if (glass) {
+      // Light follows the pointer, and the card under it lifts
+      if (fine) {
+        view.addEventListener('pointermove', e => {
+          const r = $('#galGl').getBoundingClientRect();
+          glx = (e.clientX - r.left) / r.width - 0.5; gly = 0.5 - (e.clientY - r.top) / r.height;
+          over = glass ? glass.hit(e.clientX - r.left, e.clientY - r.top) : -1;
+          view.classList.toggle('over', over >= 0); wake();
+        });
+        view.addEventListener('pointerleave', () => { over = -1; glx = gly = 0; view.classList.remove('over'); wake(); });
+      } else addEventListener('scroll', () => { if (gvis) { const r = view.getBoundingClientRect(); glx = clamp((r.top + r.height / 2) / innerHeight - 0.5, -0.8, 0.8); } }, { passive: true });
+      addEventListener('scroll', () => { if (gvis) wake(); }, { passive: true });
+      new IntersectionObserver(es => { gvis = es[0].isIntersecting; wake(); }, { rootMargin: '100px' }).observe(gal);
+      new ResizeObserver(size).observe(view);
+    }
+    size(); paint(); fit();
     if (document.fonts) document.fonts.ready.then(fit);
     addEventListener('resize', fit);
     // It spins into place the first time you reach it
     new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { goal = 0; wake(); o.disconnect(); } }, { threshold: 0.45 }).observe(gal);
-    new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { $$('img', ring).forEach(i => { i.loading = 'eager'; }); o.disconnect(); } }, { rootMargin: '900px' }).observe(gal);
+    new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { if (glass) glass.load(); else $$('img', ring).forEach(i => { i.loading = 'eager'; }); o.disconnect(); } }, { rootMargin: '900px' }).observe(gal);
   }
 
   /* ---------- Small things, for people who look closely ---------- */
@@ -699,11 +751,12 @@
 
   /* ---------- Sock hunt: the cat from the film hid five around the page ---------- */
   const socks = $$('.hsock');
-  let found = 0;
+  let found = 0, pal = null;
   socks.forEach(b => b.addEventListener('click', () => {
     if (b.classList.contains('got')) return;
     b.classList.add('got');
     found += 1;
+    if (pal) pal.say(found < socks.length ? 'My sock!' : 'All five. I love you.');
     toast(found < socks.length ? `<span>You found a sock. <b>${found} of ${socks.length}</b></span>` : `<span><b>All ${socks.length} socks!</b> The cat would like them back.</span>`);
   }));
   // The footer cat asks after its socks
@@ -763,6 +816,148 @@
   console.log('%c\u2302 OneHome', 'font:700 28px Poppins,sans-serif;color:#3B7BF6');
   console.log('%cBuilt for every family under one roof. Curious? Try the Konami code, type "home", or tap the house five times.', 'font:14px Poppins,sans-serif;color:#4A5063');
 
+
+  /* ---------- Try it: chores that pay in stars ---------- */
+  {
+    const chores = $$('.chore'), num = $('#starCount'), box = $('.try-count'), meter = $('#starMeter'), claim = $('#tryClaim'), again = $('#tryReset');
+    const START = 15, GOAL = 50, timers = new Set();
+    let stars = START, shownStars = START, run = 0;
+    const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, reduce ? 0 : ms); timers.add(t); };
+    const label = claim.getAttribute('aria-label') || claim.textContent.trim();
+    const setLabel = t => { claim.setAttribute('aria-label', t); const s = $$('.bl>span', claim); if (s.length) s.forEach(x => { x.textContent = t; }); else claim.textContent = t; };
+    function count() {
+      meter.style.setProperty('--v', stars / GOAL);
+      box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump');
+      const me = ++run;
+      (function up() {
+        if (me !== run) return;
+        shownStars = reduce ? stars : shownStars + Math.sign(stars - shownStars);
+        num.textContent = shownStars;
+        if (shownStars !== stars) setTimeout(up, 45);
+      })();
+      claim.disabled = stars < GOAL;
+    }
+    function fly(from, done) {
+      if (reduce || !from.animate) { done(); return; }
+      const a = from.getBoundingClientRect(), b = num.getBoundingClientRect();
+      for (let i = 0; i < 4; i++) {
+        const s = document.createElement('span'); s.className = 'star-fly'; s.textContent = '★'; s.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(s);
+        const x0 = a.left + a.width / 2 - 10, y0 = a.top, x1 = b.left + b.width / 2 - 10, y1 = b.top + b.height / 2 - 12;
+        const mx = (x0 + x1) / 2 + (i - 1.5) * 46, my = Math.min(y0, y1) - 40 - i * 12;
+        s.animate([
+          { transform: `translate(${x0}px,${y0}px) scale(.4)`, opacity: 0 },
+          { transform: `translate(${mx}px,${my}px) scale(1.25) rotate(140deg)`, opacity: 1, offset: 0.5 },
+          { transform: `translate(${x1}px,${y1}px) scale(.5) rotate(320deg)`, opacity: 0.9 },
+        ], { duration: 720, delay: i * 70, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'backwards' }).onfinish = () => { s.remove(); if (i === 0) done(); };
+      }
+    }
+    chores.forEach(c => {
+      const by = $('.chore-by', c), pts = $('.chore-pts', c), n = +c.dataset.stars;
+      c.addEventListener('click', () => {
+        if (c.getAttribute('aria-checked') === 'true') return;
+        c.setAttribute('aria-checked', 'true'); c.classList.add('wait');
+        by.textContent = 'Waiting for a parent';
+        again.hidden = false;
+        later(() => {
+          c.classList.remove('wait'); c.classList.add('ok');
+          by.textContent = 'Sara approved it';
+          const mine = run0;
+          fly(pts, () => { if (mine !== run0) return; stars += n; count(); if (stars === GOAL && pal) pal.say('Film night! With snacks?'); });
+        }, 950);
+      });
+    });
+    let run0 = 0;
+    claim.addEventListener('click', () => {
+      setLabel("Claimed. It's Layla's pick"); claim.disabled = true;
+      starShower(40);
+      again.focus({ preventScroll: true });
+    });
+    again.addEventListener('click', () => {
+      run0++; timers.forEach(clearTimeout); timers.clear();
+      stars = START; setLabel(label); count(); again.hidden = true;
+      chores.forEach(c => { c.setAttribute('aria-checked', 'false'); c.classList.remove('wait', 'ok'); $('.chore-by', c).textContent = ''; });
+      chores[0].focus({ preventScroll: true });
+    });
+    meter.style.setProperty('--v', START / GOAL);
+  }
+
+  /* ---------- Try it: the dinner vote ---------- */
+  {
+    const dishes = $$('.dish'), say = $('#voteSay');
+    let timers = [];
+    const tally = () => dishes.forEach(d => { const n = $$('.av', d).length; $('.dish-n', d).textContent = n; d.style.setProperty('--v', n / 5); });
+    const vote = (d, l, cls) => { const a = document.createElement('span'); a.className = 'av ' + cls; a.textContent = l; $('.dish-who', d).appendChild(a); tally(); };
+    dishes.forEach((d, i) => d.addEventListener('click', () => {
+      if (d.getAttribute('aria-pressed') === 'true') return;
+      timers.forEach(clearTimeout); timers = [];
+      dishes.forEach(x => { x.setAttribute('aria-pressed', String(x === d)); x.classList.remove('win'); $('.dish-who', x).innerHTML = ''; });
+      vote(d, 'You', 'av-you'); $('.av-you', d).style.fontSize = '11px';
+      say.textContent = 'You voted. Now the others…';
+      const other = dishes[(i + 1) % 3];
+      const order = [[d, 'S', 'av-s'], [other, 'O', 'av-o'], [d, 'L', 'av-l'], [other, 'A', 'av-a']];
+      order.forEach((o, k) => timers.push(setTimeout(() => vote(...o), reduce ? 0 : 650 + k * 520)));
+      timers.push(setTimeout(() => {
+        d.classList.add('win');
+        say.textContent = `${d.dataset.dish} wins, 3 votes to 2. It's on Friday's plan and ready for the shopping list.`;
+        if (pal) pal.say(/fish/i.test(d.dataset.dish) ? 'Fish! Best family ever.' : 'I wanted fish.');
+      }, reduce ? 0 : 3000));
+    }));
+  }
+
+  /* ---------- The cat from the film keeps you company ---------- */
+  {
+    const el = $('#pal'), say = $('#palSay'), LINES = {
+      gallery: ['Ooh, shiny.'], film: ["I'm in this one."], try: ['Vote fish. Trust me.'], devices: ['Big screen. Big nap.'],
+      hub: ['I sit in front of this one.'], weather: ['I only do sunshine.'], blocks: ['Do cats get a role?'], steps: ['Invite me too.'],
+      privacy: ['I saw nothing.'], soon: ['Paws crossed.'], get: ['Take me home?'],
+    };
+    let off = false; try { off = sessionStorage.getItem('oh-cat') === 'off'; } catch (e) { /* private mode */ }
+    if (el && !off) {
+      const secs = $$('main > section').filter(s => s.id || s.classList.contains('blocks'));
+      const small = matchMedia('(max-width:980px)');
+      let here = '', hour = -1, tQuiet = 0, tNap = 0, allowed = false;
+      el.hidden = false;
+      const awake = () => { if (el.classList.contains('nap')) el.classList.remove('nap', 'talk'); clearTimeout(tNap); tNap = setTimeout(nap, 25000); };
+      const nap = () => { if (!allowed || small.matches) return; clearTimeout(tQuiet); say.textContent = 'zzz…'; el.classList.remove('hop'); el.classList.add('talk', 'nap'); };
+      pal = {
+        say(t) {
+          if (!allowed || off) return;
+          awake(); say.textContent = t;
+          el.classList.remove('hop'); void el.offsetWidth; el.classList.add('up', 'talk', 'hop');
+          clearTimeout(tQuiet);
+          // On small screens the cat pops up to speak, then ducks away again so it never sits on the text
+          tQuiet = setTimeout(() => { el.classList.remove('talk'); if (small.matches) el.classList.remove('up'); }, 3400);
+        },
+      };
+      const look = () => {
+        const mid = innerHeight * 0.55;
+        const s = secs.find(x => { const r = x.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
+        const id = s ? s.id || 'blocks' : '';
+        const foot = $('.foot').getBoundingClientRect().top < innerHeight - 40;
+        // Not over the opening, the footer (the cat lives there), a playing film, or the gallery's buttons on a phone
+        allowed = !!id && id !== 'top' && !foot && !(id === 'film' && frame.classList.contains('playing')) && !(id === 'gallery' && small.matches);
+        if (!allowed) { el.classList.remove('up', 'talk', 'nap'); here = id; return; }
+        if (!small.matches) el.classList.add('up');
+        if (id === 'day') {
+          const h = parseInt(clock.textContent, 10), m = h < 8 ? 0 : h < 15 ? 1 : h < 18 ? 2 : h < 21 ? 3 : 4;
+          if (m !== hour || here !== id) { hour = m; here = id; pal.say(['Good morning!', 'Is it lunch yet?', 'The kids are back!', 'Dinner time. My favourite.', 'Bedtime. Finally.'][m]); }
+          return;
+        }
+        if (id !== here) { here = id; if (LINES[id]) pal.say(LINES[id][0]); }
+      };
+      let tick = false;
+      addEventListener('scroll', () => { awake(); if (!tick) { tick = true; requestAnimationFrame(() => { tick = false; look(); }); } }, { passive: true });
+      addEventListener('pointermove', awake, { passive: true }); addEventListener('keydown', awake);
+      $('#filmPlay').addEventListener('click', look);
+      $('#palCat').addEventListener('click', () => pal.say(found === 0 ? 'Seen my socks? I lost five.' : found < socks.length ? `${socks.length - found} socks to go.` : 'Warm paws. Thank you.'));
+      $('#palX').addEventListener('click', () => { off = true; el.classList.remove('up', 'talk'); setTimeout(() => { el.hidden = true; }, 600); try { sessionStorage.setItem('oh-cat', 'off'); } catch (e) { /* private mode */ } });
+      // It has opinions about the weather
+      const WX = { rain: 'My fur!', storm: 'Under the bed. Now.', snow: 'Cold toes. No socks.', heat: 'Finally, a warm floor.', fog: "Can't see my bowl.", clear: 'Sun spot. Mine.' };
+      $$('[data-fx]').forEach(b => b.addEventListener('pointerup', () => pal.say(WX[b.dataset.fx])));
+      awake(); look();
+    }
+  }
 
   /* ---------- High-end motion ---------- */
   // Inertial scrolling for mouse wheels on desktop (trackpads and touch keep their own feel)
