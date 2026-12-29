@@ -89,3 +89,10 @@ export function validateMemory(v: MemoryDraft, today = new Date()): Record<strin
 
 /** "3 photos", "1 photo". */
 export const photoCount = (n: number) => `${n} photo${n === 1 ? '' : 's'}`;
+
+/** The memory with this person's heart added or taken away. Other memories come back unchanged. */
+export function withHeart(memory: Memory, { memoryId, userId, on }: { memoryId: string; userId: string; on: boolean }): Memory {
+  if (memory.id !== memoryId) return memory;
+  const others = memory.hearts.filter((id) => id !== userId);
+  return { ...memory, hearts: on ? [...others, userId] : others };
+}

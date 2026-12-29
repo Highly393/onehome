@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { openJson, openRows } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
 import type { FoodProfile, MealPlanRow } from '@/lib/models';
+import { optimistic, rollBack } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
 
 import { combineRules, EMPTY_RULES, rulesFromProfile, shoppingFor, type FoodRules, type PlanEntry } from './planner';
 import type { Slot } from './recipes';
-import type { MealOption, VoteValue } from './votes';
+import { type MealOption, type VoteValue, withVote } from './votes';
 
 export type FoodProfileInput = Pick<FoodProfile, 'cuisines' | 'diet' | 'halal' | 'allergies' | 'health' | 'weight_kg' | 'goal'>;
 
@@ -277,6 +278,14 @@ export function useMealVoteMutations(householdId: string, userId: string) {
     /** Yes, no, or take your vote back (null). */
     vote: useMutation({
       mutationFn: ({ optionId, value }: { optionId: string; value: VoteValue | null }) => castVote(optionId, value),
+      // Your vote counts on screen straight away. Whether it settles the meal is still the server's call.
+      onMutate: optimistic<{ optionId: string; value: VoteValue | null }, MealOption[]>(qc, ['meal-votes', householdId], (cached, v) =>
+        withVote(cached, v.optionId, userId, v.value),
+      ),
+      onError: (error, input, context) => {
+        rollBack(error, input, context);
+        done();
+      },
       onSuccess: settled,
     }),
     /** A parent picks an idea when the family can't agree. */

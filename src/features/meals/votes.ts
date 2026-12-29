@@ -68,6 +68,14 @@ export function tallyMeal(options: MealOption[], memberIds: string[]): MealTally
 export const myVote = (option: MealOption, userId: string): VoteValue | null =>
   option.votes.find((v) => v.userId === userId)?.vote ?? null;
 
+/** The options with one person's vote changed, or taken back when `value` is null. */
+export const withVote = (options: MealOption[], optionId: string, userId: string, value: VoteValue | null): MealOption[] =>
+  options.map((o) => {
+    if (o.id !== optionId) return o;
+    const others = o.votes.filter((v) => v.userId !== userId);
+    return { ...o, votes: value === null ? others : [...others, { userId, vote: value }] };
+  });
+
 /** Group a week's options by meal ("YYYY-MM-DD|slot"). */
 export function byMeal(options: MealOption[]): Map<string, MealOption[]> {
   const m = new Map<string, MealOption[]>();

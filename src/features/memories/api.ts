@@ -4,9 +4,10 @@ import { keepLocked, openFile, openRow, openRows } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
 import { blobBytes, cachedFileUri, readPickedBytes } from '@/lib/local-file';
 import type { MemoryPhoto } from '@/lib/models';
+import { optimistic, rollBack } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
 
-import { MAX_PHOTO_BYTES, type Memory, memoryPhotoPath, newFileId } from './logic';
+import { MAX_PHOTO_BYTES, type Memory, memoryPhotoPath, newFileId, withHeart } from './logic';
 
 export const MEMORIES_BUCKET = 'family-memories';
 
@@ -142,6 +143,8 @@ async function addPhotos(
   return uploaded;
 }
 
+type HeartInput = { memoryId: string; userId: string; on: boolean };
+
 export function useMemoryMutations(householdId: string) {
   const qc = useQueryClient();
   const invalidate = () => qc.invalidateQueries({ queryKey: ['memories'] });
@@ -200,7 +203,7 @@ export function useMemoryMutations(householdId: string) {
       onSuccess: invalidate,
     }),
     heart: useMutation({
-      mutationFn: async ({ memoryId, on }: { memoryId: string; on: boolean }) => {
+      mutationFn: async ({ memoryId, on }: HeartInput) => {
         if (on) {
           const { error } = await supabase.from('memory_hearts').insert({ memory_id: memoryId });
           if (error && error.code !== '23505') throw error;
@@ -210,7 +213,12 @@ export function useMemoryMutations(householdId: string) {
           if (error) throw error;
         }
       },
-      onSuccess: invalidate,
+      // The heart fills in straight away, in the album and on the open memory.
+      onMutate: optimistic<HeartInput, Memory | Memory[]>(qc, ['memories'], (cached, input) =>
+        Array.isArray(cached) ? cached.map((m) => withHeart(m, input)) : withHeart(cached, input),
+      ),
+      onError: rollBack,
+      onSettled: invalidate,
     }),
   };
 }
