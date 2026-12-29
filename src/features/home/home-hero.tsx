@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, AvatarStack, Glass, Icon, LiveDot, PressableScale, Text, Wash, type IconName } from '@/components/ui';
 import type { EventWithMembers } from '@/features/calendar/api';
@@ -18,6 +17,7 @@ import { describeWeather } from '@/features/weather/weather';
 import { WeatherEffects } from '@/features/weather/weather-effects';
 import { formatTime } from '@/lib/dates';
 import { pullDistance } from '@/lib/scroll';
+import { useTopInset } from '@/lib/top-inset';
 import { weatherGradients } from '@/theme/ambient';
 import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
@@ -63,7 +63,7 @@ export interface HomeHeroProps {
 /** Home's opening: your house under the real sky, one number to read first, and the details on glass. */
 export function HomeHero({ offset, page, greeting, date, person, unread, next, ready, openTasks, overdue, toBuy }: HomeHeroProps) {
   const { spacing, radius, phase } = useTheme();
-  const insets = useSafeAreaInsets();
+  const topInset = useTopInset();
   const reduced = useReducedMotion();
   const height = useHeroHeight();
   const household = useCurrentHousehold();
@@ -98,7 +98,7 @@ export function HomeHero({ offset, page, greeting, date, person, unread, next, r
         <Wash gradient={`linear-gradient(180deg, ${page}00 78%, ${page} 100%)`} />
       </Animated.View>
 
-      <View style={{ flex: 1, paddingTop: insets.top + spacing.sm, paddingHorizontal: spacing.xxl, justifyContent: 'space-between' }}>
+      <View style={{ flex: 1, paddingTop: topInset + spacing.sm, paddingHorizontal: spacing.xxl, justifyContent: 'space-between' }}>
         <View style={{ gap: spacing.xxl }}>
           <View style={styles.row}>
             <MenuButton dark={dark} />

@@ -12,6 +12,7 @@ import { useTabBarSpace } from '@/features/navigation/tab-bar-space';
 import { HiddenSock } from '@/features/socks/hidden-sock';
 import type { SockId } from '@/features/socks/store';
 import { haptics } from '@/lib/haptics';
+import { useTopInset } from '@/lib/top-inset';
 import { useTheme } from '@/theme/theme-provider';
 import { fonts } from '@/theme/fonts';
 import { pageTint, softInk } from '@/theme/tokens';
@@ -74,6 +75,7 @@ export function TabScreen({
 }) {
   const { spacing, scheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const topInset = useTopInset();
   const barSpace = useTabBarSpace();
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -118,7 +120,7 @@ export function TabScreen({
             <RefreshControl
               refreshing={refreshing}
               tintColor="#FFFFFF"
-              progressViewOffset={insets.top}
+              progressViewOffset={topInset}
               onRefresh={() => {
                 haptics.light();
                 onRefresh();
@@ -128,7 +130,7 @@ export function TabScreen({
         }>
         {/* Colour above the hero, so pulling down never shows a gap. */}
         <View style={[styles.bounce, { backgroundColor: hero.color }]} />
-        <View style={{ backgroundColor: hero.color, paddingTop: insets.top + 8, paddingHorizontal: spacing.xl, paddingBottom: 40, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: hero.color, paddingTop: topInset + 8, paddingHorizontal: spacing.xl, paddingBottom: 40, overflow: 'hidden' }}>
           <DotField color="rgba(255,255,255,0.22)" pitch={13} dot={2.2} />
           <Blob size={190} color="rgba(255,255,255,0.16)" secondColor="rgba(255,255,255,0.1)" style={styles.cornerBlob} />
           <Animated.View pointerEvents="none" style={[styles.cornerIcon, iconParallax]}>

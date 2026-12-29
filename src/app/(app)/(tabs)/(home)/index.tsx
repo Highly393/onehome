@@ -3,7 +3,6 @@ import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useScrollViewOffset } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { TabBarFade } from '@/components/tab-bar-fade';
@@ -47,6 +46,7 @@ import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
 import { pageTint, pastel } from '@/theme/tokens';
 import { haptics } from '@/lib/haptics';
+import { useTopInset } from '@/lib/top-inset';
 import { momentFor } from '@/features/delight/moments';
 import { SpinningTop } from '@/features/delight/spinning-top';
 
@@ -65,7 +65,7 @@ function useNow(everyMs = 30_000) {
 
 export default function Home() {
   const { colors, spacing, radius, scheme, phase } = useTheme();
-  const insets = useSafeAreaInsets();
+  const topInset = useTopInset();
   const barSpace = useTabBarSpace();
   const { profile } = useAuth();
   const userId = useUserId();
@@ -135,7 +135,7 @@ export default function Home() {
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollViewOffset(scrollRef);
   useScrollToTop(scrollRef);
-  const barAt = heroHeight - insets.top - 44;
+  const barAt = heroHeight - topInset - 44;
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(offset.value, [barAt - 40, barAt], [0, 1], 'clamp') }));
   const [pastHero, setPastHero] = useState(false);
   useAnimatedReaction(
@@ -162,7 +162,7 @@ export default function Home() {
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{ paddingBottom: spacing.huge + barSpace }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={heroDark ? '#FFFFFF' : '#0A1222'} progressViewOffset={insets.top} />}>
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={heroDark ? '#FFFFFF' : '#0A1222'} progressViewOffset={topInset} />}>
         <HomeHero
           offset={offset}
           page={page}
@@ -373,7 +373,7 @@ export default function Home() {
       {/* Compact bar */}
       <Animated.View
         pointerEvents="none"
-        style={[styles.bar, { paddingTop: insets.top, height: insets.top + 44, backgroundColor: page, borderBottomColor: colors.border }, barStyle]}>
+        style={[styles.bar, { paddingTop: topInset, height: topInset + 44, backgroundColor: page, borderBottomColor: colors.border }, barStyle]}>
         <Text variant="heading">{household.name}</Text>
       </Animated.View>
     </View>
