@@ -13,12 +13,38 @@ const isWeb = Platform.OS === 'web';
 /** The bytes of a file the person just picked, recorded or photographed. */
 export async function readPickedBytes(uri: string): Promise<Uint8Array> {
   if (isWeb) {
-    const res = await fetch(uri);
-    if (!res.ok) throw new Error('Couldn’t read that file. Please pick it again.');
-    return new Uint8Array(await res.arrayBuffer());
+    try {
+      const res = await fetch(uri);
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      return new Uint8Array(await res.arrayBuffer());
+    } catch {
+      // The browser reports this as a network error, but nothing was sent: the
+      // file was moved, deleted, or isn't fully downloaded to this computer.
+      throw new Error('Couldn’t read that file. Please pick it again.');
+    }
   }
   // Read straight from disk; fetch(file://) is unreliable on Android.
   return new File(uri).bytes();
+}
+
+/**
+ * Sorts out the picked files that can really be read. A browser only hands back
+ * a link to the file on disk, which breaks if the file moves or was never fully
+ * downloaded (an iCloud photo, say), so on the web each file is copied into
+ * memory now. Phones already make their own copy.
+ */
+export async function keepReadable<T extends { uri: string; mimeType?: string }>(files: T[]): Promise<{ kept: T[]; unreadable: number }> {
+  if (!isWeb) return { kept: files, unreadable: 0 };
+  const copies = await Promise.all(
+    files.map(async (file) => {
+      const bytes = await readPickedBytes(file.uri).catch(() => null);
+      URL.revokeObjectURL(file.uri);
+      if (!bytes?.byteLength) return null;
+      return { ...file, uri: URL.createObjectURL(new Blob([bytes as BlobPart], { type: file.mimeType })) };
+    }),
+  );
+  const kept = copies.filter((c) => c !== null);
+  return { kept, unreadable: files.length - kept.length };
 }
 
 const webCache = new Map<string, string>();

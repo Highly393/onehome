@@ -7,9 +7,10 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Button, DateTimeField, ErrorState, Icon, Screen, SkeletonList, Text, TextField, useToast } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { type PickedPhoto, useMemory, useMemoryMutations } from '@/features/memories/api';
-import { type Memory, MAX_PHOTOS, NOTE_MAX, parseDay, PLACE_MAX, sortPhotos, TITLE_MAX, toDay, validateMemory } from '@/features/memories/logic';
+import { type Memory, MAX_PHOTOS, NOTE_MAX, parseDay, PLACE_MAX, sortPhotos, TITLE_MAX, toDay, unreadableMessage, validateMemory } from '@/features/memories/logic';
 import { MemoryImage } from '@/features/memories/photos';
 import { toUserMessage } from '@/lib/errors';
+import { keepReadable } from '@/lib/local-file';
 import type { MemoryPhoto } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -63,7 +64,10 @@ function MemoryForm({ id, existing }: { id?: string; existing: Memory | null }) 
     };
     const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (res.canceled) return;
-    const picked: Slot[] = res.assets.slice(0, room).map((a) => ({ kind: 'new', photo: { uri: a.uri, width: a.width, height: a.height } }));
+    const { kept, unreadable } = await keepReadable(res.assets.slice(0, room));
+    if (unreadable) toast.error(unreadableMessage(unreadable));
+    if (!kept.length) return;
+    const picked: Slot[] = kept.map((a) => ({ kind: 'new', photo: { uri: a.uri, width: a.width, height: a.height } }));
     setSlots((s) => [...s, ...picked]);
     setErrors(({ photos: _, ...rest }) => rest);
   };
