@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 
 
+import { clearDeviceFiles } from '@/lib/device-files';
 import { unwrap } from '@/lib/errors';
 import { forgetOldKeys, openExport } from '@/lib/old-encryption';
 import { clearQueryCache } from '@/lib/query-cache';
@@ -14,12 +15,13 @@ export async function exportMyData(): Promise<string> {
   return JSON.stringify(data, null, 2);
 }
 
-/** Removes on-device traces of the account: scheduled reminders and saved choices. */
+/** Removes on-device traces of the account: scheduled reminders, saved choices and copies of files. */
 export async function clearDeviceData(): Promise<void> {
   await Promise.allSettled([
     Notifications.cancelAllScheduledNotificationsAsync(),
     SecureStore.deleteItemAsync('onehome.currentHousehold'),
     clearQueryCache(),
+    clearDeviceFiles(),
   ]);
 }
 

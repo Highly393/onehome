@@ -6,7 +6,7 @@ import { File, Paths } from 'expo-file-system';
 
 import { openFile, openJson, openRow, openRows } from '@/lib/old-encryption';
 import { toUserMessage, unwrap } from '@/lib/errors';
-import { blobBytes, cachedFileUri, readPickedBytes } from '@/lib/local-file';
+import { blobBytes, cachedFileUri, readPickedBytes, readPickedPhoto } from '@/lib/local-file';
 import type { Json } from '@/lib/database.types';
 import type { Conversation, Message } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -119,7 +119,8 @@ export function documentInfo(meta: unknown): DocumentInfo {
   const type = mimeType ?? (name ? documentMimeType(name) : null) ?? 'application/octet-stream';
   return {
     name: safeFileName(name ?? 'Document'),
-    mimeType: type,
+    // Anything that isn't a document the app sends is handled as plain bytes, whatever it claims to be.
+    mimeType: DOCUMENT_TYPES[type] ? type : 'application/octet-stream',
     size: typeof m.size === 'number' ? m.size : null,
     label: DOCUMENT_TYPES[type] ?? 'File',
   };
@@ -141,7 +142,7 @@ export { blobBytes };
 
 /** Uploads the file to the conversation's private folder. Returns its path. */
 async function uploadAttachment(conversationId: string, a: Attachment): Promise<string> {
-  const bytes = await readPickedBytes(a.uri);
+  const bytes = await (a.kind === 'image' ? readPickedPhoto(a.uri) : readPickedBytes(a.uri));
   if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('That file is too large to send (10 MB limit).');
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const path = attachmentPath(conversationId, a.mimeType, id, a.kind);

@@ -14,6 +14,7 @@ import { ToastProvider, useToast } from '@/components/ui';
 import { authErrorFromUrl, clearAuthParamsFromAddressBar, exchangeCodeFromUrl } from '@/features/auth/api';
 import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
 import { HouseholdProvider, useHousehold } from '@/features/household/household-provider';
+import { inviteCodeFromUrl, usePendingInvite } from '@/features/household/pending-invite';
 import { BrandIntro } from '@/features/intro/brand-intro';
 import { configureNotifications } from '@/features/reminders/local-notifications';
 import { AppLockProvider } from '@/features/security/app-lock';
@@ -97,7 +98,8 @@ function RootNavigator() {
       clearAuthParamsFromAddressBar();
       return;
     }
-    if (/[?&]code=/.test(url)) {
+    // An invitation link has a ?code= too, but it isn't a sign-in code.
+    if (/[?&]code=/.test(url) && !inviteCodeFromUrl(url)) {
       exchangeCodeFromUrl(url).catch(() => {
         // Usually a confirmation link opened in a different browser (e.g. Gmail opens
         // Safari, but they signed up inside Instagram). The email is confirmed anyway.
@@ -111,6 +113,7 @@ function RootNavigator() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
+  usePendingInvite(url, { ready, signedIn: !!session && !recovering });
 
   if (!ready) return null;
 

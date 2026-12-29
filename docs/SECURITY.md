@@ -33,6 +33,7 @@ Content is saved as it is written. It is **not end-to-end encrypted**: row-level
 - Points only change through `review_chore`, `claim_reward`, `settle_claim` and `give_points`; nobody can write the ledger directly (migration 15).
 - Activity and notification text is generic ("added a task") and pushes never contain message text.
 - The offline cache on the phone holds readable content (protected by the OS sandbox, device encryption and the optional app lock).
+- **Photos lose their hidden details before upload.** `src/lib/photo-metadata.ts` removes the place, camera and time from JPEG, PNG, WebP, HEIC and AVIF files on the phone, without changing the picture. A photo it can't read isn't sent. Photos uploaded before 30 December 2026 were not changed.
 
 ### The family key, removed in migration 20
 
@@ -67,6 +68,12 @@ The UI mirrors these in `src/features/household/permissions.ts`, but the databas
 ## Device cache
 
 React Query results are persisted to AsyncStorage so the app works offline and survives app updates. Sensitive queries (food profiles, invitations, signed attachment URLs, data exports) are excluded from disk. The cache is cleared on sign-out, on "Sign out of all devices" and on account deletion. Signed-in sessions stay in SecureStore (Keychain/Keystore), never in AsyncStorage.
+
+Signing out also removes files the app opened, exported or cached, the image cache and delivered notifications (`src/lib/device-files.ts`). Android's cloud backup is off for the app, from the next store build. Full-screen photos and message previews close when the app goes to the background.
+
+## Web app and website
+
+`vercel.json` and `website/vercel.json` send a Content Security Policy: scripts only from the site itself, connections only to Supabase, the weather service and the news feeds, and no framing by other sites. A new outside service has to be added there first, or browsers will block it. `src/__tests__/web-headers.test.ts` checks that every address the app uses is on the list.
 
 ## Social sign-in
 

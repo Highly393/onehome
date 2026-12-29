@@ -3,8 +3,8 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { ScreenTitle } from '@/components/brand';
-import { Button, Card, Icon, Screen, Text, TextField, type TextFieldHandle } from '@/components/ui';
-import { signUp } from '@/features/auth/api';
+import { Button, Card, Icon, Screen, Text, TextField, type TextFieldHandle, useToast } from '@/components/ui';
+import { resendConfirmation, signUp } from '@/features/auth/api';
 import { WaveScaffold } from '@/features/intro/wave-header';
 import { toUserMessage } from '@/lib/errors';
 import { signUpSchema, validate } from '@/lib/validation';
@@ -18,6 +18,8 @@ export default function SignUp() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [confirmSent, setConfirmSent] = useState(false);
+  const [resending, setResending] = useState(false);
+  const toast = useToast();
   const emailRef = useRef<TextFieldHandle>(null);
   const passwordRef = useRef<TextFieldHandle>(null);
 
@@ -36,6 +38,18 @@ export default function SignUp() {
     }
   };
 
+  const resend = async () => {
+    setResending(true);
+    try {
+      await resendConfirmation(email.trim());
+      toast.success('Sent again. It can take a minute to arrive.');
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setResending(false);
+    }
+  };
+
   if (confirmSent) {
     return (
       <Screen edgeTop>
@@ -43,10 +57,11 @@ export default function SignUp() {
         <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
           <Icon name="mail-unread-outline" size={24} color={colors.primary} />
           <Text tone="textSecondary" style={{ flex: 1 }}>
-            Didn’t get it? Check spam, or try signing in once you’ve confirmed.
+            Didn’t get it? Check your spam folder first, then send it again.
           </Text>
         </Card>
         <Button label="Go to sign in" onPress={() => router.replace('/sign-in')} />
+        <Button label="Send the email again" variant="ghost" onPress={resend} loading={resending} testID="resend-confirmation" />
       </Screen>
     );
   }
