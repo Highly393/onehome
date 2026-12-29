@@ -35,7 +35,7 @@ export default function MemoryScreen() {
           const heartNames = data.hearts.map((u) => household.membersById.get(u)?.profile).filter((p) => !!p);
           const toggleHeart = () => {
             haptics.light();
-            heart.mutate({ memoryId: data.id, on: !hearted }, { onError: (e) => toast.error(e) });
+            heart.mutate({ memoryId: data.id, userId, on: !hearted }, { onError: (e) => toast.error(e) });
           };
           const confirmDelete = () =>
             Alert.alert('Delete this memory?', `Its ${photoCount(photos.length)} will be removed for everyone in the family.`, [

@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { keepLocked, openRow, openRows } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
-import type { ReminderScope } from '@/lib/models';
+import type { AppNotification, Reminder, ReminderScope } from '@/lib/models';
+import { optimistic, rollBack } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
 
 // ---------------------------------------------------------------- dashboard
@@ -125,6 +126,11 @@ export function useNotifications(householdId: string) {
   });
 }
 
+const markSeen = (rows: AppNotification[], id?: string) => {
+  const now = new Date().toISOString();
+  return rows.map((n) => (n.read_at || (id && n.id !== id) ? n : { ...n, read_at: now }));
+};
+
 export function useNotificationMutations(householdId: string) {
   const qc = useQueryClient();
   const done = () => {
@@ -135,7 +141,9 @@ export function useNotificationMutations(householdId: string) {
     markRead: useMutation({
       mutationFn: async (id: string) =>
         unwrap(await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)),
-      onSuccess: done,
+      onMutate: optimistic<string, AppNotification[]>(qc, ['notifications', householdId], (cached, id) => markSeen(cached, id)),
+      onError: rollBack,
+      onSettled: done,
     }),
     markAllRead: useMutation({
       mutationFn: async () =>
@@ -146,7 +154,9 @@ export function useNotificationMutations(householdId: string) {
             .eq('household_id', householdId)
             .is('read_at', null),
         ),
-      onSuccess: done,
+      onMutate: optimistic<void, AppNotification[]>(qc, ['notifications', householdId], (cached) => markSeen(cached)),
+      onError: rollBack,
+      onSettled: done,
     }),
     clear: useMutation({
       mutationFn: async () =>
@@ -212,7 +222,11 @@ export function useReminderMutations(householdId: string) {
     update: useMutation({
       mutationFn: async ({ id, input }: { id: string; input: Partial<ReminderInput> & { is_done?: boolean } }) =>
         openRow('reminders', unwrap(await supabase.from('reminders').update(keepLocked(input)).eq('id', id).select('*').single())),
-      onSuccess: done,
+      onMutate: optimistic<{ id: string; input: Partial<ReminderInput> & { is_done?: boolean } }, Reminder[]>(qc, ['reminders', householdId], (cached, v) =>
+        cached.map((r) => (r.id === v.id ? { ...r, ...v.input } : r)),
+      ),
+      onError: rollBack,
+      onSettled: done,
     }),
     remove: useMutation({
       mutationFn: async (id: string) => {
