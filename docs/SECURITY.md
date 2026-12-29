@@ -10,7 +10,7 @@
 - No public profiles or household directory. Profiles are visible only to yourself and people you share a household with.
 - Minimal personal data: no birthdate, phone or address is collected. Children's accounts hold only a display name.
 - Sessions are stored in SecureStore (chunked), never AsyncStorage.
-- Rate limits enforced in the database, per person: 60 messages a minute; 200 tasks, events, list items, library items or reminders a minute; 20 announcements an hour; 30 invitations an hour; 20 invite-code lookups per 10 minutes on top of the 31^12 code space. These limits stop abuse and runaway clients, and the error is shown to the person as "You are doing that too quickly".
+- Rate limits enforced in the database, per person: 60 messages a minute; 200 tasks, events, lists, list items, library items or reminders a minute; 20 announcements an hour; 300 uploaded files an hour; 30 invitations an hour; 20 invite-code lookups per 10 minutes on top of the 31^12 code space. These limits stop abuse and runaway clients, and the error is shown to the person as "You are doing that too quickly".
 - Account deletion and data export are self-service (`delete_account`, `export_my_data`). An owner of a household with other members must transfer ownership first, so a family can't lose its data by accident.
 - Row-level security looks up the caller's households once per query (migration 6) instead of once per row. The access rules are the same, and it's about 25 times faster on large households.
 - No AI provider is wired up. The assistant screen says so; nothing is sent to external AI services.
@@ -77,7 +77,7 @@ Apple uses the native sheet with a SHA-256 nonce that Supabase verifies, so a st
 - [x] RLS on every public table (pgTAP asserts)
 - [x] Outsiders cannot read or write another household (pgTAP + integration)
 - [x] No self-elevation of role (pgTAP + integration)
-- [x] Anonymous access denied (integration)
+- [x] Anonymous access denied (integration), with no table grants for signed-out visitors (pgTAP)
 - [x] Invite tokens hashed; `token_hash` not selectable by clients
 - [x] No service-role key in the client bundle
 - [x] `.env` gitignored
