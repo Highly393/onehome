@@ -130,15 +130,21 @@ async function addPhotos(
       onProgress?.(++done, photos.length);
     }
   };
-  try {
-    await Promise.all([worker(), worker()]);
-  } catch (e) {
+  const stopOnError = (e: unknown) => {
+    queue.length = 0;
+    throw e;
+  };
+  // Wait for both, so the clean-up below also covers an upload that was still
+  // under way when the other one failed.
+  const results = await Promise.allSettled([worker().catch(stopOnError), worker().catch(stopOnError)]);
+  const failed = results.find((r) => r.status === 'rejected');
+  if (failed) {
     // Don't leave half-added photos behind.
     if (uploaded.length) {
       await supabase.from('memory_photos').delete().in('path', uploaded);
       await removeFiles(uploaded).catch(() => undefined);
     }
-    throw e;
+    throw failed.reason;
   }
   return uploaded;
 }

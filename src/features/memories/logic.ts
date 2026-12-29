@@ -96,3 +96,7 @@ export function withHeart(memory: Memory, { memoryId, userId, on }: { memoryId: 
   const others = memory.hearts.filter((id) => id !== userId);
   return { ...memory, hearts: on ? [...others, userId] : others };
 }
+
+/** What to say when some picked photos couldn't be opened. */
+export const unreadableMessage = (n: number) =>
+  `${n === 1 ? 'One photo' : `${n} photos`} couldn’t be opened. If ${n === 1 ? 'it’s' : 'they’re'} in iCloud, download ${n === 1 ? 'it' : 'them'} to this device first, then add ${n === 1 ? 'it' : 'them'} again.`;
