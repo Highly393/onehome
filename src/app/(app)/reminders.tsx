@@ -53,7 +53,7 @@ export default function Reminders() {
       <QueryState
         query={reminders}
         isEmpty={(d) => d.length === 0}
-        empty={<EmptyState icon="alarm-outline" title="No reminders" message="Set personal reminders, or household ones everyone sees." actionLabel="New reminder" onAction={() => router.push('/reminder/edit')} />}>
+        empty={<EmptyState icon="alarm-outline" scene="clock" title="No reminders" message="Set personal reminders, or household ones everyone sees." actionLabel="New reminder" onAction={() => router.push('/reminder/edit')} />}>
         {(data) => (
           <View style={{ gap: spacing.xl }}>
             {sections(data).map((s) => (

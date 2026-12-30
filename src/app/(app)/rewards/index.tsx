@@ -169,6 +169,7 @@ export default function Rewards() {
           empty={
             <EmptyState
               icon="gift-outline"
+              scene="gift"
               title="No rewards yet"
               message={adult ? 'Add things worth saving up for, like screen time, a treat or a day out.' : 'Ask a parent to add some rewards to save up for.'}
               actionLabel={adult ? 'Add a reward' : undefined}

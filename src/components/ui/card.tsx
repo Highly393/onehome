@@ -28,7 +28,7 @@ export function Card({
     padding: padded ? spacing.lg : 0,
     borderColor: colors.border,
     borderWidth: scheme === 'dark' ? StyleSheet.hairlineWidth : 0,
-    boxShadow: scheme === 'light' ? '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px rgba(0,0,0,0.04)' : undefined,
+    boxShadow: scheme === 'light' ? '0 1px 2px rgba(70,40,110,0.05), 0 8px 22px rgba(110,60,120,0.08)' : undefined,
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   // The touch target is the element its row lays out, so `flex` belongs there;

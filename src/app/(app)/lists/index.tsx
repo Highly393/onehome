@@ -49,6 +49,7 @@ export default function ListsScreen() {
         left: router.canGoBack() ? <HeroButton icon="chevron-back" label="Go back" onPress={() => router.back()} color={pastelInk.mint} /> : undefined,
         color: pastel.mint,
         icon: 'cart',
+        scene: 'basket',
         sub: 'Shared with the family',
         stat: lists.data ? { value: lists.data.length, label: lists.data.length === 1 ? 'list' : 'lists' } : undefined,
         actions: can.createList(household.role) ? (
@@ -76,6 +77,7 @@ export default function ListsScreen() {
           !adding ? (
             <EmptyState
               icon="cart-outline"
+              scene="basket"
               title="No lists yet"
               message="Create a grocery list and everyone can add to it and tick things off."
               actionLabel={can.createList(household.role) ? 'New list' : undefined}

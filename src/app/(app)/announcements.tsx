@@ -43,7 +43,7 @@ export default function Announcements() {
         isEmpty={(d) => d.length === 0}
         empty={
           <EmptyState
-            icon="megaphone-outline"
+            icon="megaphone-outline" scene="bell"
             title="No announcements yet"
             message="Share news with the whole household, like plans for the weekend or a change to pickup times."
             actionLabel={can.postAnnouncement(household.role) ? 'Post one' : undefined}

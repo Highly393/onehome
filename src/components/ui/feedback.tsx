@@ -8,16 +8,20 @@ import { useTheme } from '@/theme/theme-provider';
 import { Blob } from './blob';
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
+import { Scene, type SceneName } from './scene';
 import { Text } from './text';
 
 export function EmptyState({
   icon,
+  scene,
   title,
   message,
   actionLabel,
   onAction,
 }: {
   icon: IconName;
+  /** A little 3D scene to show in place of the icon. */
+  scene?: SceneName;
   title: string;
   message?: string;
   actionLabel?: string;
@@ -26,10 +30,14 @@ export function EmptyState({
   const { colors, spacing } = useTheme();
   return (
     <View style={[styles.center, { paddingVertical: spacing.xxxl, gap: spacing.md }]}>
-      <View style={styles.blobWrap}>
-        <Blob size={84} color={colors.primarySoft} secondColor={colors.primarySoft} style={StyleSheet.absoluteFill} />
-        <Icon name={icon} size={30} color={colors.primary} />
-      </View>
+      {scene ? (
+        <Scene name={scene} size={184} replay style={{ marginTop: -spacing.lg }} />
+      ) : (
+        <View style={styles.blobWrap}>
+          <Blob size={84} color={colors.primarySoft} secondColor={colors.primarySoft} style={StyleSheet.absoluteFill} />
+          <Icon name={icon} size={30} color={colors.primary} />
+        </View>
+      )}
       <Text variant="heading" align="center">
         {title}
       </Text>

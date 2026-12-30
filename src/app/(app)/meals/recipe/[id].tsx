@@ -15,7 +15,7 @@ export default function RecipeScreen() {
   const rules = useFoodRules(household.id);
   const recipe = RECIPES_BY_ID.get(id);
 
-  if (!recipe) return <EmptyState icon="restaurant-outline" title="Recipe not found" />;
+  if (!recipe) return <EmptyState icon="restaurant-outline" scene="pot" title="Recipe not found" />;
   const why = rules.data ? reasons(recipe, rules.data) : [];
   const serves = Math.max(household.members.length, 1);
 
