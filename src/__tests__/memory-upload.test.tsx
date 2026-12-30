@@ -7,7 +7,7 @@ import { useMemoryMutations } from '@/features/memories/api';
 const mockStored = new Set<string>();
 
 jest.mock('@/lib/local-file', () => ({
-  readPickedBytes: async (uri: string) => {
+  readPickedPhoto: async (uri: string) => {
     if (uri === 'broken') throw new Error('Couldn’t read that file. Please pick it again.');
     return new Uint8Array([1]);
   },

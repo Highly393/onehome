@@ -15,10 +15,12 @@ import {
   DotRule,
   Icon,
   PressableScale,
+  Scene,
   SectionHeader,
   Skeleton,
   Text,
   type IconName,
+  type SceneName,
 } from '@/components/ui';
 import { useAuth, useUserId } from '@/features/auth/auth-provider';
 import { useEvents } from '@/features/calendar/api';
@@ -214,18 +216,18 @@ export default function Home() {
         <View style={styles.actions}>
           {(
             [
-              can.createEvent(household.role) ? { icon: 'calendar', label: 'Event', href: '/event/edit' } : null,
-              can.createTask(household.role) ? { icon: 'checkmark-circle', label: 'Task', href: '/task/edit' } : null,
-              { icon: 'restaurant', label: 'Meals', href: '/meals' },
-              { icon: 'chatbubbles', label: 'Chat', href: '/chat' },
-              can.createTask(household.role) ? null : { icon: 'alarm', label: 'Reminder', href: '/reminder/edit' },
-            ] as ({ icon: IconName; label: string; href: Href } | null)[]
+              can.createEvent(household.role) ? { scene: 'calendar', label: 'Event', href: '/event/edit' } : null,
+              can.createTask(household.role) ? { scene: 'tasks', label: 'Task', href: '/task/edit' } : null,
+              { scene: 'pot', label: 'Meals', href: '/meals' },
+              { scene: 'chat', label: 'Chat', href: '/chat' },
+              can.createTask(household.role) ? null : { scene: 'clock', label: 'Reminder', href: '/reminder/edit' },
+            ] as ({ scene: SceneName; label: string; href: Href } | null)[]
           )
             .filter((a) => a !== null)
             .map((a, i) => (
-              <Reveal key={a.label} index={3 + i} style={{ flex: 1 }}>
-                <QuickAction icon={a.icon} label={a.label} href={a.href} />
-              </Reveal>
+              <View key={a.label} style={{ flex: 1 }}>
+                <QuickAction scene={a.scene} label={a.label} href={a.href} delay={260 + i * 150} />
+              </View>
             ))}
         </View>
 
@@ -286,14 +288,14 @@ export default function Home() {
         {/* Lists + reminders */}
         <View style={{ flexDirection: 'row', gap: spacing.lg }}>
           <Card style={{ flex: 1, gap: 4 }} onPress={() => router.push('/lists')} accessibilityLabel="Shopping lists">
-            <Icon name="cart" size={20} color={colors.primary} />
+            <Scene name="basket" size={64} idle={false} style={styles.cardScene} />
             <Text style={{ fontFamily: fonts.dot, fontSize: 24, lineHeight: 32, color: colors.text }}>{counts.data?.open_items ?? '–'}</Text>
             <Text variant="caption" tone="textSecondary">
               to buy across {lists.data?.length ?? 0} {lists.data?.length === 1 ? 'list' : 'lists'}
             </Text>
           </Card>
           <Card style={{ flex: 1, gap: 4 }} onPress={() => router.push('/reminders')} accessibilityLabel="Reminders">
-            <Icon name="alarm" size={20} color="#5856D6" />
+            <Scene name="clock" size={64} idle={false} style={styles.cardScene} />
             {nextReminders[0] ? (
               <>
                 <Text variant="bodyStrong" numberOfLines={2}>
@@ -393,9 +395,7 @@ function MealCard({ rows, hour, loading }: { rows?: { slot: string; recipe_id: s
       onPress={() => (recipe ? router.push({ pathname: '/meals/recipe/[id]', params: { id: recipe.id } }) : router.push('/meals'))}
       accessibilityLabel={recipe ? `${label}: ${recipe.name}` : 'Plan this week’s meals'}
       style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
-      <View style={[styles.upNextIcon, { backgroundColor: '#34C759' }]}>
-        <Icon name="restaurant" size={19} color="#FFFFFF" />
-      </View>
+      <Scene name="pot" size={64} idle={false} style={{ margin: -8 }} />
       <View style={{ flex: 1 }}>
         <Text variant="caption" tone="textSecondary">
           {recipe ? label : 'Meal planner'}
@@ -437,44 +437,36 @@ function Progress({ done, open }: { done: number; open: number }) {
   const pct = total ? done / total : 0;
   const allClear = open === 0;
   return (
-    <View style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View>
-          {/* Clearing the day's last task earns a halftone bloom. */}
-          {allClear && done ? <DotBurst color="#FF9500" size={56} /> : null}
-          <Icon name={allClear ? 'sparkles' : 'checkmark-circle'} size={16} color={allClear ? '#FF9500' : colors.primary} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <View style={{ flex: 1, gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View>
+            {/* Clearing the day's last task earns a halftone bloom. */}
+            {allClear && done ? <DotBurst color="#FF9500" size={56} /> : null}
+            <Icon name={allClear ? 'sparkles' : 'checkmark-circle'} size={16} color={allClear ? '#FF9500' : colors.primary} />
+          </View>
+          <Text variant="caption" tone="textSecondary" style={{ flex: 1 }}>
+            {allClear
+              ? done
+                ? `All clear. ${done} done today.`
+                : 'All clear. Nothing waiting on anyone.'
+              : done
+                ? `${done} done today · ${open} to go`
+                : `${open} open ${open === 1 ? 'task' : 'tasks'}`}
+          </Text>
         </View>
-        <Text variant="caption" tone="textSecondary" style={{ flex: 1 }}>
-          {allClear
-            ? done
-              ? `All clear. ${done} done today.`
-              : 'All clear. Nothing waiting on anyone.'
-            : done
-              ? `${done} done today · ${open} to go`
-              : `${open} open ${open === 1 ? 'task' : 'tasks'}`}
-        </Text>
+        {total ? <DotMeter value={pct} color={allClear ? '#34C759' : colors.primary} count={22} /> : null}
       </View>
-      {total ? <DotMeter value={pct} color={allClear ? '#34C759' : colors.primary} /> : null}
+      {/* A tick lands on the clipboard as the day's jobs get done. */}
+      <Scene name="tasks" size={96} filled={total ? pct : 1} idle={allClear} />
     </View>
   );
 }
 
-function QuickAction({ icon, label, href }: { icon: IconName; label: string; href: Href }) {
-  const { colors, scheme } = useTheme();
+function QuickAction({ scene, label, href, delay }: { scene: SceneName; label: string; href: Href; delay: number }) {
   return (
     <PressableScale accessibilityLabel={label} onPress={() => router.push(href)} haptic scaleTo={0.92} style={styles.action}>
-      <View
-        style={[
-          styles.actionIcon,
-          {
-            backgroundColor: colors.surface,
-            boxShadow: scheme === 'light' ? '0 1px 2px rgba(0,0,0,0.05), 0 4px 12px rgba(0,0,0,0.05)' : undefined,
-            borderColor: colors.border,
-            borderWidth: scheme === 'dark' ? StyleSheet.hairlineWidth : 0,
-          },
-        ]}>
-        <Icon name={icon} size={22} color={colors.primary} />
-      </View>
+      <Scene name={scene} size={80} delay={delay} idle={false} />
       <Text variant="caption" tone="textSecondary">
         {label}
       </Text>
@@ -496,11 +488,10 @@ function QuietLine({ icon, text }: { icon: IconName; text: string }) {
 
 const styles = StyleSheet.create({
   digestLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  upNextIcon: { width: 40, height: 40, borderRadius: 12, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   birthday: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderCurve: 'continuous' },
   actions: { flexDirection: 'row', justifyContent: 'space-between' },
-  action: { alignItems: 'center', gap: 8, flex: 1 },
-  actionIcon: { width: 56, height: 56, borderRadius: 20, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  action: { alignItems: 'center', gap: 4, flex: 1 },
+  cardScene: { marginLeft: -8, marginTop: -8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
 });

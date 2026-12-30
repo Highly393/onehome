@@ -76,7 +76,7 @@ export async function syncReminderNotifications(reminders: Reminder[]): Promise<
     if (existing.has(identifier)) continue;
     await Notifications.scheduleNotificationAsync({
       identifier,
-      content: { title: r.title, body: r.notes ?? 'OneHome reminder', data: { url: '/reminders' } },
+      content: { title: r.title, body: r.notes ?? 'OneHome reminder', data: { link: '/reminders' } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(r.remind_at),

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import * as Crypto from 'expo-crypto';
+
 import { keepLocked, openRow, openRows } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
 import type { EventCategory, EventRow, Recurrence } from '@/lib/models';
@@ -88,12 +90,17 @@ export function useEventMutations(householdId: string) {
   };
   return {
     create: useMutation({
-      mutationFn: async ({ memberIds, ...input }: EventInput) => {
-        const row = unwrap(
-          await supabase.from('events').insert({ ...input, household_id: householdId }).select('id').single(),
-        );
-        await syncMembers(householdId, row.id, memberIds, []);
-        return row.id;
+      /** Pass the same `id` when trying again, so a half-finished save is completed rather than repeated. */
+      mutationFn: async ({ memberIds, id = Crypto.randomUUID(), ...input }: EventInput & { id?: string }) => {
+        const { error } = await supabase.from('events').insert({ ...input, id, household_id: householdId });
+        let existing: string[] = [];
+        if (error?.code === '23505') {
+          // An earlier try got this far. Bring it up to date and add whoever is missing.
+          const row = unwrap(await supabase.from('events').update(input).eq('id', id).select('event_members(user_id)').single());
+          existing = row.event_members.map((m) => m.user_id);
+        } else if (error) throw error;
+        await syncMembers(householdId, id, memberIds, existing);
+        return id;
       },
       onSuccess: done,
     }),

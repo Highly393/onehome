@@ -2,10 +2,11 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Text } from '@/components/ui';
+import { PrivateModal } from '@/components/ui/private-modal';
 import { useTheme } from '@/theme/theme-provider';
 
 import {
@@ -48,7 +49,7 @@ export function ChatImage({ path, meta }: { path: string; meta: Meta | null }) {
           )}
         </View>
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <PrivateModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'black' }}>
           {uri ? <Image source={{ uri }} style={{ flex: 1 }} contentFit="contain" /> : null}
           <Pressable
@@ -60,7 +61,7 @@ export function ChatImage({ path, meta }: { path: string; meta: Meta | null }) {
             <Icon name="close" size={24} color="#FFFFFF" />
           </Pressable>
         </View>
-      </Modal>
+      </PrivateModal>
     </>
   );
 }

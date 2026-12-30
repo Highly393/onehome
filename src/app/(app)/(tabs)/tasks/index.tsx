@@ -53,6 +53,7 @@ export default function TasksScreen() {
         word: 'Tasks',
         color: pastel.butter,
         icon: 'checkmark-done',
+        scene: 'tasks',
         sub: filter === 'done' ? 'Done and dusted' : household.name,
         stat: filter !== 'done' && tasks.data ? { value: tasks.data.length, label: 'to do' } : undefined,
         actions: can.createTask(household.role) ? (
@@ -74,6 +75,7 @@ export default function TasksScreen() {
         empty={
           <EmptyState
             icon={filter === 'done' ? 'trophy-outline' : 'checkmark-done-outline'}
+            scene={filter === 'done' ? 'gift' : 'tasks'}
             title={filter === 'done' ? 'Nothing completed yet' : filter === 'mine' ? 'Nothing on your plate' : 'No open tasks'}
             message={filter === 'done' ? 'Completed tasks will show up here.' : 'Add chores and to-dos, and assign them to whoever’s on it.'}
             actionLabel={filter !== 'done' && can.createTask(household.role) ? 'New task' : undefined}

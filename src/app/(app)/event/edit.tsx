@@ -1,3 +1,4 @@
+import * as Crypto from 'expo-crypto';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -42,6 +43,7 @@ function EventForm({ params, existing }: { params: Params; existing: EventWithMe
     return d;
   })();
 
+  const [newId] = useState(() => Crypto.randomUUID());
   const [title, setTitle] = useState(existing?.title ?? '');
   const [description, setDescription] = useState(existing?.description ?? '');
   const [location, setLocation] = useState(existing?.location ?? '');
@@ -94,7 +96,7 @@ function EventForm({ params, existing }: { params: Params; existing: EventWithMe
         { onSuccess: () => { toast.success('Event updated'); router.back(); }, onError },
       );
     } else {
-      create.mutate(input, { onSuccess: () => { toast.success('Added to the calendar'); router.back(); }, onError });
+      create.mutate({ ...input, id: newId }, { onSuccess: () => { toast.success('Added to the calendar'); router.back(); }, onError });
     }
   };
 

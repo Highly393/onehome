@@ -240,7 +240,7 @@ export default function CalendarScreen() {
             ))}
           </View>
         ) : (
-          <EmptyState icon="calendar-clear-outline" title="A clear month ahead" message="Nothing on the calendar for the next 30 days." actionLabel={can.createEvent(household.role) ? 'Add event' : undefined} onAction={newEvent} />
+          <EmptyState icon="calendar-clear-outline" scene="calendar" title="A clear month ahead" message="Nothing on the calendar for the next 30 days." actionLabel={can.createEvent(household.role) ? 'Add event' : undefined} onAction={newEvent} />
         )
       ) : (
         <View style={{ gap: spacing.sm }}>

@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
-import { Avatar, Button, Card, Checkbox, DotMeter, EmptyState, Icon, QueryState, Screen, Text, TextField, useToast, type TextFieldHandle } from '@/components/ui';
+import { Avatar, Button, Card, Checkbox, DotMeter, EmptyState, Icon, QueryState, Scene, Screen, Text, TextField, useToast, type TextFieldHandle } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
@@ -104,7 +104,7 @@ export default function ListDetail() {
       <QueryState
         query={items}
         isEmpty={(d) => d.length === 0}
-        empty={<EmptyState icon="basket-outline" title="This list is empty" message="Add items below. Try “2 x Milk”, and everyone in the house sees it instantly." />}>
+        empty={<EmptyState icon="basket-outline" scene="basket" title="This list is empty" message="Add items below. Try “2 x Milk”, and everyone in the house sees it instantly." />}>
         {(data) => (
           <View style={{ gap: spacing.lg }}>
             <TripProgress done={doneCount} total={data.length} />
@@ -192,14 +192,15 @@ function TripProgress({ done, total }: { done: number; total: number }) {
   const { colors } = useTheme();
   const complete = total > 0 && done === total;
   return (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1, gap: 8 }}>
         <Text variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
           {complete ? 'Everything’s in the basket' : `${done} of ${total} in the basket`}
         </Text>
-        {complete ? <Icon name="checkmark-circle" size={20} color="#34C759" /> : null}
+        <DotMeter value={total ? done / total : 0} color={complete ? '#34C759' : colors.primary} count={22} />
       </View>
-      <DotMeter value={total ? done / total : 0} color={complete ? '#34C759' : colors.primary} />
+      {/* Fills up as things are ticked off. */}
+      <Scene name="basket" size={96} filled={total ? done / total : 0} idle={complete} />
     </View>
   );
 }

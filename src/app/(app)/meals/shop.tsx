@@ -41,7 +41,7 @@ export default function MealShopping() {
   };
 
   if (plan.isPending || lists.isPending) return <Screen><SkeletonList rows={5} /></Screen>;
-  if (!lines.length) return <Screen><EmptyState icon="cart-outline" title="Nothing planned yet" message="Plan some meals first, then come back here." /></Screen>;
+  if (!lines.length) return <Screen><EmptyState icon="cart-outline" scene="basket" title="Nothing planned yet" message="Plan some meals first, then come back here." /></Screen>;
 
   return (
     <Screen

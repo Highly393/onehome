@@ -65,7 +65,9 @@ async function attachFile(householdId: string, itemId: string, file: PickedFile)
         .single(),
     );
   } catch (e) {
-    await removeLibraryFile(up.path).catch(() => undefined);
+    // Refused by the server: don't leave the upload behind. Without an answer
+    // (no signal) the item may already point at the file, so it has to stay.
+    if ((e as { code?: string }).code) await removeLibraryFile(up.path).catch(() => undefined);
     throw e;
   }
   return up.path;

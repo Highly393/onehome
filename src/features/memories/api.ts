@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { keepLocked, openFile, openRow, openRows } from '@/lib/old-encryption';
 import { unwrap } from '@/lib/errors';
-import { blobBytes, cachedFileUri, readPickedBytes } from '@/lib/local-file';
+import { blobBytes, cachedFileUri, readPickedPhoto } from '@/lib/local-file';
 import type { MemoryPhoto } from '@/lib/models';
 import { optimistic, rollBack } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
@@ -84,7 +84,7 @@ export function useMemoryPhoto(photo: Pick<MemoryPhoto, 'path' | 'key_version'> 
 
 /** Reads a picked photo and uploads it. Returns its path. */
 async function uploadPhoto(householdId: string, memoryId: string, photo: PickedPhoto) {
-  const bytes = await readPickedBytes(photo.uri);
+  const bytes = await readPickedPhoto(photo.uri);
   if (bytes.byteLength > MAX_PHOTO_BYTES) throw new Error('One of the photos is too large (15 MB limit).');
   const path = memoryPhotoPath(householdId, memoryId, newFileId());
   const { error } = await supabase.storage
@@ -192,8 +192,9 @@ export function useMemoryMutations(householdId: string) {
       }) => {
         unwrap(await supabase.from('memories').update(keepLocked(fields)).eq('id', id).select('id').single());
         if (remove.length) {
-          await removeFiles(remove.map((p) => p.path));
+          // The album lets go of a photo before its file does, so a cut-off save never shows a broken one.
           unwrap(await supabase.from('memory_photos').delete().in('id', remove.map((p) => p.id)));
+          await removeFiles(remove.map((p) => p.path));
         }
         if (add.length) await addPhotos(householdId, id, add, nextPosition, onProgress);
       },

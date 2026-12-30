@@ -7,6 +7,7 @@ import { motion } from '@/theme/tokens';
 
 import { useTheme } from '@/theme/theme-provider';
 
+import { DotBurst } from './dot-burst';
 import { DotRule } from './dots';
 import { Icon, type IconName } from './icon';
 import { PressableScale } from './pressable-scale';
@@ -171,6 +172,8 @@ export function ChipRow({ children }: { children: ReactNode }) {
 export function Checkbox({ checked, onToggle, label }: { checked: boolean; onToggle: () => void; label: string }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
+  // Counts the ticks made here, so rows that were already done stay quiet.
+  const [ticks, setTicks] = useState(0);
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -180,9 +183,13 @@ export function Checkbox({ checked, onToggle, label }: { checked: boolean; onTog
       onPress={() => {
         // Completing something deserves a firmer tap than un-ticking it.
         if (checked) haptics.select();
-        else haptics.medium();
+        else {
+          haptics.medium();
+          setTicks((n) => n + 1);
+        }
         onToggle();
       }}>
+      {ticks && checked ? <DotBurst key={ticks} color={colors.primary} size={58} /> : null}
       <Animated.View
         style={[
           styles.check,

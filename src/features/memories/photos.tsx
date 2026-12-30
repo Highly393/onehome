@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Text } from '@/components/ui';
+import { PrivateModal } from '@/components/ui/private-modal';
 import type { MemoryPhoto } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -91,7 +92,7 @@ export function PhotoViewer({ photos, index, onClose }: { photos: MemoryPhoto[];
   const open = index !== null;
 
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} onShow={() => setCurrent(index ?? 0)} supportedOrientations={['portrait', 'landscape']}>
+    <PrivateModal visible={open} transparent animationType="fade" onRequestClose={onClose} onShow={() => setCurrent(index ?? 0)} supportedOrientations={['portrait', 'landscape']}>
       <View style={{ flex: 1, backgroundColor: 'black' }}>
         {open ? (
           <FlatList
@@ -120,6 +121,6 @@ export function PhotoViewer({ photos, index, onClose }: { photos: MemoryPhoto[];
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </PrivateModal>
   );
 }

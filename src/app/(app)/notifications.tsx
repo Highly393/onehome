@@ -53,7 +53,7 @@ export default function Notifications() {
       <QueryState
         query={notifications}
         isEmpty={(d) => d.length === 0}
-        empty={<EmptyState icon="notifications-off-outline" title="You’re all caught up" message="When someone assigns you a task, adds you to an event or posts an announcement, it shows up here." />}>
+        empty={<EmptyState icon="notifications-off-outline" scene="bell" title="You’re all caught up" message="When someone assigns you a task, adds you to an event or posts an announcement, it shows up here." />}>
         {(data) => (
           <View style={{ gap: spacing.sm }}>
             {data.map((n) => (
