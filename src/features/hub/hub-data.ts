@@ -177,3 +177,8 @@ export function rowsThatFit(height: number, row: number, gap: number, total: num
 
 /** Seconds between data refreshes while the hub is open: often enough to feel live. */
 export const HUB_REFRESH_MS = 60_000;
+
+/** Safari on iPhone and some TV browsers can't fill the screen, so the button isn't offered there. */
+export function canFullscreen(page: { documentElement: object } | undefined): boolean {
+  return !!page && 'requestFullscreen' in page.documentElement;
+}
