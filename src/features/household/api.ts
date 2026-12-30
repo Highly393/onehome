@@ -4,6 +4,8 @@ import { unwrap } from '@/lib/errors';
 import type { HouseholdKind, Role } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
+import { removeLeftoverFiles } from './leftover-files';
+
 export function useHouseholdMutations() {
   const qc = useQueryClient();
   const refreshAll = () => {
@@ -32,7 +34,12 @@ export function useHouseholdMutations() {
       onSuccess: refreshAll,
     }),
     remove: useMutation({
-      mutationFn: async (id: string) => unwrap(await supabase.from('households').delete().eq('id', id)),
+      mutationFn: async (id: string) => {
+        unwrap(await supabase.from('households').delete().eq('id', id));
+        // The household is gone either way; files that couldn't be removed stay
+        // on the list for next time.
+        await removeLeftoverFiles().catch(() => {});
+      },
       onSuccess: refreshAll,
     }),
     accept: useMutation({

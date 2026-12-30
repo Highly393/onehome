@@ -10,7 +10,7 @@
 - No public profiles or household directory. Profiles are visible only to yourself and people you share a household with.
 - Minimal personal data: no birthdate, phone or address is collected. Children's accounts hold only a display name.
 - Sessions are stored in SecureStore (chunked), never AsyncStorage.
-- Rate limits enforced in the database, per person: 60 messages a minute; 200 tasks, events, lists, list items, library items or reminders a minute; 20 announcements an hour; 300 uploaded files an hour; 30 invitations an hour; 20 invite-code lookups per 10 minutes on top of the 31^12 code space. These limits stop abuse and runaway clients, and the error is shown to the person as "You are doing that too quickly".
+- Rate limits enforced in the database, per person: 60 messages a minute; 200 tasks, events, lists, list items, library items or reminders a minute; 20 announcements an hour; 300 uploaded files an hour and 2 GB in total; 30 invitations an hour; 20 invite-code lookups per 10 minutes on top of the 31^12 code space. These limits stop abuse and runaway clients, and the error is shown to the person as "You are doing that too quickly".
 - Account deletion and data export are self-service (`delete_account`, `export_my_data`). An owner of a household with other members must transfer ownership first, so a family can't lose its data by accident.
 - Row-level security looks up the caller's households once per query (migration 6) instead of once per row. The access rules are the same, and it's about 25 times faster on large households.
 - No AI provider is wired up. The assistant screen says so; nothing is sent to external AI services.
@@ -34,6 +34,8 @@ Content is saved as it is written. It is **not end-to-end encrypted**: row-level
 - Activity and notification text is generic ("added a task") and pushes never contain message text.
 - The offline cache on the phone holds readable content (protected by the OS sandbox, device encryption and the optional app lock).
 - **Photos lose their hidden details before upload.** `src/lib/photo-metadata.ts` removes the place, camera and time from JPEG, PNG, WebP, HEIC and AVIF files on the phone, without changing the picture. A photo it can't read isn't sent. Photos uploaded before 30 December 2026 were not changed.
+- **Leaving ends access to everything**, including deleting what the person added. Their open tasks go back to unassigned and their notifications for that household are removed.
+- **Deleting a household removes its files.** The database keeps a list of them for the person who deleted it (`my_leftover_files`), and their app removes them from storage.
 
 ### The family key, removed in migration 20
 
