@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 
-import { Button, Card, Chip, ChipRow, DotField, ListRow, Screen, Segmented, SwitchRow, Text, useToast, Wash } from '@/components/ui';
+import { Card, Chip, ChipRow, DotField, ListRow, Screen, Segmented, SwitchRow, Text, useToast, Wash } from '@/components/ui';
 import { skyGradients, type SkyPhase } from '@/features/home/day-context';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { useNeighbourhood, useNeighbourhoodActions } from '@/features/neighbourhood/api';
+import { BuildingPicker } from '@/features/neighbourhood/building-picker';
 import type { HomeKind } from '@/features/neighbourhood/geo';
 import { NeighbourhoodView } from '@/features/neighbourhood/neighbourhood-view';
 import { useLocalWeather, useLocationAccess, useWeather } from '@/features/weather/api';
@@ -151,7 +152,7 @@ function NeighbourhoodCard() {
   const { spacing, radius, phase } = useTheme();
   const toast = useToast();
   const saved = useNeighbourhood().data;
-  const { turnOn, turnOff, nextHouse, setStyle } = useNeighbourhoodActions();
+  const { turnOn, turnOff, chooseHouse, setStyle } = useNeighbourhoodActions();
   const toggle = (on: boolean) => {
     if (turnOn.isPending) return;
     if (on) turnOn.mutate(undefined, { onError: (e) => toast.error(e) });
@@ -178,13 +179,14 @@ function NeighbourhoodCard() {
               <Chip key={s.label} label={s.label} selected={saved.style === s.value} onPress={() => setStyle.mutate({ saved, style: s.value })} />
             ))}
           </ChipRow>
-          {saved.candidates.length > 1 ? (
-            <Button label="Not your house? Try the next one" variant="secondary" onPress={() => nextHouse.mutate(saved)} />
-          ) : null}
+          <Text variant="caption" tone="textSecondary">
+            Tap your building. The blue dot is where you were.
+          </Text>
+          <BuildingPicker saved={saved} onPick={(index) => chooseHouse.mutate({ saved, index })} />
         </>
       ) : null}
       <Text variant="caption" tone="textMuted">
-        Buildings and roads © OpenStreetMap contributors. Only a rough area (about 500 m) is sent to get them. Your house is picked out on this device and the picture stays on it. Trees are decoration.
+        Buildings and roads © OpenStreetMap contributors. Only a rough area (about 500 m) is sent to get them. Your house is picked out on this device and the picture stays on it. Only what the map has is shown.
       </Text>
     </Card>
   );

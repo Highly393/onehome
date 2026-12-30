@@ -1,4 +1,5 @@
-import { HOME_KINDS, homeCandidates, homeKind, metresFrom, overpassQuery, parseNeighbourhood, roughCentre } from '@/features/neighbourhood/geo';
+import { buildingAt, HOME_KINDS, homeCandidates, homeKind, metresFrom, overpassQuery, parseNeighbourhood, roughCentre } from '@/features/neighbourhood/geo';
+import { planScale, renderPlan } from '@/features/neighbourhood/plan';
 import { renderNeighbourhood, schemeFor } from '@/features/neighbourhood/render';
 
 const here = { latitude: 25.20221, longitude: 55.24213 };
@@ -37,7 +38,7 @@ describe('the streets around home', () => {
     expect(data.buildings).toHaveLength(3);
     expect(data.roads).toHaveLength(1);
     expect(data.buildings[0]!.p).toHaveLength(4);
-    expect(parseNeighbourhood({}, centre)).toEqual({ buildings: [], roads: [] });
+    expect(parseNeighbourhood({}, centre)).toEqual({ buildings: [], roads: [], patches: [], trees: [] });
   });
 
   it('offers the house you are standing in first, then near ones only', () => {
@@ -72,5 +73,23 @@ describe('the streets around home', () => {
 
   it('gives different places different colours', () => {
     expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((n) => schemeFor(n * 13.7).wall)).size).toBeGreaterThan(2);
+  });
+
+  it('keeps the trees and parks the map has', () => {
+    const park = { ...square(30, 30, { leisure: 'park' }) };
+    const data = parseNeighbourhood({ elements: [park, { type: 'node', tags: { natural: 'tree' }, lat: 25.2021, lon: 55.2421 }] }, centre);
+    expect(data.patches).toHaveLength(1);
+    expect(data.trees).toHaveLength(1);
+    expect(data.buildings).toHaveLength(0);
+  });
+
+  it('picks the building you tap on the plan', () => {
+    const data = parseNeighbourhood(answer, centre);
+    const you = metresFrom(centre, here);
+    const { toScreen, toMap } = planScale(360, 300, you);
+    const [x, y] = toScreen([you[0] + 40, you[1]]);
+    expect(buildingAt(data.buildings, toMap(x, y))).toBe(0);
+    expect(buildingAt(data.buildings, [you[0] + 20, you[1] + 60])).toBeUndefined();
+    expect(renderPlan(data, 0, you, 360, 300)).not.toMatch(/NaN|undefined/);
   });
 });

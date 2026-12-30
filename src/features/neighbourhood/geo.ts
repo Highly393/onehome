@@ -30,9 +30,18 @@ export interface Road {
   w: number;
 }
 
+export interface Patch {
+  p: Point[];
+  water?: boolean;
+}
+
 export interface Neighbourhood {
   buildings: Building[];
   roads: Road[];
+  /** Parks, gardens and water. Missing on pictures saved by an older version. */
+  patches?: Patch[];
+  /** Trees the map knows about, one point each. */
+  trees?: Point[];
 }
 
 /** Degrees between grid points: about 500 m, so the request says which few streets, not which house. */
@@ -52,7 +61,7 @@ export function roughCentre({ latitude, longitude }: Coords): Coords {
 export function overpassQuery(centre: Coords): string {
   const lon = REACH / Math.max(0.2, Math.cos((centre.latitude * Math.PI) / 180));
   const box = [centre.latitude - REACH, centre.longitude - lon, centre.latitude + REACH, centre.longitude + lon].map((n) => n.toFixed(4)).join(',');
-  return `[out:json][timeout:25];(way["building"](${box});way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street|service|pedestrian)$"](${box}););out tags geom;`;
+  return `[out:json][timeout:25];(way["building"](${box});way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|service|pedestrian)$"](${box});way["leisure"~"^(park|garden|pitch|playground)$"](${box});way["landuse"~"^(grass|recreation_ground)$"](${box});way["natural"="water"](${box});node["natural"="tree"](${box}););out tags geom;`;
 }
 
 /** Where a position falls, in metres from the middle of the rough area. */
@@ -84,6 +93,8 @@ function tagNumber(v: unknown): number | undefined {
 interface Element {
   type?: string;
   tags?: Record<string, string>;
+  lat?: number;
+  lon?: number;
   geometry?: ({ lat?: number; lon?: number } | null)[];
 }
 
@@ -113,9 +124,13 @@ export function homeKind(b: Building, chosen?: HomeKind): HomeKind {
 /** Turns an Overpass answer into buildings and roads. Anything malformed is left out. */
 export function parseNeighbourhood(json: unknown, centre: Coords): Neighbourhood {
   const elements = (json as { elements?: Element[] } | null)?.elements;
-  const out: Neighbourhood = { buildings: [], roads: [] };
+  const out = { buildings: [] as Building[], roads: [] as Road[], patches: [] as Patch[], trees: [] as Point[] };
   if (!Array.isArray(elements)) return out;
   for (const e of elements) {
+    if (e?.type === 'node' && e.tags?.natural === 'tree' && typeof e.lat === 'number' && typeof e.lon === 'number') {
+      const [x, y] = metresFrom(centre, { latitude: e.lat, longitude: e.lon });
+      out.trees.push([round1(x), round1(y)]);
+    }
     if (e?.type !== 'way' || !Array.isArray(e.geometry)) continue;
     const points: Point[] = [];
     for (const g of e.geometry) {
@@ -138,6 +153,8 @@ export function parseNeighbourhood(json: unknown, centre: Coords): Neighbourhood
       out.buildings.push({ p: points, h: height, ...(kind ? { kind } : null) });
     } else if (tags.highway && points.length > 1) {
       out.roads.push({ p: points, w: WIDTHS[tags.highway] ?? 5 });
+    } else if ((tags.leisure || tags.landuse || tags.natural === 'water') && points.length > 3) {
+      out.patches.push({ p: points, ...(tags.natural === 'water' ? { water: true } : null) });
     }
   }
   return out;
@@ -172,6 +189,22 @@ function toEdge([x, y]: Point, p: readonly Point[]): number {
     const dy = by - ay;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
     best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+  }
+  return best;
+}
+
+/** The building someone pointed at: the one under the point, or one within arm's reach of it. */
+export function buildingAt(buildings: readonly Building[], at: Point, reach = 6): number | undefined {
+  let best: number | undefined;
+  let near = reach;
+  for (let i = 0; i < buildings.length; i++) {
+    const b = buildings[i]!;
+    if (inside(at, b.p)) return i;
+    const d = toEdge(at, b.p);
+    if (d <= near) {
+      near = d;
+      best = i;
+    }
   }
   return best;
 }
