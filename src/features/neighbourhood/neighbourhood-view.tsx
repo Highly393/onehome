@@ -12,7 +12,7 @@ export const NeighbourhoodView = memo(function NeighbourhoodView({ saved, phase 
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   const uri = useMemo(() => {
     if (!box?.w || !box.h) return null;
-    const { svg } = renderNeighbourhood(saved, saved.candidates[saved.pick] ?? saved.candidates[0]!, phase, box.w, box.h);
+    const { svg } = renderNeighbourhood(saved, saved.candidates[saved.pick] ?? saved.candidates[0]!, phase, box.w, box.h, saved.style);
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
   }, [saved, phase, box]);
   return (

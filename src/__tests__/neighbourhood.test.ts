@@ -1,5 +1,5 @@
-import { homeCandidates, metresFrom, overpassQuery, parseNeighbourhood, roughCentre } from '@/features/neighbourhood/geo';
-import { renderNeighbourhood } from '@/features/neighbourhood/render';
+import { HOME_KINDS, homeCandidates, homeKind, metresFrom, overpassQuery, parseNeighbourhood, roughCentre } from '@/features/neighbourhood/geo';
+import { renderNeighbourhood, schemeFor } from '@/features/neighbourhood/render';
 
 const here = { latitude: 25.20221, longitude: 55.24213 };
 const centre = roughCentre(here);
@@ -55,5 +55,22 @@ describe('the streets around home', () => {
       expect(home.y).toBeGreaterThan(640 * 0.3);
       expect(home.y).toBeLessThan(640 * 0.65);
     }
+  });
+
+  it('knows a flat from a house, and lets the person say otherwise', () => {
+    const data = parseNeighbourhood({ elements: [square(0, 0, { building: 'apartments' }), square(40, 0, { building: 'house' }), square(80, 0, { building: 'yes', 'building:levels': '8' })] }, centre);
+    expect(data.buildings.map((b) => homeKind(b))).toEqual(['flats', 'house', 'flats']);
+    expect(homeKind(data.buildings[0]!, 'villa')).toBe('villa');
+  });
+
+  it('draws each kind of home differently', () => {
+    const data = parseNeighbourhood(answer, centre);
+    const drawn = HOME_KINDS.map((kind) => renderNeighbourhood(data, 1, 'day', 390, 640, kind).svg);
+    expect(new Set(drawn).size).toBe(HOME_KINDS.length);
+    for (const svg of drawn) expect(svg).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it('gives different places different colours', () => {
+    expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((n) => schemeFor(n * 13.7).wall)).size).toBeGreaterThan(2);
   });
 });

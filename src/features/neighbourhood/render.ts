@@ -5,7 +5,7 @@
  */
 import type { SkyPhase } from '@/features/home/day-context';
 
-import { area, centroid, type Building, type Neighbourhood, type Point } from './geo';
+import { area, centroid, homeKind, type Building, type HomeKind, type Neighbourhood, type Point } from './geo';
 
 interface Palette {
   /** Sky bands, top to bottom. */
@@ -20,8 +20,6 @@ interface Palette {
   road: string;
   walls: readonly string[];
   roofs: readonly string[];
-  homeWall: string;
-  homeRoof: string;
   leaf: string;
   glass: string;
   /** Share of other people's windows that are lit. */
@@ -34,11 +32,25 @@ const WINDOW_LIT = '#FFE14D';
 const PAPER = '#FFFDF4';
 
 export const PALETTES: Record<SkyPhase, Palette> = {
-  dawn: { sky: ['#6FA8FF', '#FFA9C6', '#FFD98A'], burst: '#FFF1C2', hill: '#C68AE0', fog: '#FFD2B8', ground: '#8FDB5A', groundShade: '#5FB24A', road: '#B9B4D6', walls: ['#FFB38A', '#8ED9FF', '#FFE27A', '#D7A8FF'], roofs: ['#E8567A', '#5A67D8', '#FF8A3D'], homeWall: '#FFF07A', homeRoof: '#FF3B30', leaf: '#3FBF5A', glass: '#BDEBFF', lit: 0.3 },
-  day: { sky: ['#1E8BFF', '#55BEFF', '#B5ECFF'], burst: '#FFFFFF', hill: '#5CC9A7', fog: '#CDEFFF', ground: '#7ED957', groundShade: '#4CB548', road: '#A9B3C9', walls: ['#FF9E7A', '#7FD1FF', '#FFDD57', '#C9A0FF'], roofs: ['#E5484D', '#3E63DD', '#F76B15'], homeWall: '#FFE94A', homeRoof: '#F5222D', leaf: '#2FAE4E', glass: '#C9F1FF', lit: 0 },
-  dusk: { sky: ['#3B1C8C', '#B02A9C', '#FF7A3D'], burst: '#FFC247', hill: '#6B2A8F', fog: '#D9628A', ground: '#3FA66B', groundShade: '#24704F', road: '#7A6A9E', walls: ['#E8708A', '#8C7AE6', '#F59F4C', '#4FB3C9'], roofs: ['#8E1F5C', '#3B2A8C', '#B8432F'], homeWall: '#FFC83D', homeRoof: '#E8232B', leaf: '#1F8A5B', glass: '#7FD8FF', lit: 0.55 },
-  night: { sky: ['#0B0B3B', '#1D1B6B', '#3A2F9E'], burst: '#6B5BE0', hill: '#241B63', fog: '#3B329A', ground: '#1F5C6B', groundShade: '#143F52', road: '#45437A', walls: ['#4C53B8', '#6B46A8', '#2F6F99', '#7A4F8F'], roofs: ['#2A1F6B', '#4A1D5E', '#1E3A6E'], homeWall: '#F2B93B', homeRoof: '#C8203F', leaf: '#1B6B66', glass: '#2B2F6E', lit: 0.45 },
+  dawn: { sky: ['#6FA8FF', '#FFA9C6', '#FFD98A'], burst: '#FFF1C2', hill: '#C68AE0', fog: '#FFD2B8', ground: '#8FDB5A', groundShade: '#5FB24A', road: '#B9B4D6', walls: ['#FFB38A', '#8ED9FF', '#FFE27A', '#D7A8FF'], roofs: ['#E8567A', '#5A67D8', '#FF8A3D'], leaf: '#3FBF5A', glass: '#BDEBFF', lit: 0.3 },
+  day: { sky: ['#1E8BFF', '#55BEFF', '#B5ECFF'], burst: '#FFFFFF', hill: '#5CC9A7', fog: '#CDEFFF', ground: '#7ED957', groundShade: '#4CB548', road: '#A9B3C9', walls: ['#FF9E7A', '#7FD1FF', '#FFDD57', '#C9A0FF'], roofs: ['#E5484D', '#3E63DD', '#F76B15'], leaf: '#2FAE4E', glass: '#C9F1FF', lit: 0 },
+  dusk: { sky: ['#3B1C8C', '#B02A9C', '#FF7A3D'], burst: '#FFC247', hill: '#6B2A8F', fog: '#D9628A', ground: '#3FA66B', groundShade: '#24704F', road: '#7A6A9E', walls: ['#E8708A', '#8C7AE6', '#F59F4C', '#4FB3C9'], roofs: ['#8E1F5C', '#3B2A8C', '#B8432F'], leaf: '#1F8A5B', glass: '#7FD8FF', lit: 0.55 },
+  night: { sky: ['#0B0B3B', '#1D1B6B', '#3A2F9E'], burst: '#6B5BE0', hill: '#241B63', fog: '#3B329A', ground: '#1F5C6B', groundShade: '#143F52', road: '#45437A', walls: ['#4C53B8', '#6B46A8', '#2F6F99', '#7A4F8F'], roofs: ['#2A1F6B', '#4A1D5E', '#1E3A6E'], leaf: '#1B6B66', glass: '#2B2F6E', lit: 0.45 },
 };
+
+/** Each family's home gets its own colours, from where it stands, so no two look alike. */
+export const SCHEMES = [
+  { wall: '#FFE94A', roof: '#F5222D', door: '#12A594' },
+  { wall: '#7FE3D0', roof: '#F76B15', door: '#C2255C' },
+  { wall: '#FFB3C7', roof: '#5B3CC4', door: '#1C7ED6' },
+  { wall: '#FFF6E0', roof: '#1C7ED6', door: '#F03E3E' },
+  { wall: '#FFC078', roof: '#2B8A3E', door: '#7048E8' },
+  { wall: '#B5D8FF', roof: '#C92A2A', door: '#F59F00' },
+] as const;
+
+export function schemeFor(seed: number): (typeof SCHEMES)[number] {
+  return SCHEMES[Math.floor(chance(seed, 97) * SCHEMES.length)]!;
+}
 
 type Vec = readonly [number, number, number];
 
@@ -111,7 +123,7 @@ export interface Scene {
 /** "HOME", drawn as strokes so it looks the same whatever fonts a phone has. */
 const LETTERS = 'M0 10V0M0 5H6M6 0V10M10 0H16V10H10ZM20 10V0L23 6L26 0V10M36 0H30V10H36M30 5H35';
 
-export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phase: SkyPhase, width: number, height: number): Scene {
+export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phase: SkyPhase, width: number, height: number, chosen?: HomeKind): Scene {
   const c = PALETTES[phase];
   const source = data.buildings[homeIndex] ?? data.buildings[0];
   if (!source) return { svg: '', home: { x: 0, y: 0 } };
@@ -121,8 +133,18 @@ export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phas
   const sin = Math.sin(turn);
   /** Home at the middle, the camera south of it looking north. */
   const place = ([x, y]: Point): Point => [(x - ox) * cos - (y - oy) * sin, (x - ox) * sin + (y - oy) * cos];
-  const home: Building = { p: source.p.map(place), h: Math.max(source.h, 7) };
+  const kind = homeKind(source, chosen);
+  const tall = kind === 'flats' ? Math.min(30, Math.max(source.h, 17)) : Math.min(9, Math.max(source.h, 7));
+  const home: Building = { p: source.p.map(place), h: tall };
+  // Colours follow the home's own corner of the map, so they stay the same from day to day.
+  const scheme = schemeFor(ox * 3.1 + oy * 7.7 + source.p.length);
+  // By night the walls and roof take on the evening's blue.
+  const night = (hex: string) => (phase === 'night' ? blend(hex, '#2A2470', 0.28) : hex);
+  const homeWall = night(scheme.wall);
+  const homeRoof = night(scheme.roof);
   const span = Math.max(12, ...home.p.map(([x]) => Math.abs(x) * 2), ...home.p.map(([, y]) => Math.abs(y) * 2));
+  /** A tower needs the camera further back than its footprint alone would ask. */
+  const reach = kind === 'flats' ? Math.max(span, home.h * 1.25) : span;
 
   // Framing: home is big, in the lower middle, above the glass panel.
   const cx = width / 2;
@@ -132,7 +154,7 @@ export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phas
   const focal = Math.max(width, height * 0.62) * 1.3;
   // Tilted so the true horizon sits where the sky meets the hills.
   const pitch = Math.atan((cy - horizon) / focal);
-  const distance = Math.max(36, (focal * span) / target);
+  const distance = Math.max(36, (focal * reach) / target);
   const cam: Vec = [0, -distance * Math.cos(pitch), distance * Math.sin(pitch) + 3];
   const fwd: Vec = [0, Math.cos(pitch), -Math.sin(pitch)];
   const up: Vec = [0, Math.sin(pitch), Math.cos(pitch)];
@@ -246,12 +268,15 @@ export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phas
     const f = mine ? 0 : haze(d);
     const line = mine ? pen(distance) : pen(d) * 0.85;
     const rect = box(b.p);
-    const simple = mine ? rect.fill > 0.6 : rect.fill > 0.72 && area(b.p) < 450 && b.h <= 11;
-    const outline = simple ? rect.corners : b.p;
-    const wall = mine ? c.homeWall : c.walls[Math.floor(chance(seed, 1) * c.walls.length)]!;
-    const roof = mine ? c.homeRoof : c.roofs[Math.floor(chance(seed, 2) * c.roofs.length)]!;
+    const kindOf = mine ? kind : b.kind;
+    // Flats and villas have flat roofs; houses and townhouses get a pitched one.
+    const flatRoofed = kindOf === 'flats' || kindOf === 'villa' || kindOf === 'mosque';
+    const simple = !flatRoofed && (mine ? rect.fill > 0.6 : rect.fill > 0.72 && area(b.p) < 450 && b.h <= 11);
+    const outline = simple || (mine && rect.fill > 0.6) ? rect.corners : b.p;
+    const wall = mine ? homeWall : c.walls[Math.floor(chance(seed, 1) * c.walls.length)]!;
+    const roof = mine ? homeRoof : c.roofs[Math.floor(chance(seed, 2) * c.roofs.length)]!;
     const rise = simple ? Math.min(mine ? 4.2 : 3.6, Math.max(mine ? 2.6 : 1.6, b.h * 0.36)) : 0;
-    const top = Math.max(2.8, b.h - rise * 0.6);
+    const top = mine && flatRoofed ? b.h : Math.max(2.8, b.h - rise * 0.6);
     // Two tones only, like ink and flat colour: in the sun, or not.
     const shade = (a: Point, z: Point) => {
       const nx = z[1] - a[1];
@@ -274,8 +299,9 @@ export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phas
     for (const w of walls) {
       poly([[...w.a, 0], [...w.z, 0], [...w.z, top], [...w.a, top]], blend(wall, c.fog, f, w.light), line);
       if (f > 0.45 || w.length < 2.6) continue;
-      const floors = Math.min(mine ? 3 : 4, Math.max(1, Math.floor(top / 2.7)));
-      const columns = Math.min(mine ? 3 : 5, Math.max(1, Math.floor(w.length / (mine ? 3.4 : 3.6))));
+      const block = kindOf === 'flats';
+      const floors = Math.min(block ? 9 : mine ? 3 : 4, Math.max(1, Math.floor(top / 2.7)));
+      const columns = Math.min(block ? 6 : mine ? 3 : 5, Math.max(1, Math.floor(w.length / (mine ? 3.4 : 3.6))));
       const door = mine && w === front;
       for (let floor = 0; floor < floors; floor++) {
         for (let col = 0; col < columns; col++) {
@@ -292,11 +318,23 @@ export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phas
             poly(panel(w.a, w.z, t, z, 0.1, tall), INK);
             poly(panel(w.a, w.z, t, z + tall * 0.5, size, 0.1), INK);
           }
+          // Flats have a balcony under each window.
+          if (mine && block && floor > 0) poly(panel(w.a, w.z, t, z - 0.45, size + 0.9, 0.55), night(scheme.door), line * 0.7);
         }
       }
       if (door) {
-        poly(panel(w.a, w.z, 0.5, 0, 2, 2.75), PAPER, line * 0.8);
-        poly(panel(w.a, w.z, 0.5, 0, 1.55, 2.5), '#12A594', line * 0.8);
+        const wide = block ? 1.6 : 1;
+        poly(panel(w.a, w.z, 0.5, 0, 2 * wide, 2.75), PAPER, line * 0.8);
+        poly(panel(w.a, w.z, 0.5, 0, 1.55 * wide, 2.5), scheme.door, line * 0.8);
+        if (block) poly(panel(w.a, w.z, 0.5, 0, 0.12, 2.5), INK);
+        // A striped awning over the entrance to the flats; an arch over a villa's door.
+        if (block) for (let i = 0; i < 5; i++) poly(panel(w.a, w.z, 0.5 + ((i - 2) * 0.8) / w.length, 2.75, 0.8, 0.8), i % 2 ? PAPER : homeRoof, line * 0.7);
+        if (kindOf === 'villa') {
+          const [ax, ay] = project(panel(w.a, w.z, 0.5 - 1 / w.length, 2.75, 0.1, 0.1)[0]!);
+          const [bx, by] = project(panel(w.a, w.z, 0.5 + 1 / w.length, 2.75, 0.1, 0.1)[0]!);
+          const [mx2, my2] = project(panel(w.a, w.z, 0.5, 4.1, 0.1, 0.1)[0]!);
+          parts.push(`<path d="M${f1(ax)} ${f1(ay)}Q${f1(mx2)} ${f1(my2)} ${f1(bx)} ${f1(by)}Z" fill="${homeRoof}" stroke="${INK}" stroke-width="${line}"/>`);
+        }
         const [kx, ky] = project(panel(w.a, w.z, 0.5 + 0.42 / w.length, 1.2, 0.1, 0.1)[0]!);
         parts.push(`<path d="${dot(kx, ky, line * 0.9)}" fill="${WINDOW_LIT}" stroke="${INK}" stroke-width="${line * 0.4}"/>`);
       }
@@ -326,6 +364,45 @@ export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phas
       if (mine) chimney(r0, r1, line);
     } else {
       poly(outline.map((q): Vec => [...q, top]), blend(roof, c.fog, f, 1.1), line);
+      if (mine) {
+        // A rim round the flat roof.
+        for (const w of walls) poly([[...w.a, top], [...w.z, top], [...w.z, top + 0.7], [...w.a, top + 0.7]], blend(wall, '#FFFFFF', 0.45, w.light), line);
+      }
+      const size = Math.sqrt(area(outline));
+      if (kindOf === 'mosque' && f < 0.6) dome(mx, my, top, size * 0.28, line, f);
+      else if (kindOf === 'flats' && f < 0.45) cube(mx + size * 0.12, my, top, Math.min(2, size * 0.14), 1.8, blend(PAPER, c.fog, f), line);
+      else if (kindOf === 'villa' && mine) cube(mx - size * 0.18, my + size * 0.15, top, size * 0.2, 2.4, homeWall, line);
+    }
+  };
+
+  /** A little block standing on a roof: a water tank or a stair room. */
+  const cube = (x: number, y: number, z: number, r: number, h: number, fill: string, line: number) => {
+    poly([[x - r, y - r, z], [x + r, y - r, z], [x + r, y - r, z + h], [x - r, y - r, z + h]], fill, line);
+    const side = x > cam[0] ? -r : r;
+    poly([[x + side, y - r, z], [x + side, y + r, z], [x + side, y + r, z + h], [x + side, y - r, z + h]], blend(fill, INK, 0.3), line);
+    poly([[x - r, y - r, z + h], [x + r, y - r, z + h], [x + r, y + r, z + h], [x - r, y + r, z + h]], blend(fill, '#FFFFFF', 0.3), line);
+  };
+
+  const dome = (x: number, y: number, z: number, r: number, line: number, f: number) => {
+    const [px, py] = project([x, y, z]);
+    const rad = (focal * r) / depth([x, y, z]);
+    parts.push(
+      `<path d="M${f1(px - rad)} ${f1(py)}a${f1(rad)} ${f1(rad)} 0 0 1 ${f1(rad * 2)} 0Z" fill="${blend('#2FC4B2', c.fog, f)}" stroke="${INK}" stroke-width="${line}"/>`,
+      `<path d="M${f1(px)} ${f1(py - rad)}v${f1(-rad * 0.45)}" stroke="${INK}" stroke-width="${line}"/>`,
+    );
+    // The minaret beside it.
+    cube(x + r * 1.7, y, z - 0.5, r * 0.18, r * 2.6, blend(PAPER, c.fog, f), line * 0.8);
+  };
+
+  /** A palm, beside villas and flats. */
+  const palm = (x: number, y: number) => {
+    const line = pen(depth([x, y, 0]));
+    const [bx, by] = project([x, y, 0]);
+    const [tx, ty] = project([x, y, 6]);
+    const r = (focal * 2.4) / depth([x, y, 6]);
+    parts.push(`<path d="M${f1(bx - r * 0.1)} ${f1(by)}L${f1(tx - r * 0.05)} ${f1(ty)}H${f1(tx + r * 0.05)}L${f1(bx + r * 0.1)} ${f1(by)}Z" fill="#A5673F" stroke="${INK}" stroke-width="${line}"/>`);
+    for (const [dx, dy] of [[-1, 0.25], [-0.75, -0.45], [0, -0.75], [0.75, -0.45], [1, 0.25]] as const) {
+      parts.push(`<path d="M${f1(tx)} ${f1(ty)}Q${f1(tx + dx * r * 0.45)} ${f1(ty + dy * r - r * 0.45)} ${f1(tx + dx * r)} ${f1(ty + dy * r)}Q${f1(tx + dx * r * 0.45)} ${f1(ty + dy * r * 0.45)} ${f1(tx)} ${f1(ty)}Z" fill="${c.leaf}" stroke="${INK}" stroke-width="${line}"/>`);
     }
   };
 
@@ -334,7 +411,7 @@ export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phas
     const y = from[1] + (to[1] - from[1]) * 0.74;
     const z = from[2];
     const r = 0.55;
-    const brick = blend(c.homeRoof, '#FFFFFF', 0.15);
+    const brick = blend(homeRoof, '#FFFFFF', 0.15);
     poly([[x - r, y - r, z - 0.7], [x + r, y - r, z - 0.7], [x + r, y - r, z + 1.3], [x - r, y - r, z + 1.3]], brick, line);
     poly([[x + r, y - r, z - 0.7], [x + r, y + r, z - 0.7], [x + r, y + r, z + 1.3], [x + r, y - r, z + 1.3]], blend(brick, INK, 0.3), line);
   };
@@ -393,11 +470,34 @@ export function renderNeighbourhood(data: Neighbourhood, homeIndex: number, phas
       // The garden, with a path to the door.
       poly([[left, gate, 0], [right, gate, 0], [right, frontY + 3, 0], [left, frontY + 3, 0]], blend(c.ground, '#FFF59D', 0.22), line);
       poly([[-1.1, gate, 0], [1.1, gate, 0], [0.9, frontY + 1, 0], [-0.9, frontY + 1, 0]], PAPER, line * 0.8);
-      building(home, true, homeIndex);
+      if (kind === 'townhouse') {
+        // Three in a row, yours in the middle with its own colour and door.
+        const [x0, x1] = [Math.min(...home.p.map(([x]) => x)), Math.max(...home.p.map(([x]) => x))];
+        const [y0, y1] = [frontY, Math.max(...home.p.map(([, y]) => y))];
+        const third = Math.max(5, (x1 - x0) / 3);
+        const bay = (i: number): Building => ({
+          p: [[(i - 0.5) * third, y0], [(i + 0.5) * third, y0], [(i + 0.5) * third, y1], [(i - 0.5) * third, y1]],
+          h: home.h + (i ? -0.8 : 0),
+          kind: 'townhouse',
+        });
+        building(bay(-1), false, homeIndex + 1);
+        building(bay(1), false, homeIndex + 2);
+        building(bay(0), true, homeIndex);
+      } else {
+        building(home, true, homeIndex);
+      }
       for (const [x, y] of [[left + 1, frontY - 1], [left + 2.3, frontY - 1.8], [right - 1, frontY - 1], [right - 2.4, frontY - 1.7]] as const) {
         const [px, py] = project([x, y, 0.6]);
         const radius = (focal * 0.85) / depth([x, y, 0]);
         parts.push(`<path d="${dot(px, py, radius)}" fill="${c.leaf}" stroke="${INK}" stroke-width="${line}"/>`, `<path d="${dot(px - radius * 0.2, py - radius * 0.3, radius * 0.18)}${dot(px + radius * 0.4, py, radius * 0.16)}" fill="#FF6FB5"/>`);
+      }
+      if (kind === 'villa' || kind === 'flats') {
+        // A low garden wall, open at the path, with palms.
+        for (const [a, b] of [[left, -1.7], [1.7, right]] as const) if (b > a) poly([[a, gate, 0], [b, gate, 0], [b, gate, 1.1], [a, gate, 1.1]], blend(PAPER, homeWall, 0.25), line);
+        for (const x of [left, -1.7, 1.7, right]) poly([[x - 0.35, gate - 0.05, 0], [x + 0.35, gate - 0.05, 0], [x + 0.35, gate - 0.05, 1.6], [x - 0.35, gate - 0.05, 1.6]], homeRoof, line);
+        palm(left - 1.6, frontY + 1);
+        palm(right + 1.6, frontY + 1);
+        return;
       }
       // A white picket fence, open at the path.
       const posts: number[] = [];

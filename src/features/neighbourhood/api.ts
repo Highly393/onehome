@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { locationAccess, precisePosition, requestLocationAccess } from '@/features/weather/device-location';
 
-import { homeCandidates, metresFrom, OVERPASS_URL, overpassQuery, parseNeighbourhood, roughCentre, type Neighbourhood } from './geo';
+import { homeCandidates, metresFrom, OVERPASS_URL, overpassQuery, parseNeighbourhood, roughCentre, type HomeKind, type Neighbourhood } from './geo';
 
 /** Kept on this device only: never in the household's data, and removed on sign-out. */
 export const NEIGHBOURHOOD_KEY = 'onehome.neighbourhood.v1';
@@ -13,6 +13,8 @@ export interface SavedNeighbourhood extends Neighbourhood {
   candidates: number[];
   /** Which of them is home. */
   pick: number;
+  /** What the person says their home is. Unset: go by the map. */
+  style?: HomeKind;
 }
 
 /** A position worse than this can't tell one house from the next. */
@@ -62,6 +64,7 @@ export function useNeighbourhoodActions() {
     qc.invalidateQueries({ queryKey: ['location-access'] });
   };
   return {
+    setStyle: useMutation({ mutationFn: ({ saved, style }: { saved: SavedNeighbourhood; style?: HomeKind }) => keep({ ...saved, style }) }),
     turnOn: useMutation({ mutationFn: async () => keep(await buildNeighbourhood()) }),
     turnOff: useMutation({ mutationFn: () => keep(null) }),
     nextHouse: useMutation({ mutationFn: (saved: SavedNeighbourhood) => keep({ ...saved, pick: (saved.pick + 1) % saved.candidates.length }) }),

@@ -13,7 +13,16 @@ export interface Building {
   p: Point[];
   /** Height in metres. */
   h: number;
+  /** What the map says it is, when it says. */
+  kind?: Kind;
 }
+
+export type Kind = 'house' | 'villa' | 'townhouse' | 'flats' | 'mosque';
+
+/** What a home can be drawn as. */
+export type HomeKind = Exclude<Kind, 'mosque'>;
+
+export const HOME_KINDS: readonly HomeKind[] = ['house', 'villa', 'townhouse', 'flats'];
 
 export interface Road {
   p: Point[];
@@ -78,6 +87,29 @@ interface Element {
   geometry?: ({ lat?: number; lon?: number } | null)[];
 }
 
+/** The kind of building, from OpenStreetMap's tags and its height. */
+function kindFrom(tags: Record<string, string>, h: number): Kind | undefined {
+  const b = tags.building;
+  if (b === 'mosque' || (tags.amenity === 'place_of_worship' && tags.religion === 'muslim')) return 'mosque';
+  if (b === 'apartments' || b === 'dormitory' || h >= 12) return 'flats';
+  if (b === 'villa') return 'villa';
+  if (b === 'terrace' || b === 'semidetached_house') return 'townhouse';
+  if (b === 'house' || b === 'detached' || b === 'bungalow') return 'house';
+  return undefined;
+}
+
+/**
+ * How to draw someone's home: what they chose, else what the map says, else a
+ * guess from its size.
+ */
+export function homeKind(b: Building, chosen?: HomeKind): HomeKind {
+  if (chosen) return chosen;
+  if (b.kind && b.kind !== 'mosque') return b.kind;
+  const size = Math.abs(area(b.p));
+  if (b.h >= 11 || size > 600) return 'flats';
+  return size > 220 ? 'villa' : 'house';
+}
+
 /** Turns an Overpass answer into buildings and roads. Anything malformed is left out. */
 export function parseNeighbourhood(json: unknown, centre: Coords): Neighbourhood {
   const elements = (json as { elements?: Element[] } | null)?.elements;
@@ -101,7 +133,9 @@ export function parseNeighbourhood(json: unknown, centre: Coords): Neighbourhood
       if (area(points) < 8) continue;
       const levels = tagNumber(tags['building:levels']);
       const h = tagNumber(tags.height) ?? (levels ? levels * 3 + 0.5 : 6.5);
-      out.buildings.push({ p: points, h: Math.min(60, Math.max(2.5, round1(h))) });
+      const height = Math.min(60, Math.max(2.5, round1(h)));
+      const kind = kindFrom(tags, height);
+      out.buildings.push({ p: points, h: height, ...(kind ? { kind } : null) });
     } else if (tags.highway && points.length > 1) {
       out.roads.push({ p: points, w: WIDTHS[tags.highway] ?? 5 });
     }
