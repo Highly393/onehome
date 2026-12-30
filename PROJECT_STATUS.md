@@ -1,6 +1,6 @@
 # OneHome project status
 
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 ## Done and tested
 
@@ -69,6 +69,7 @@ Last updated: 29 December 2026
 - Migrations 8 (meal planner), 9 (social sign-in names) and 10 (family map) applied via the Supabase connector on 1 Dec 2026.
 - Migration 11 (end-to-end encryption) applied via the Supabase connector on 1 Dec 2026.
 - Migrations 12 to 21 applied (checked on 29 Dec 2026).
+- Migration 30 (people who leave, repeating tasks, leftover files, limits) applied via the SQL editor on 30 Dec 2026.
 
 ## Partial
 

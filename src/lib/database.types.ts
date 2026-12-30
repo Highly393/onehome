@@ -848,6 +848,11 @@ isOneToOne: false
 "my_key_backup":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"my_leftover_files":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "bucket": string,"name": string
+            }[]
+                           },
 "my_memory_photo_paths":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
