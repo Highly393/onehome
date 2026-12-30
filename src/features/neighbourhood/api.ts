@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { locationAccess, precisePosition, requestLocationAccess } from '@/features/weather/device-location';
 
-import { homeCandidates, metresFrom, OVERPASS_URL, overpassQuery, parseNeighbourhood, roughCentre, type HomeKind, type Neighbourhood } from './geo';
+import { homeCandidates, metresFrom, OVERPASS_URL, overpassQuery, parseNeighbourhood, roughCentre, type HomeKind, type Neighbourhood, type Point } from './geo';
 
 /** Kept on this device only: never in the household's data, and removed on sign-out. */
 export const NEIGHBOURHOOD_KEY = 'onehome.neighbourhood.v1';
@@ -15,6 +15,8 @@ export interface SavedNeighbourhood extends Neighbourhood {
   pick: number;
   /** What the person says their home is. Unset: go by the map. */
   style?: HomeKind;
+  /** Where the phone stood at set-up, in metres. Missing on older pictures. */
+  at?: Point;
 }
 
 /** A position worse than this can't tell one house from the next. */
@@ -46,9 +48,10 @@ export async function buildNeighbourhood(): Promise<SavedNeighbourhood> {
   });
   if (!res.ok) throw new Error('The map service is busy. Try again in a minute.');
   const data = parseNeighbourhood(await res.json(), centre);
-  const candidates = homeCandidates(data.buildings, metresFrom(centre, here));
+  const at = metresFrom(centre, here);
+  const candidates = homeCandidates(data.buildings, at);
   if (!candidates.length) throw new Error('OpenStreetMap has no buildings drawn where you are yet, so the usual picture stays.');
-  return { ...data, candidates, pick: 0 };
+  return { ...data, candidates, pick: 0, at };
 }
 
 export function useNeighbourhood() {
@@ -67,6 +70,9 @@ export function useNeighbourhoodActions() {
     setStyle: useMutation({ mutationFn: ({ saved, style }: { saved: SavedNeighbourhood; style?: HomeKind }) => keep({ ...saved, style }) }),
     turnOn: useMutation({ mutationFn: async () => keep(await buildNeighbourhood()) }),
     turnOff: useMutation({ mutationFn: () => keep(null) }),
-    nextHouse: useMutation({ mutationFn: (saved: SavedNeighbourhood) => keep({ ...saved, pick: (saved.pick + 1) % saved.candidates.length }) }),
+    chooseHouse: useMutation({
+      mutationFn: ({ saved, index }: { saved: SavedNeighbourhood; index: number }) =>
+        keep({ ...saved, candidates: [index, ...saved.candidates.filter((i) => i !== index)], pick: 0 }),
+    }),
   };
 }
