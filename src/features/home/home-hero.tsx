@@ -23,7 +23,9 @@ import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
 
 import { skyGradients, type SkyPhase } from './day-context';
+import { SCENE_RATIO } from './house-map';
 import { heroIsDark, leadFor } from './lead';
+import { LivingHouse } from './living-house';
 
 /** The same house and street, rendered once for each part of the day. */
 const SCENES: Record<SkyPhase, number> = {
@@ -33,8 +35,6 @@ const SCENES: Record<SkyPhase, number> = {
   night: require('../../../assets/images/hero/night.webp'),
 };
 
-/** Height over width of the pictures. */
-const SCENE_RATIO = 1.6;
 /** How far the glass panel hangs below the picture. */
 const PANEL_HANG = 40;
 
@@ -89,6 +89,7 @@ export function HomeHero({ offset, page, greeting, date, person, unread, next, r
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frameStyle]}>
         <Animated.View style={[StyleSheet.absoluteFill, sceneStyle]}>
           <Image source={SCENES[phase]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" transition={reduced ? 0 : 600} accessible={false} />
+          <LivingHouse phase={phase} effect={effect} />
         </Animated.View>
         {weatherWash ? <Wash gradient={weatherWash.gradient} style={{ opacity: 0.55 }} /> : null}
         {phase === 'night' ? <ShootingStar /> : null}

@@ -21,7 +21,7 @@ export default function Memories() {
   if (!canShare) {
     return (
       <Screen>
-        <EmptyState icon="images-outline" title="Family memories" message="Memories are shared between family members only." />
+        <EmptyState icon="images-outline" scene="photos" title="Family memories" message="Memories are shared between family members only." />
       </Screen>
     );
   }
@@ -43,6 +43,7 @@ export default function Memories() {
         empty={
           <EmptyState
             icon="images-outline"
+            scene="photos"
             title="Keep your family’s best moments"
             message="Add photos from a trip, a day out or a birthday. Helpers and people outside your household can’t see them."
             actionLabel="Add the first memory"

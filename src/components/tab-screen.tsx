@@ -6,7 +6,7 @@ import Animated, { interpolate, useAnimatedRef, useAnimatedStyle, useReducedMoti
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabBarFade } from '@/components/tab-bar-fade';
-import { Blob, DotField, Icon, KineticWord, PressableScale, Reveal, Text, type IconName } from '@/components/ui';
+import { Blob, DotField, Icon, KineticWord, PressableScale, Reveal, Scene, Text, type IconName, type SceneName } from '@/components/ui';
 import { MenuButton } from '@/features/navigation/menu-button';
 import { useTabBarSpace } from '@/features/navigation/tab-bar-space';
 import { HiddenSock } from '@/features/socks/hidden-sock';
@@ -42,6 +42,8 @@ export interface TabHero {
   sub?: string;
   /** A big faded icon that drifts in the corner. */
   icon: IconName;
+  /** A 3D scene for the corner, in place of the faded icon. */
+  scene?: SceneName;
   /** Round white buttons on the right (use HeroButton). */
   actions?: ReactNode;
   /** A small control on the left of the top row. */
@@ -133,22 +135,28 @@ export function TabScreen({
         <View style={{ backgroundColor: hero.color, paddingTop: topInset + 8, paddingHorizontal: spacing.xl, paddingBottom: 40, overflow: 'hidden' }}>
           <DotField color="rgba(255,255,255,0.22)" pitch={13} dot={2.2} />
           <Blob size={190} color="rgba(255,255,255,0.16)" secondColor="rgba(255,255,255,0.1)" style={styles.cornerBlob} />
-          <Animated.View pointerEvents="none" style={[styles.cornerIcon, iconParallax]}>
-            <Animated.View
-              style={
-                reduced
-                  ? null
-                  : {
-                      animationName: drift,
-                      animationDuration: 4200,
-                      animationIterationCount: 'infinite',
-                      animationDirection: 'alternate',
-                      animationTimingFunction: 'ease-in-out',
-                    }
-              }>
-              <Icon name={hero.icon} size={150} color="rgba(255,255,255,0.28)" />
+          {hero.scene ? (
+            <Animated.View pointerEvents="none" style={[styles.cornerScene, iconParallax]}>
+              <Scene name={hero.scene} size={168} delay={260} idle={false} />
             </Animated.View>
-          </Animated.View>
+          ) : (
+            <Animated.View pointerEvents="none" style={[styles.cornerIcon, iconParallax]}>
+              <Animated.View
+                style={
+                  reduced
+                    ? null
+                    : {
+                        animationName: drift,
+                        animationDuration: 4200,
+                        animationIterationCount: 'infinite',
+                        animationDirection: 'alternate',
+                        animationTimingFunction: 'ease-in-out',
+                      }
+                }>
+                <Icon name={hero.icon} size={150} color="rgba(255,255,255,0.28)" />
+              </Animated.View>
+            </Animated.View>
+          )}
           <View style={styles.topRow}>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               {hero.left ?? (tabBar ? <MenuButton /> : null)}
@@ -227,6 +235,7 @@ export function HeaderButton({ icon, label, onPress, testID }: { icon: IconName;
 
 const styles = StyleSheet.create({
   bounce: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000 },
+  cornerScene: { position: 'absolute', right: -6, bottom: 18 },
   cornerIcon: { position: 'absolute', right: -24, bottom: -6 },
   cornerBlob: { position: 'absolute', right: -40, bottom: -30 },
   statRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },

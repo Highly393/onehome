@@ -37,6 +37,7 @@ export default function Library() {
         empty={
           <EmptyState
             icon="library-outline"
+            scene="books"
             title="Your family library is empty"
             message="Keep useful things in one place: the Wi-Fi password, the doctor's number, school links, or where the spare key is."
             actionLabel={canAdd ? 'Add the first item' : undefined}

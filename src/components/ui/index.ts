@@ -8,6 +8,7 @@ export { EmptyState, ErrorState, QueryState, Skeleton, SkeletonList } from './fe
 export { Glass } from './glass';
 export { Icon, type IconName } from './icon';
 export { LiveDot } from './live-dot';
+export { Scene, type SceneName } from './scene';
 export { Screen } from './screen';
 export { Text } from './text';
 export { TextField, type TextFieldHandle } from './text-field';
