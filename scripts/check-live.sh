@@ -20,6 +20,9 @@ check() {
 }
 
 check 'Website' '<title>[^<]*OneHome' https://onehome-website.vercel.app/
+# Search engines need both of these to find the website.
+check 'Website robots.txt' '^Sitemap: https://' https://onehome-website.vercel.app/robots.txt
+check 'Website sitemap' '<loc>https://onehome-website' https://onehome-website.vercel.app/sitemap.xml
 check 'Web app' '/_expo/static/js/web/' https://onehome-family.vercel.app/
 check 'Sign-in service' '"GoTrue"' -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/auth/v1/health"
 # Signed-out visitors may not read households. A refusal from Postgres itself
