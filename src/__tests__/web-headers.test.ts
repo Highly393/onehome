@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
+import { OVERPASS_URL } from '@/features/neighbourhood/geo';
 import { NEWS_SOURCES } from '@/features/news/sources';
 import { forecastUrl } from '@/features/weather/weather';
 
@@ -20,7 +21,7 @@ describe('what the web app may load', () => {
 
   it('covers every service the app talks to', () => {
     const supabase = new URL(JSON.parse(read('app.json')).expo.extra.supabaseUrl);
-    const needed = [supabase.origin, `wss://${supabase.host}`, new URL(forecastUrl({ latitude: 25, longitude: 55 } as never)).origin, ...NEWS_SOURCES.map((s) => new URL(s.url).origin)];
+    const needed = [supabase.origin, `wss://${supabase.host}`, new URL(forecastUrl({ latitude: 25, longitude: 55 } as never)).origin, new URL(OVERPASS_URL).origin, ...NEWS_SOURCES.map((s) => new URL(s.url).origin)];
     expect(needed.filter((o) => !csp['connect-src']!.includes(o))).toEqual([]);
   });
 

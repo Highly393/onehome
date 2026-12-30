@@ -59,6 +59,7 @@ export const privacyPolicy: LegalSection[] = [
       'Location sharing is off until you turn it on yourself, separately for each household. Nobody, including parents and household admins, can turn it on for you or see a location you haven’t shared. Helpers can share but can’t see the family map. Only the other members of your household can see your position. Choose “Approximate” and your phone rounds it to about 1 km before it is sent.',
       'Your location is updated only while OneHome is open on your phone. It is never tracked in the background, and locations older than 7 days are hidden and removed.',
       'For weather, the phone sends only a rough position (rounded to about 1 km) or your household’s city to Open-Meteo, a free weather service. No name, account or household information is sent.',
+      'If you turn on your neighbourhood picture (optional, under Appearance), your phone asks OpenStreetMap’s free Overpass service for the streets in a rough area of about 500 m. No name, account or household information is sent. Your house is picked out on your phone, and the picture is kept only on that device until you turn it off or sign out.',
       'News headlines are fetched by your phone directly from the public feeds of the outlets you choose. Your choices stay on your phone and OneHome does not record what you read. Articles open in the outlet’s own web page. Children’s accounts don’t see the news feed.',
     ],
   },

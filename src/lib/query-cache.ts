@@ -20,7 +20,7 @@ export const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
  * are in-memory links that die on reload) and one-off previews. They are
  * fetched fresh every time.
  */
-const NEVER_PERSIST = new Set(['food-profile', 'food-rules', 'locations', 'invitations', 'invite-preview', 'attachment', 'memory-photo', 'library-file', 'export']);
+const NEVER_PERSIST = new Set(['food-profile', 'food-rules', 'locations', 'invitations', 'invite-preview', 'attachment', 'memory-photo', 'library-file', 'export', 'neighbourhood']);
 
 export function shouldPersist(query: Pick<Query, 'queryKey' | 'state'>): boolean {
   const root = String(query.queryKey[0] ?? '');

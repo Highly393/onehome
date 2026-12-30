@@ -1,8 +1,11 @@
 import { View } from 'react-native';
 
-import { Card, Chip, ChipRow, DotField, ListRow, Screen, Segmented, SwitchRow, Text, Wash } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, DotField, ListRow, Screen, Segmented, SwitchRow, Text, useToast, Wash } from '@/components/ui';
 import { skyGradients, type SkyPhase } from '@/features/home/day-context';
 import { useCurrentHousehold } from '@/features/household/household-provider';
+import { useNeighbourhood, useNeighbourhoodActions } from '@/features/neighbourhood/api';
+import type { HomeKind } from '@/features/neighbourhood/geo';
+import { NeighbourhoodView } from '@/features/neighbourhood/neighbourhood-view';
 import { useLocalWeather, useLocationAccess, useWeather } from '@/features/weather/api';
 import { useSkyEffect } from '@/features/weather/use-sky-effect';
 import { WeatherEffects } from '@/features/weather/weather-effects';
@@ -126,9 +129,63 @@ export default function AppearanceScreen() {
         />
       </Card>
 
+      <NeighbourhoodCard />
+
       <Text variant="caption" tone="textMuted">
         Only your rough area (about 1 km) is sent, to Open-Meteo, to get the forecast. If Reduce Motion is on, effects stay still.
       </Text>
     </Screen>
+  );
+}
+
+const HOME_STYLES: { label: string; value?: HomeKind }[] = [
+  { label: 'Auto' },
+  { label: 'House', value: 'house' },
+  { label: 'Villa', value: 'villa' },
+  { label: 'Townhouse', value: 'townhouse' },
+  { label: 'Apartment', value: 'flats' },
+];
+
+/** Home's picture drawn from the real streets, for people who want it. */
+function NeighbourhoodCard() {
+  const { spacing, radius, phase } = useTheme();
+  const toast = useToast();
+  const saved = useNeighbourhood().data;
+  const { turnOn, turnOff, nextHouse, setStyle } = useNeighbourhoodActions();
+  const toggle = (on: boolean) => {
+    if (turnOn.isPending) return;
+    if (on) turnOn.mutate(undefined, { onError: (e) => toast.error(e) });
+    else turnOff.mutate();
+  };
+  return (
+    <Card style={{ gap: spacing.md }}>
+      <SwitchRow
+        title="My neighbourhood on Home"
+        subtitle={turnOn.isPending ? 'Finding your streets…' : 'Turn this on while you’re at home'}
+        value={!!saved || turnOn.isPending}
+        onChange={toggle}
+      />
+      {saved ? (
+        <>
+          <View style={{ height: 320, borderRadius: radius.lg, overflow: 'hidden' }} accessible accessibilityLabel="Your streets, with your house marked">
+            <NeighbourhoodView saved={saved} phase={phase} />
+          </View>
+          <Text variant="caption" tone="textSecondary">
+            Your home is
+          </Text>
+          <ChipRow>
+            {HOME_STYLES.map((s) => (
+              <Chip key={s.label} label={s.label} selected={saved.style === s.value} onPress={() => setStyle.mutate({ saved, style: s.value })} />
+            ))}
+          </ChipRow>
+          {saved.candidates.length > 1 ? (
+            <Button label="Not your house? Try the next one" variant="secondary" onPress={() => nextHouse.mutate(saved)} />
+          ) : null}
+        </>
+      ) : null}
+      <Text variant="caption" tone="textMuted">
+        Buildings and roads © OpenStreetMap contributors. Only a rough area (about 500 m) is sent to get them. Your house is picked out on this device and the picture stays on it. Trees are decoration.
+      </Text>
+    </Card>
   );
 }

@@ -1,7 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 
 
+import { NEIGHBOURHOOD_KEY } from '@/features/neighbourhood/api';
 import { clearDeviceFiles } from '@/lib/device-files';
 import { unwrap } from '@/lib/errors';
 import { forgetOldKeys, openExport } from '@/lib/old-encryption';
@@ -20,6 +22,8 @@ export async function clearDeviceData(): Promise<void> {
   await Promise.allSettled([
     Notifications.cancelAllScheduledNotificationsAsync(),
     SecureStore.deleteItemAsync('onehome.currentHousehold'),
+    // Streets around home say roughly where the family lives.
+    AsyncStorage.removeItem(NEIGHBOURHOOD_KEY),
     clearQueryCache(),
     clearDeviceFiles(),
   ]);
