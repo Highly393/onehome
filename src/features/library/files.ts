@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { blobBytes, formatFileSize, safeFileName } from '@/features/chat/api';
 import { newFileId } from '@/features/memories/logic';
 import { openFile } from '@/lib/old-encryption';
-import { cachedFileUri, readPickedBytes } from '@/lib/local-file';
+import { cachedFileUri, readPickedBytes, readPickedPhoto } from '@/lib/local-file';
 import type { LibraryItem } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
@@ -79,7 +79,7 @@ export function fileLabel(meta: LibraryFileMeta): string {
 
 /** Reads a picked file and uploads it. */
 export async function uploadLibraryFile(householdId: string, itemId: string, file: PickedFile): Promise<{ path: string; size: number }> {
-  const bytes = await readPickedBytes(file.uri);
+  const bytes = await (isPhoto(file.mimeType) ? readPickedPhoto(file.uri) : readPickedBytes(file.uri));
   if (bytes.byteLength > MAX_LIBRARY_FILE_BYTES) throw new Error('That file is too large (15 MB limit).');
   if (bytes.byteLength === 0) throw new Error('That file is empty.');
   const path = libraryFilePath(householdId, itemId);

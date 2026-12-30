@@ -1,6 +1,8 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { withoutPhotoDetails } from './photo-metadata';
+
 /**
  * Reading picked files and keeping local copies, on phones and on the web.
  *
@@ -27,6 +29,11 @@ export async function readPickedBytes(uri: string): Promise<Uint8Array> {
   return new File(uri).bytes();
 }
 
+/** A picked photo, ready to upload: without its place, date, phone model or other hidden details. */
+export async function readPickedPhoto(uri: string): Promise<Uint8Array> {
+  return withoutPhotoDetails(await readPickedBytes(uri));
+}
+
 /**
  * Sorts out the picked files that can really be read. A browser only hands back
  * a link to the file on disk, which breaks if the file moves or was never fully
@@ -48,6 +55,12 @@ export async function keepReadable<T extends { uri: string; mimeType?: string }>
 }
 
 const webCache = new Map<string, string>();
+
+/** Lets go of every copy kept in a browser's memory. */
+export function forgetWebCopies(): void {
+  for (const url of webCache.values()) URL.revokeObjectURL(url);
+  webCache.clear();
+}
 
 /**
  * A local URI for downloaded bytes, made once and reused. `name` must be unique

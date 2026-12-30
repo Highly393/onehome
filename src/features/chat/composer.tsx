@@ -87,7 +87,14 @@ export function Composer({ conversationId, onSend, onTyping, replyTo, replyName,
       onError(source === 'camera' ? 'Allow camera access in Settings to take photos.' : 'Allow photo access in Settings to share photos.');
       return;
     }
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7, allowsEditing: false, exif: false };
+    const opts: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ['images'],
+      quality: 0.7,
+      allowsEditing: false,
+      exif: false,
+      // JPEG rather than HEIC, so every phone in the family can open it.
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    };
     const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     const asset = res.canceled ? null : res.assets[0];
     if (!asset) return;

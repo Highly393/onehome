@@ -1,7 +1,8 @@
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Text, type IconName } from '@/components/ui';
+import { PrivateModal } from '@/components/ui/private-modal';
 import { useTheme } from '@/theme/theme-provider';
 
 export interface MenuAction {
@@ -16,7 +17,7 @@ export function MessageMenu({ visible, title, note, actions, onClose }: { visibl
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <PrivateModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay }} onPress={onClose} accessibilityLabel="Close menu">
         <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderCurve: 'continuous', paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.md }}>
           <View style={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.sm, gap: 2 }}>
@@ -47,6 +48,6 @@ export function MessageMenu({ visible, title, note, actions, onClose }: { visibl
           ))}
         </View>
       </Pressable>
-    </Modal>
+    </PrivateModal>
   );
 }

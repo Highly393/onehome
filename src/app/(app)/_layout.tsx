@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useChatRealtime } from '@/features/chat/api';
 import { useHousehold } from '@/features/household/household-provider';
-import { useReminders } from '@/features/home/api';
+import { useUpcomingReminders } from '@/features/home/api';
 import { useLocationHeartbeat } from '@/features/location/api';
 import { SideMenuProvider } from '@/features/navigation/side-menu';
 import { usePushNotifications } from '@/features/notifications/push';
@@ -15,8 +15,8 @@ import { WeatherEffects } from '@/features/weather/weather-effects';
 import { fonts } from '@/theme/fonts';
 import { useAppearance, useTheme } from '@/theme/theme-provider';
 
-function ReminderSync({ householdId }: { householdId: string }) {
-  const reminders = useReminders(householdId);
+function ReminderSync({ userId }: { userId: string }) {
+  const reminders = useUpcomingReminders(userId);
   useEffect(() => {
     if (reminders.data) syncReminderNotifications(reminders.data).catch(() => undefined);
   }, [reminders.data]);
@@ -57,7 +57,7 @@ export default function AppLayout() {
   if (!session) return null;
   return (
     <>
-      {current && session ? <ReminderSync householdId={current.id} /> : null}
+      {current && session ? <ReminderSync userId={session.user.id} /> : null}
       {current && session ? <ChatSync userId={session.user.id} /> : null}
       {current && session && process.env.EXPO_OS !== 'web' ? <LocationHeartbeat householdId={current.id} userId={session.user.id} /> : null}
       <SideMenuProvider>

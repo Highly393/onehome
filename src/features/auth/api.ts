@@ -28,6 +28,12 @@ export async function signUp(displayName: string, email: string, password: strin
   return !data.session;
 }
 
+/** Sends the confirmation link once more. */
+export async function resendConfirmation(email: string): Promise<void> {
+  const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: emailLinkTarget('/') } });
+  if (error) throw error;
+}
+
 export async function signOut() {
   await unregisterPush().catch(() => undefined);
   const { error } = await supabase.auth.signOut();
@@ -76,9 +82,9 @@ export async function exchangeCodeFromUrl(url: string): Promise<boolean> {
  */
 export function authErrorFromUrl(url: string): { code?: string; message: string } | null {
   const params = new URLSearchParams([url.split('?')[1]?.split('#')[0], url.split('#')[1]].filter(Boolean).join('&'));
-  const description = params.get('error_description');
-  if (!description && !params.get('error')) return null;
-  return { code: params.get('error_code') ?? undefined, message: description?.replace(/\+/g, ' ') ?? 'Sign-in didn’t complete.' };
+  if (!params.get('error_description') && !params.get('error')) return null;
+  // Known codes get their own wording (see errors.ts). The link's own text is never shown: anyone can write a link.
+  return { code: params.get('error_code') ?? undefined, message: 'That link didn’t work. Please try again, or ask for a new one.' };
 }
 
 /** On the web, stop a used ?code= or #error from lingering in the address bar. */

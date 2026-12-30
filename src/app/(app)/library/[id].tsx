@@ -16,6 +16,11 @@ import { useTheme } from '@/theme/theme-provider';
 
 export default function LibraryItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Only web pages: a link here should never start a call, a text or another app.
+  const openLink = (url: string) => {
+    if (/^https?:\/\//i.test(url)) Linking.openURL(url).catch(() => toast.error('Couldn’t open that link.'));
+    else toast.error('That isn’t a web address.');
+  };
   const { colors, spacing } = useTheme();
   const household = useCurrentHousehold();
   const userId = useUserId();
@@ -69,7 +74,7 @@ export default function LibraryItemScreen() {
               </View>
               {data.file_path ? <LibraryFile item={data} /> : null}
               {data.url ? (
-                <Card onPress={() => Linking.openURL(data.url!)} accessibilityLabel={`Open ${data.url}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Card onPress={() => openLink(data.url!)} accessibilityLabel={`Open ${data.url}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <Icon name="open-outline" size={20} color={colors.primary} />
                   <Text style={{ flex: 1, color: colors.primary }} numberOfLines={2}>{data.url}</Text>
                 </Card>

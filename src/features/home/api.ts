@@ -198,6 +198,23 @@ export function useReminders(householdId: string) {
   });
 }
 
+/**
+ * Reminders still to come in every household the person belongs to. Alerts are
+ * set on the phone from these, so switching household never drops one.
+ */
+export function useUpcomingReminders(userId: string) {
+  return useQuery({
+    queryKey: ['reminders', 'upcoming', userId],
+    queryFn: async () =>
+      openRows(
+        'reminders',
+        unwrap(
+          await supabase.from('reminders').select('*').eq('is_done', false).gt('remind_at', new Date().toISOString()).order('remind_at').limit(60),
+        ),
+      ),
+  });
+}
+
 export interface ReminderInput {
   title: string;
   notes: string | null;

@@ -45,6 +45,7 @@
       }
     },
     "android": {
+      "allowBackup": false,
       "package": "app.onehome.family",
       "adaptiveIcon": {
         "backgroundColor": "#0A1222",
