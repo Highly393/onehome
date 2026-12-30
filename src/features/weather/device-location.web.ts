@@ -1,6 +1,7 @@
 /**
- * Web: the browser's own location prompt. Only the rounded position (about
- * 1 km) leaves the browser, and only to Open-Meteo for the forecast.
+ * Web: the browser's own location prompt. Only rounded positions leave the
+ * browser: about 1 km to Open-Meteo for the forecast, and about 500 m to
+ * OpenStreetMap if the person turns on their neighbourhood picture.
  */
 import { roundCoords, type Coords } from './weather';
 
@@ -77,4 +78,17 @@ export async function devicePlace(): Promise<(Coords & { place: string }) | null
     if ((e as GeolocationPositionError)?.code === 1) remember(false);
     return null;
   }
+}
+
+/** Where this device is exactly, to pick out your own house. The answer stays in the browser. */
+export async function precisePosition(): Promise<(Coords & { accuracy: number }) | null> {
+  const g = geo();
+  if (!g) return null;
+  return new Promise((resolve) => {
+    g.getCurrentPosition(
+      ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy }),
+      () => resolve(null),
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 15_000 },
+    );
+  });
 }

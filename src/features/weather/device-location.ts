@@ -44,3 +44,9 @@ export async function devicePlace(): Promise<(Coords & { place: string }) | null
   }
   return { ...coords, place };
 }
+
+/** Where the phone is exactly, to pick out your own house. The answer stays on the phone. */
+export async function precisePosition(): Promise<(Coords & { accuracy: number }) | null> {
+  const pos = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), 15_000);
+  return pos ? { latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy ?? 0 } : null;
+}

@@ -117,7 +117,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "OneHome uses your rough location to show the weather where you are, and shows your location to your family on the family map only when you turn sharing on."
+          "locationWhenInUsePermission": "OneHome uses your location to show the weather where you are, to draw your own streets on Home if you turn that on, and shows your location to your family on the family map only when you turn sharing on."
         }
       ]
     ],

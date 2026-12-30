@@ -11,6 +11,8 @@ import { ShootingStar } from '@/features/delight/shooting-star';
 import { useCountUp } from '@/features/delight/use-count-up';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { MenuButton } from '@/features/navigation/menu-button';
+import { useNeighbourhood } from '@/features/neighbourhood/api';
+import { NeighbourhoodView } from '@/features/neighbourhood/neighbourhood-view';
 import { useWeather } from '@/features/weather/api';
 import { useSkyEffect } from '@/features/weather/use-sky-effect';
 import { describeWeather } from '@/features/weather/weather';
@@ -70,6 +72,7 @@ export function HomeHero({ offset, page, greeting, date, person, unread, next, r
   const effect = useSkyEffect(household.timezone);
   const dark = heroIsDark(phase, effect);
   const ink = dark ? '#FFFFFF' : '#0A1222';
+  const streets = useNeighbourhood().data;
   const weatherWash = weatherGradients[effect]?.[phase === 'night' ? 'night' : 'day'];
   const people = household.members.map((m) => ({ id: m.user_id, name: m.profile?.display_name, color: m.profile?.avatar_color }));
 
@@ -88,8 +91,15 @@ export function HomeHero({ offset, page, greeting, date, person, unread, next, r
     <View style={{ height, marginBottom: PANEL_HANG }}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frameStyle]}>
         <Animated.View style={[StyleSheet.absoluteFill, sceneStyle]}>
-          <Image source={SCENES[phase]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" transition={reduced ? 0 : 600} accessible={false} />
-          <LivingHouse phase={phase} effect={effect} />
+          {streets ? (
+            // The real streets. What moves in the drawn picture is placed for that picture, so it stays with it.
+            <NeighbourhoodView saved={streets} phase={phase} />
+          ) : (
+            <>
+              <Image source={SCENES[phase]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" transition={reduced ? 0 : 600} accessible={false} />
+              <LivingHouse phase={phase} effect={effect} />
+            </>
+          )}
         </Animated.View>
         {weatherWash ? <Wash gradient={weatherWash.gradient} style={{ opacity: 0.55 }} /> : null}
         {phase === 'night' ? <ShootingStar /> : null}
@@ -119,27 +129,35 @@ export function HomeHero({ offset, page, greeting, date, person, unread, next, r
           <Animated.View style={leadStyle}>{ready ? <LeadNumber next={next} openTasks={openTasks ?? 0} ink={ink} /> : null}</Animated.View>
         </View>
 
-        <Glass dark={dark} style={{ marginBottom: -PANEL_HANG, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg }}>
-          <View style={styles.row}>
-            <PressableScale
-              onPress={() => router.push('/household/settings')}
-              accessibilityLabel={`${household.name} household settings`}
-              containerStyle={{ flex: 1 }}
-              style={styles.row}>
-              <AvatarStack people={people} size={28} max={4} ringColor={dark ? 'rgba(255,255,255,0.3)' : '#FFFFFF'} />
-              <Text variant="bodyStrong" numberOfLines={1} style={{ color: ink, flexShrink: 1 }}>
-                {household.name}
-              </Text>
-            </PressableScale>
-            <Weather ink={ink} fallbackIcon={skyGradients[phase].icon} />
-          </View>
-          <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: ink, opacity: 0.2 }} />
-          <View style={{ flexDirection: 'row' }}>
-            <Stat value={openTasks} label="My tasks" ink={ink} />
-            <Stat value={overdue} label="Overdue" ink={overdue ? (dark ? '#FFB3AC' : '#C4231A') : ink} />
-            <Stat value={toBuy} label="To buy" ink={ink} />
-          </View>
-        </Glass>
+        <View style={{ marginBottom: -PANEL_HANG, gap: spacing.xs }}>
+          {streets ? (
+            // The map's licence asks for its name wherever the map is shown.
+            <Text variant="caption" style={{ alignSelf: 'flex-end', color: '#FFFFFF', fontSize: 10, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 3 }}>
+              © OpenStreetMap
+            </Text>
+          ) : null}
+          <Glass dark={dark} style={{ borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg }}>
+            <View style={styles.row}>
+              <PressableScale
+                onPress={() => router.push('/household/settings')}
+                accessibilityLabel={`${household.name} household settings`}
+                containerStyle={{ flex: 1 }}
+                style={styles.row}>
+                <AvatarStack people={people} size={28} max={4} ringColor={dark ? 'rgba(255,255,255,0.3)' : '#FFFFFF'} />
+                <Text variant="bodyStrong" numberOfLines={1} style={{ color: ink, flexShrink: 1 }}>
+                  {household.name}
+                </Text>
+              </PressableScale>
+              <Weather ink={ink} fallbackIcon={skyGradients[phase].icon} />
+            </View>
+            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: ink, opacity: 0.2 }} />
+            <View style={{ flexDirection: 'row' }}>
+              <Stat value={openTasks} label="My tasks" ink={ink} />
+              <Stat value={overdue} label="Overdue" ink={overdue ? (dark ? '#FFB3AC' : '#C4231A') : ink} />
+              <Stat value={toBuy} label="To buy" ink={ink} />
+            </View>
+          </Glass>
+        </View>
       </View>
     </View>
   );
