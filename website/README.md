@@ -16,6 +16,10 @@ Deployed as its own Vercel project (`onehome-website`) with the root directory s
 When the Android APK is published, restore the download button in the "Get" section of `index.html`
 and point `/android` in `vercel.json` at the release asset.
 
+## Visitor counts
+
+Vercel Web Analytics counts page views, with no cookies. See them in Vercel under `onehome-website`, Analytics. The privacy policy describes what it records; update it if that changes. It is only on the website, not in the app.
+
 ## Being found in search
 
 - `robots.txt` lets every search and AI crawler in and points at `sitemap.xml`. Add each new page to the sitemap.

@@ -4,7 +4,7 @@ The text shown in the app lives in `src/features/legal/privacy-policy.ts`. This 
 
 Before publishing, add the publisher's legal name, and replace the Instagram contact (`src/features/legal/contact.ts`) with a support email address once there is one. App stores need a public URL for this policy, which you can host on any free static page.
 
-Last updated 23 December 2026
+Last updated 30 December 2026
 
 ## Who we are
 
@@ -28,7 +28,9 @@ Sign-in with Google or Apple (optional): your name and email address from that a
 
 Crash reports: if the app hits an error, it saves a short technical note: the error, where in the code and on which screen it happened, your type of phone, the app version, and which account it was. It never includes what your family wrote, and it is deleted after 30 days.
 
-We do not collect birthdates, phone numbers, home addresses, location history, contacts, your photo library, advertising identifiers or analytics. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.
+We do not collect birthdates, phone numbers, home addresses, location history, contacts, your photo library, advertising identifiers or analytics about how you use the app. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.
+
+Our public website (not the app) counts visits with Vercel Web Analytics, so we can tell whether people find it. It records the page, the site that linked you there, a rough location, and the type of device and browser. It sets no cookies, keeps no name or IP address, and does not follow you to other sites.
 
 ## How we use it
 
