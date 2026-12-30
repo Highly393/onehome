@@ -6,7 +6,7 @@ import type { LegalSection } from './legal-document';
  * Written to describe what the code actually does; update both when data
  * handling changes.
  */
-export const PRIVACY_UPDATED = '23 December 2026';
+export const PRIVACY_UPDATED = '30 December 2026';
 
 export const privacyPolicy: LegalSection[] = [
   {
@@ -26,7 +26,8 @@ export const privacyPolicy: LegalSection[] = [
       'If you turn on location sharing on the family map (optional): your current position, how accurate it is, and a short place name. Only the latest position is kept, never a history, and it is deleted the moment you turn sharing off.',
       'Sign-in with Google or Apple (optional): your name and email address from that account.',
       'Crash reports: if the app hits an error, it saves a short technical note: the error, where in the code and on which screen it happened, your type of phone, the app version, and which account it was. It never includes what your family wrote, and it is deleted after 30 days.',
-      'We do not collect birthdates, phone numbers, home addresses, location history, contacts, your photo library, advertising identifiers or analytics. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.',
+      'We do not collect birthdates, phone numbers, home addresses, location history, contacts, your photo library, advertising identifiers or analytics about how you use the app. Only photos you choose to send are uploaded. Children’s accounts hold only a display name and the content they add.',
+      'Our public website (not the app) counts visits with Vercel Web Analytics, so we can tell whether people find it. It records the page, the site that linked you there, a rough location, and the type of device and browser. It sets no cookies, keeps no name or IP address, and does not follow you to other sites.',
     ],
   },
   {
