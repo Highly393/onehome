@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { Button, Text, TextField } from '@/components/ui';
 import { requestPasswordReset } from '@/features/auth/api';
 import { WaveScaffold } from '@/features/intro/wave-header';
 import { toUserMessage } from '@/lib/errors';
 import { emailSchema, validate } from '@/lib/validation';
+import { useTheme } from '@/theme/theme-provider';
 
 export default function ForgotPassword() {
+  const { spacing } = useTheme();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
@@ -36,7 +39,7 @@ export default function ForgotPassword() {
           : 'Enter your email and we’ll send you a secure reset link.'
       }>
       {!sent ? (
-        <>
+        <View style={{ gap: spacing.lg }}>
           <TextField
             label="Email"
             value={email}
@@ -49,7 +52,7 @@ export default function ForgotPassword() {
             onSubmitEditing={submit}
           />
           <Button label="Send reset link" onPress={submit} loading={loading} />
-        </>
+        </View>
       ) : (
         <Text tone="textSecondary">You can close this screen.</Text>
       )}

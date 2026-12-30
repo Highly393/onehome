@@ -83,6 +83,7 @@ export function TextField({ ref, label, error, hint, secure, style, multiline, .
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
   field: { borderWidth: 1, flexDirection: 'row', alignItems: 'stretch' },
-  input: { flex: 1, paddingHorizontal: 14 },
+  // Browsers give inputs a built-in minimum width; without minWidth 0 the eye button is pushed out of the field.
+  input: { flex: 1, minWidth: 0, paddingHorizontal: 14 },
   eye: { justifyContent: 'center', paddingHorizontal: 14 },
 });

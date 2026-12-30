@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { Button, EmptyState, TextField } from '@/components/ui';
 import { ThemeProvider } from '@/theme/theme-provider';
@@ -38,6 +39,11 @@ describe('TextField', () => {
     expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(true);
     await fireEvent.press(screen.getByRole('button', { name: 'Show password' }));
     expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(false);
+  });
+
+  it('lets the input shrink, so the eye button stays inside the field on narrow browsers', async () => {
+    await wrap(<TextField label="Password" value="secret1" secure />);
+    expect(StyleSheet.flatten(screen.getByLabelText('Password').props.style).minWidth).toBe(0);
   });
 });
 
