@@ -11,7 +11,7 @@ import { WeatherEffects } from '@/features/weather/weather-effects';
 import { weatherGradients, type WeatherEffect } from '@/theme/ambient';
 import { fonts } from '@/theme/fonts';
 
-import { clockText, dayDots, hubLayout, hubScale, rowsThatFit, usesHour12, type DaySpan, type HubLayout, type PersonRow } from './hub-data';
+import { canFullscreen, clockText, dayDots, hubLayout, hubScale, rowsThatFit, usesHour12, type DaySpan, type HubLayout, type PersonRow } from './hub-data';
 
 export interface HubAgendaItem {
   key: string;
@@ -117,11 +117,11 @@ export function HubView({ data, onClose, onOpen, demo }: { data: HubData; onClos
   const sideways = width > height;
   const buttons = (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      {Platform.OS === 'web' ? (
-        <RoundButton label="Full screen" icon="expand" onPress={toggleFullscreen} />
-      ) : (
+      {Platform.OS !== 'web' ? (
         <RoundButton label={sideways ? 'Turn upright' : 'Turn sideways'} icon={sideways ? 'phone-portrait-outline' : 'phone-landscape-outline'} onPress={() => setTurn(sideways ? 'portrait_up' : 'landscape')} />
-      )}
+      ) : canFullscreen(typeof document === 'undefined' ? undefined : document) ? (
+        <RoundButton label="Full screen" icon="expand" onPress={toggleFullscreen} />
+      ) : null}
       <RoundButton label="Close the hub" icon="close" onPress={onClose} />
     </View>
   );
