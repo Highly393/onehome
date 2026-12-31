@@ -57,6 +57,16 @@ export async function requestPasswordReset(email: string) {
   if (error) throw error;
 }
 
+/**
+ * Signs in with the code from the password reset email. Unlike the link, this
+ * works wherever the email is read and needs no deep link back into the app.
+ * The session arrives as PASSWORD_RECOVERY, so the new-password screen opens.
+ */
+export async function verifyResetCode(email: string, code: string) {
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'recovery' });
+  if (error) throw error;
+}
+
 export async function updatePassword(password: string) {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw error;
