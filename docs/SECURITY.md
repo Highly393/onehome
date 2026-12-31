@@ -26,7 +26,7 @@
 
 ## Who can read content
 
-Phones encrypt what families write before sending it (XChaCha20-Poly1305 with a family key), so the database stores only ciphertext. The family key is kept here only wrapped to each member's public key, or locked with the family's secret words (scrypt). A new phone or member types the words and gets in at once.
+Phones encrypt what families write before sending it (XChaCha20-Poly1305 with a family key), so the database stores only ciphertext. The family key is kept here only wrapped to each member's public key, or locked with the family's secret words (scrypt). A phone with no copy of the key makes a new key version and wraps it for every member, so nobody waits for another phone before writing. Typing the words opens what was saved under earlier versions.
 
 What the server can still read: names of people and households, emails, membership and roles, dates and times, who something is assigned to, done flags, fixed choices, file sizes and crash reports.
 

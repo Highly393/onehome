@@ -35,6 +35,8 @@ interface State {
   households: Map<string, HouseholdKeys>;
   /** Household ids whose key we're waiting for a family member to share. */
   waiting: Set<string>;
+  /** Household ids where this phone can write but can't read some older items yet. */
+  olderLocked: Set<string>;
   /** Each household's family safe phrase once read; null = nobody has set one yet. */
   safePhrases: Map<string, string | null>;
   error: string | null;
@@ -48,6 +50,7 @@ const initial = (): State => ({
   activeHousehold: null,
   households: new Map(),
   waiting: new Set(),
+  olderLocked: new Set(),
   safePhrases: new Map(),
   error: null,
 });
@@ -93,7 +96,7 @@ export function setHouseholdKeys(householdId: string, keys: Map<number, Uint8Arr
 export class KeysNotReady extends Error {
   code = 'E2EE_NOT_READY';
   constructor() {
-    super('Your family key isn’t on this phone yet. It unlocks as soon as a family member opens OneHome.');
+    super('Your family key isn’t ready yet. Check your connection and try again.');
   }
 }
 

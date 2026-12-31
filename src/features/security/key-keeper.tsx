@@ -19,9 +19,9 @@ import {
   setSafePhrase,
   shareWithMissing,
   startFresh,
-  startNewFamilyKey,
   syncHousehold,
   syncSafePhrase,
+  wordsCanHelp,
 } from '@/lib/e2ee/keeper';
 import { getKeyState, resetKeys, subscribeKeys, updateKeys } from '@/lib/e2ee/keyring';
 import { lockExistingContent } from '@/lib/e2ee/lock-existing';
@@ -78,11 +78,12 @@ export function KeyKeeper({
     let cancelled = false;
     const sync = async () => {
       try {
-        const before = getKeyState().households.get(householdId)?.current;
+        const count = () => getKeyState().households.get(householdId)?.keys.size;
+        const before = count();
         await syncHousehold(householdId);
         if (cancelled) return;
         askForKey();
-        if (getKeyState().households.get(householdId)?.current !== before) qc.invalidateQueries();
+        if (count() !== before) qc.invalidateQueries();
         if (getKeyState().households.has(householdId) && !locked.current.has(householdId)) {
           locked.current.add(householdId);
           const n = await lockExistingContent(householdId);
@@ -92,11 +93,12 @@ export function KeyKeeper({
         console.warn('[e2ee] sync failed', errorMessage(e));
       }
     };
-    // Phones still waiting for the family key ask on a broadcast channel;
+    // Phones still missing a family key ask on a broadcast channel;
     // any phone holding it answers by sharing. Messages carry no data.
     const ask = supabase.channel(`e2ee:${householdId}`, { config: { broadcast: { self: false } } });
     const askForKey = () => {
-      if (getKeyState().waiting.has(householdId)) ask.send({ type: 'broadcast', event: 'need-key', payload: {} }).catch(() => undefined);
+      const { waiting, olderLocked } = getKeyState();
+      if (waiting.has(householdId) || olderLocked.has(householdId)) ask.send({ type: 'broadcast', event: 'need-key', payload: {} }).catch(() => undefined);
     };
     ask
       .on('broadcast', { event: 'need-key' }, () => {
@@ -248,7 +250,7 @@ function UnlockScreen({ userId }: { userId: string }) {
     myBackupKind()
       .then(async (k) => {
         // No phrase saved: nothing to type, so carry straight on with a new key.
-        // The family's shared data comes back as soon as a family member opens OneHome.
+        // You can write straight away; older items open with the family's help.
         if (k === 'none') await startFresh(userId);
         else setKind(k);
       })
@@ -331,7 +333,7 @@ function UnlockScreen({ userId }: { userId: string }) {
           {isCode || kind === 'none'
             ? 'Continue without it.'
             : 'Ask a grown-up in your family: they can see them in OneHome under Security. Or continue without it.'}{' '}
-          Your family’s shared data comes back as soon as a family member opens OneHome. Your own food profile can’t be recovered.
+          You can chat and add things straight away. Older items stay locked until a family member who has the key opens OneHome. Your own food profile can’t be recovered.
         </Text>
         {confirmFresh ? (
           <Button label="Yes, continue without it" variant="danger" onPress={fresh} loading={busy === 'fresh'} disabled={!!busy} />
@@ -371,8 +373,9 @@ function KeyErrorScreen({ message, userId }: { message: string | null; userId: s
 }
 
 /**
- * Shown while this phone doesn't have the family key (type the secret words to
- * get in), and to a grown-up whose family hasn't picked any words yet.
+ * Shown when some older items are still locked on this phone (the secret words
+ * open them), and to a grown-up whose family hasn't picked any words yet. It
+ * never stops anyone writing.
  */
 export function KeyWaitingBanner() {
   const keys = useKeys();
@@ -381,39 +384,33 @@ export function KeyWaitingBanner() {
   const role = useHousehold().current?.role;
   const [words, setWords] = useState('');
   const [busy, setBusy] = useState(false);
-  const [confirmNew, setConfirmNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const householdId = keys.activeHousehold;
-  const waiting = !!householdId && keys.waiting.has(householdId);
-  const grownUp = can.setSafePhrase(role);
+  const locked = !!householdId && (keys.olderLocked.has(householdId) || keys.waiting.has(householdId));
 
   const hasWords = useQuery({
     queryKey: ['key-lock', householdId],
-    enabled: waiting,
-    queryFn: async () => {
-      const { data, error: e } = await supabase.from('household_key_locks').select('version').eq('household_id', householdId!).maybeSingle();
-      if (e) throw e;
-      return !!data;
-    },
+    enabled: locked,
+    queryFn: () => wordsCanHelp(householdId!),
   });
 
   if (!householdId) return null;
 
-  if (!waiting) {
-    if (!grownUp || !keys.households.has(householdId) || keys.safePhrases.get(householdId) !== null) return null;
+  if (!locked || !hasWords.data) {
+    if (!can.setSafePhrase(role) || !keys.households.has(householdId) || keys.safePhrases.get(householdId) !== null) return null;
     return (
       <Card style={{ gap: 10 }}>
-        <Text tone="textSecondary">Pick your family’s secret words. They are how a new phone or family member gets in.</Text>
+        <Text tone="textSecondary">Pick your family’s secret words. They are how a new phone or family member opens what was saved before.</Text>
         <Button label="Set secret words" size="sm" onPress={() => router.push('/security')} testID="set-words" />
       </Card>
     );
   }
 
-  const run = async (work: () => Promise<void>) => {
+  const unlock = async () => {
     setBusy(true);
     setError(null);
     try {
-      await work();
+      await joinWithPhrase(householdId, words);
       await qc.invalidateQueries();
     } catch (e) {
       setError(errorMessage(e));
@@ -421,32 +418,18 @@ export function KeyWaitingBanner() {
       setBusy(false);
     }
   };
-  const noWords = hasWords.data === false;
 
   return (
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
         <Icon name="lock-closed-outline" size={20} color={colors.primary} />
         <Text tone="textSecondary" style={{ flex: 1 }}>
-          {noWords
-            ? 'Your family’s data is encrypted. It opens here when a family member who has the key opens OneHome.'
-            : 'Your family’s data is encrypted. Type your family’s secret words to open it on this phone.'}
+          You can chat and add things now. Type your family’s secret words to open older items too.
         </Text>
       </View>
-      {noWords ? null : (
-        <>
-          <TextField label="Secret words" value={words} onChangeText={setWords} autoCapitalize="none" autoCorrect={false} secure testID="join-words" />
-          <Button label="Unlock" onPress={() => run(() => joinWithPhrase(householdId, words))} loading={busy} disabled={!words.trim() || busy} testID="join-unlock" />
-        </>
-      )}
+      <TextField label="Secret words" value={words} onChangeText={setWords} autoCapitalize="none" autoCorrect={false} secure testID="join-words" />
+      <Button label="Unlock" onPress={unlock} loading={busy} disabled={!words.trim() || busy} testID="join-unlock" />
       {error ? <Text tone="danger">{error}</Text> : null}
-      {noWords && grownUp ? (
-        confirmNew ? (
-          <Button label="Yes, older locked items stay locked" variant="danger" size="sm" onPress={() => run(() => startNewFamilyKey(householdId))} loading={busy} />
-        ) : (
-          <Button label="No phone has the key? Start a new one" variant="secondary" size="sm" onPress={() => setConfirmNew(true)} />
-        )
-      ) : null}
     </Card>
   );
 }

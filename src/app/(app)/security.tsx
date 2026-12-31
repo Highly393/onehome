@@ -106,8 +106,8 @@ export default function SecurityScreen() {
       <SectionHeader title="Family secret words" />
       <Card style={{ gap: 8 }}>
         <Text tone="textSecondary">
-          A new phone or family member types these to get in. Without them, they wait until a family member who has the key
-          opens OneHome. If every phone is lost and nobody remembers the words, what was saved can’t be recovered.
+          A new phone or family member types these to open what was saved before. Without them they can still chat and add
+          things, and older items open when a family member who has the key opens OneHome. If every phone is lost and nobody remembers the words, what was saved can’t be recovered.
         </Text>
         {phrase ? (
           <Text variant="bodyStrong" selectable testID="safe-phrase-value">
