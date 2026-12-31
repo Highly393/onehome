@@ -11,6 +11,14 @@ import { EASE_OUT } from '@/theme/motion';
 import type { SkyPhase } from './day-context';
 import { CAR, CHIMNEY, FIREFLIES, LAMPS, ROAD, SCENE_RATIO, stageFor, WINDOWS } from './house-map';
 
+/** The same house and street, rendered once for each part of the day. */
+export const HOUSE_SCENES: Record<SkyPhase, number> = {
+  dawn: require('../../../assets/images/hero/dawn.webp'),
+  day: require('../../../assets/images/hero/day.webp'),
+  dusk: require('../../../assets/images/hero/dusk.webp'),
+  night: require('../../../assets/images/hero/night.webp'),
+};
+
 const CARS: Record<SkyPhase, number> = {
   dawn: require('../../../assets/images/hero/car-dawn.webp'),
   day: require('../../../assets/images/hero/car-day.webp'),
@@ -25,14 +33,18 @@ type Play = 'running' | 'paused';
  * What moves in the Home picture: a car coming up the road, street lamps lighting one
  * after another, smoke from the chimney, someone passing a window, clouds by day and
  * fireflies at night. Everything is placed from the 3D model the picture was made with
- * (see house-map), only moves and fades, and stops while Home is out of sight.
+ * (see house-map) and only moves and fades. This one stops while Home is out of sight.
  */
 export const LivingHouse = memo(function LivingHouse({ phase, effect }: { phase: SkyPhase; effect: WeatherEffect }) {
-  const reduced = useReducedMotion();
   const focused = useIsFocused();
+  return <MovingHouse phase={phase} effect={effect} play={focused ? 'running' : 'paused'} />;
+});
+
+/** The same, for places outside the navigator (the welcome screen), where nothing has "focus". */
+export const MovingHouse = memo(function MovingHouse({ phase, effect, play = 'running' }: { phase: SkyPhase; effect: WeatherEffect; play?: Play }) {
+  const reduced = useReducedMotion();
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   if (reduced) return null;
-  const play: Play = focused ? 'running' : 'paused';
   const stage = box && stageFor(box.w, box.h);
   const lit = phase === 'dusk' || phase === 'night';
   const wet = effect === 'rain' || effect === 'storm' || effect === 'snow';

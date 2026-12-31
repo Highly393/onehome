@@ -39,6 +39,12 @@ export const LAMPS: readonly (readonly [number, number, number])[] = [
   [0.8974, 0.6177, 0.974],
 ];
 
+/**
+ * The front door, beside the porch post: its left edge and width, the height of its
+ * middle top edge and how tall it is, and how much the wall leans in the picture.
+ */
+export const DOOR = { x: 0.5214, y: 0.7005, w: 0.0395, h: 0.0414, lean: -11 } as const;
+
 export const CHIMNEY = [0.4757, 0.505] as const;
 
 /** The windows people walk past, and how much of the window they fill. */
