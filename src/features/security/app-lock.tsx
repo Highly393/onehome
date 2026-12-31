@@ -93,7 +93,8 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
         if (shouldRelock(backgroundedAt.current, Date.now(), enabled)) setLocked(true);
         backgroundedAt.current = null;
       } else {
-        setCovered(true);
+        // Face ID's own prompt makes the app inactive; don't cover for that.
+        if (!prompting.current || s === 'background') setCovered(true);
         // The biometric prompt itself makes the app inactive; don't count that.
         if (s === 'background' && !prompting.current) backgroundedAt.current ??= Date.now();
       }

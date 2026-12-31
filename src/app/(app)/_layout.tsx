@@ -56,6 +56,10 @@ function AmbientWeather({ timezone }: { timezone: string | null }) {
   return <WeatherEffects effect={effect} variant="ambient" />;
 }
 
+// A page opened by address or after a reload keeps the tabs underneath, so
+// there is always a way back.
+export const unstable_settings = { initialRouteName: '(tabs)' };
+
 export default function AppLayout() {
   const { colors } = useTheme();
   const { current } = useHousehold();

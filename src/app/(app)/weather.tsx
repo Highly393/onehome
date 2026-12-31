@@ -1,14 +1,17 @@
 import { Stack } from 'expo-router';
 import { Linking, ScrollView, View } from 'react-native';
 
-import { Card, Divider, Icon, ListRow, Screen, SkeletonList, Text } from '@/components/ui';
+import { Button, Card, Divider, Icon, ListRow, Screen, SkeletonList, Text } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { useLocalWeather, useWeather } from '@/features/weather/api';
 import { describeWeather, familyHints } from '@/features/weather/weather';
+import { dayKey } from '@/lib/dates';
 import { useTheme } from '@/theme/theme-provider';
 
-const dayName = (iso: string, i: number) => (i === 0 ? 'Today' : new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' }));
-const hourName = (iso: string, i: number) => (i === 0 ? 'Now' : new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric' }));
+// By the date itself: a forecast saved yesterday must not call that day "Today".
+const dayName = (iso: string) => (iso === dayKey(new Date()) ? 'Today' : new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' }));
+const hourName = (iso: string) =>
+  Math.abs(Date.now() - new Date(iso).getTime()) < 3_600_000 ? 'Now' : new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric' });
 
 /** The day's weather with notes that matter to a family. */
 export default function WeatherScreen() {
@@ -28,6 +31,11 @@ export default function WeatherScreen() {
           <Card style={{ gap: spacing.sm }}>
             <Text variant="heading">Weather isn’t available</Text>
             <Text tone="textSecondary">{q.error ? 'Check your connection and pull to refresh.' : 'Allow location so OneHome knows where you are.'}</Text>
+            {q.error ? (
+              <Button label="Try again" variant="secondary" onPress={() => q.refetch()} />
+            ) : (
+              <Button label="Use my location" onPress={() => local.mutate()} loading={local.isPending} />
+            )}
           </Card>
         )}
       </Screen>
@@ -75,7 +83,7 @@ export default function WeatherScreen() {
           {w.hours.map((h, i) => (
             <View key={h.time} style={{ alignItems: 'center', gap: 8 }}>
               <Text variant="caption" tone="textSecondary" style={{ fontWeight: i === 0 ? '700' : '500' }}>
-                {hourName(h.time, i)}
+                {hourName(h.time)}
               </Text>
               <Icon name={describeWeather(h.code).icon} size={22} color={colors.text} />
               {h.rain >= 30 ? (
@@ -97,7 +105,7 @@ export default function WeatherScreen() {
               {i > 0 ? <Divider /> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 10 }}>
                 <Text variant="bodyStrong" style={{ width: 54 }}>
-                  {dayName(d.date, i)}
+                  {dayName(d.date)}
                 </Text>
                 <View style={{ width: 34, alignItems: 'center' }}>
                   <Icon name={describeWeather(d.code).icon} size={20} color={colors.text} />

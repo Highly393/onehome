@@ -56,7 +56,7 @@ export function toUserMessage(error: unknown): string {
     return message;
   }
   if (code && PG_MESSAGES[code]) return PG_MESSAGES[code];
-  if (message && message.length < 140 && !/violates|policy|relation|column|syntax/i.test(message)) return message;
+  if (message && message.length < 220 && !/violates|policy|relation|column|syntax/i.test(message)) return message;
   return 'Something went wrong. Please try again.';
 }
 
