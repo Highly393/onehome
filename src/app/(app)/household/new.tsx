@@ -28,7 +28,8 @@ export default function NewHousehold() {
           select(id);
           await refetch();
           toast.success(`${r.data} created`);
-          router.dismissAll();
+          if (router.canDismiss()) router.dismissAll();
+          else router.replace('/');
         },
         onError: (e) => toast.error(e),
       },

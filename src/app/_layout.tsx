@@ -103,7 +103,9 @@ function RootNavigator() {
       exchangeCodeFromUrl(url).catch(() => {
         // Usually a confirmation link opened in a different browser (e.g. Gmail opens
         // Safari, but they signed up inside Instagram). The email is confirmed anyway.
-        if (Platform.OS === 'web') toast.show('Your email is confirmed. Please sign in to continue.', 'info');
+        if (Platform.OS !== 'web') return;
+        if (url.includes('reset-password')) toast.error('Open the reset link in the same browser you asked from, or ask for a new one.');
+        else toast.show('Your email is confirmed. Please sign in to continue.', 'info');
       });
     }
   }, [url, toast]);
