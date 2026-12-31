@@ -7,12 +7,12 @@ The app config (`app.json`, `eas.json`) is ready; the steps below need your Appl
 
 1. **Join the Apple Developer Program** at <https://developer.apple.com/programs/enroll/> (US$99 a year).
    Approval can take from a few hours to a couple of days.
-2. **Supabase: allow Sign in with Apple from the app.** In the Supabase dashboard go to
-   Authentication → Sign In / Providers → Apple, turn it on, and add `app.onehome.family`
-   to *Client IDs*. Native sign-in on the phone needs nothing else (no secret key).
-3. **Supabase: allow the app's link back.** Under Authentication → URL Configuration,
+2. **Supabase: allow the app's link back.** Under Authentication → URL Configuration,
    make sure `onehome://**` is in *Redirect URLs* (Google sign-in and email links use it).
    It is likely there already from the Android build.
+
+**Before an App Store release:** Sign in with Apple was removed on 31 December 2026. Apple's review
+rules ask apps that offer Google sign-in to offer it (or an equivalent) too, so restore it first.
 
 ## 2. Build and upload (one command)
 

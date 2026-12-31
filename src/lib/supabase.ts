@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import type { Database } from './database.types';
+import { ensureSha256 } from './pkce-crypto';
 import { secureStorage } from './secure-storage';
 
 // Public values only. EXPO_PUBLIC_* wins (local dev, tests); otherwise the
@@ -17,6 +18,8 @@ if (!url || !key) {
     'Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY. Copy .env.example to .env and fill it in.',
   );
 }
+
+if (Platform.OS !== 'web') ensureSha256();
 
 export const supabase = createClient<Database>(url, key, {
   auth: {
