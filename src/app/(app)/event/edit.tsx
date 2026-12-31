@@ -8,6 +8,8 @@ import { categoryMeta, useEvent, useEventMutations, type EventInput, type EventW
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { MemberPicker } from '@/features/household/member-picker';
 import { dayKey, endOfDay, startOfDay } from '@/lib/dates';
+import { changedFields } from '@/lib/changed-fields';
+import { close } from '@/lib/close';
 import { toUserMessage } from '@/lib/errors';
 import type { EventCategory, Recurrence } from '@/lib/models';
 import { titleSchema } from '@/lib/validation';
@@ -66,6 +68,9 @@ function EventForm({ params, existing }: { params: Params; existing: EventWithMe
     }
   };
 
+  // The values this form opened with.
+  const [opened] = useState(existing);
+
   const save = () => {
     const t = titleSchema.safeParse(title);
     const errs: Record<string, string> = {};
@@ -90,13 +95,26 @@ function EventForm({ params, existing }: { params: Params; existing: EventWithMe
       memberIds,
     };
     const onError = (err: unknown) => toast.error(err);
-    if (params.id && existing) {
+    if (params.id && opened) {
+      // Only what was changed here, so someone else's newer edit isn't undone.
+      const { memberIds: chosen, ...fields } = input;
+      const before = {
+        title: opened.title,
+        description: opened.description,
+        location: opened.location,
+        category: opened.category,
+        all_day: opened.all_day,
+        starts_at: new Date(opened.starts_at).toISOString(),
+        ends_at: new Date(opened.ends_at).toISOString(),
+        recurrence: opened.recurrence,
+        recurrence_until: opened.recurrence_until,
+      };
       update.mutate(
-        { id: params.id, existingMemberIds: existing.event_members.map((m) => m.user_id), input },
-        { onSuccess: () => { toast.success('Event updated'); router.back(); }, onError },
+        { id: params.id, existingMemberIds: opened.event_members.map((m) => m.user_id), input: { ...changedFields(fields, before), memberIds: chosen } },
+        { onSuccess: () => { toast.success('Event updated'); close(); }, onError },
       );
     } else {
-      create.mutate({ ...input, id: newId }, { onSuccess: () => { toast.success('Added to the calendar'); router.back(); }, onError });
+      create.mutate({ ...input, id: newId }, { onSuccess: () => { toast.success('Added to the calendar'); close(); }, onError });
     }
   };
 

@@ -79,8 +79,10 @@ export function useTaskMutations(householdId: string) {
       onSuccess: done,
     }),
     update: useMutation({
-      mutationFn: async ({ id, input }: { id: string; input: Partial<TaskInput> }) =>
-        unwrap(await supabase.from('tasks').update(sealFields('tasks', input, householdId)).eq('id', id).select('id').single()),
+      mutationFn: async ({ id, input }: { id: string; input: Partial<TaskInput> }) => {
+        if (!Object.keys(input).length) return;
+        unwrap(await supabase.from('tasks').update(sealFields('tasks', input, householdId)).eq('id', id).select('id').single());
+      },
       onSuccess: done,
     }),
     toggle: useMutation({

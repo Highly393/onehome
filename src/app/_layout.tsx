@@ -43,7 +43,9 @@ export default function RootLayout() {
         defaultOptions: {
           // Cached data shows straight away (even offline) while fresh data loads.
           queries: { staleTime: 30_000, gcTime: CACHE_MAX_AGE, retry: 1, networkMode: 'offlineFirst' },
-          mutations: { retry: 0 },
+          // With no signal a save fails and says so, instead of waiting unseen
+          // and then arriving once for every extra tap.
+          mutations: { retry: 0, networkMode: 'always' },
         },
       }),
   );

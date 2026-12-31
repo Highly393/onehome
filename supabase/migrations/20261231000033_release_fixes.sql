@@ -4,6 +4,7 @@
 --  3. "Download my data" kept returning a household's content after leaving it.
 --  4. Ticking a task on and off flooded the family with notifications.
 --  5. Outsiders could probe who belongs to a household.
+--  6. New and deleted lists, reminders and library items did not show up live.
 
 CREATE OR REPLACE FUNCTION private.validate_announcement()
  RETURNS trigger
@@ -216,3 +217,6 @@ begin
   perform private.log_activity(p_household, case when p_user = v_uid then 'left' else 'removed' end, 'member', p_user,
     case when p_user = v_uid then 'left the household' else 'removed a member' end);
 end $function$;
+
+-- Lists, reminders and the library change on other phones straight away too.
+alter publication supabase_realtime add table public.shopping_lists, public.reminders, public.library_items;

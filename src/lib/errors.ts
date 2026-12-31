@@ -21,6 +21,8 @@ const AUTH_MESSAGES: Record<string, string> = {
 };
 
 const PG_MESSAGES: Record<string, string> = {
+  // Saving or ticking something another family member has just deleted.
+  PGRST116: 'That’s already been removed.',
   '42501': 'You don’t have permission to do that in this household.',
   '23514': 'Some of the details aren’t valid. Please check and try again.',
   '23505': 'That already exists.',
@@ -45,7 +47,7 @@ export function toUserMessage(error: unknown): string {
   if (code === 'ERR_WEB_BROWSER_BLOCKED') {
     return 'Your browser blocked the sign-in window. Open this page in Safari or Chrome and try again.';
   }
-  if (message && /network request failed|fetch failed/i.test(message)) {
+  if (message && /network request failed|fetch failed|failed to fetch|load failed|networkerror/i.test(message)) {
     return 'You appear to be offline. Check your connection and try again.';
   }
   if (code && PASSTHROUGH_CODES.has(code) && message && !/violates|policy|relation|column/i.test(message)) {

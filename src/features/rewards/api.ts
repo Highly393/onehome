@@ -137,13 +137,13 @@ export function useRewardMutations(householdId: string) {
       mutationFn: async ({ id, action }: { id: string; action: 'give' | 'decline' | 'cancel' }) => {
         unwrap(await supabase.rpc('settle_claim', { p_claim: id, p_action: action }));
       },
-      onSuccess: done,
+      onSettled: done,
     }),
     review: useMutation({
       mutationFn: async ({ id, approve }: { id: number; approve: boolean }) => {
         unwrap(await supabase.rpc('review_chore', { p_entry: id, p_approve: approve }));
       },
-      onSuccess: () => {
+      onSettled: () => {
         done();
         qc.invalidateQueries({ queryKey: ['tasks'] });
         qc.invalidateQueries({ queryKey: ['dashboard'] });

@@ -31,7 +31,7 @@ export default function ListDetail() {
 
   const submit = () => {
     const parsed = parseQuickAdd(text);
-    if (!parsed.name) return;
+    if (!parsed.name || add.isPending) return;
     add.mutate(
       { name: parsed.name.slice(0, 120), quantity: parsed.quantity, category, note: null },
       { onSuccess: () => { setText(''); inputRef.current?.focus(); }, onError: (e) => toast.error(e) },

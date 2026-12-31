@@ -9,7 +9,9 @@ import { MemberPicker } from '@/features/household/member-picker';
 import { can } from '@/features/household/permissions';
 import { POINT_PRESETS, pointsLabel } from '@/features/rewards/points';
 import { priorityMeta, useTask, useTaskMutations, type TaskInput } from '@/features/tasks/api';
+import { changedFields } from '@/lib/changed-fields';
 import { toUserMessage } from '@/lib/errors';
+import { close } from '@/lib/close';
 import type { Recurrence, Task, TaskPriority } from '@/lib/models';
 import { titleSchema } from '@/lib/validation';
 
@@ -56,6 +58,23 @@ function TaskForm({ params, existing }: { params: Params; existing: Task | null 
   const pointChoices = POINT_PRESETS.includes(points as (typeof POINT_PRESETS)[number]) ? [...POINT_PRESETS] : [...POINT_PRESETS, points].sort((a, b) => a - b);
 
 
+  // The values this form opened with.
+  const [before] = useState<Partial<TaskInput>>(() =>
+    existing
+      ? {
+          title: existing.title,
+          description: existing.description,
+          category: existing.category,
+          priority: existing.priority,
+          assignee_id: existing.assignee_id,
+          due_at: existing.due_at ? new Date(existing.due_at).toISOString() : null,
+          recurrence: existing.recurrence,
+          event_id: existing.event_id,
+          points: existing.points,
+        }
+      : {},
+  );
+
   const save = () => {
     const t = titleSchema.safeParse(title);
     if (!t.success) return setError(t.error.issues[0]?.message);
@@ -73,9 +92,10 @@ function TaskForm({ params, existing }: { params: Params; existing: Task | null 
     };
     const onError = (e: unknown) => toast.error(e);
     if (params.id) {
-      update.mutate({ id: params.id, input }, { onSuccess: () => { toast.success('Task updated'); router.back(); }, onError });
+      // Only what was changed here, so someone else's newer edit isn't undone.
+      update.mutate({ id: params.id, input: changedFields(input, before) }, { onSuccess: () => { toast.success('Task updated'); close(); }, onError });
     } else {
-      create.mutate(input, { onSuccess: () => { toast.success(input.assignee_id && input.assignee_id !== userId ? 'Task assigned' : 'Task added'); router.back(); }, onError });
+      create.mutate(input, { onSuccess: () => { toast.success(input.assignee_id && input.assignee_id !== userId ? 'Task assigned' : 'Task added'); close(); }, onError });
     }
   };
 

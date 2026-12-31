@@ -105,7 +105,8 @@ export function KeyKeeper({
         if (getKeyState().households.has(householdId)) shareWithMissing(householdId).catch(() => undefined);
       })
       .subscribe((status) => status === 'SUBSCRIBED' && askForKey());
-    const waitTimer = setInterval(askForKey, 30_000);
+    // A phone that opened with no signal has no family key yet: try again.
+    const waitTimer = setInterval(() => (getKeyState().households.has(householdId) ? askForKey() : sync()), 30_000);
 
     const channel = supabase
       .channel(`keys:${householdId}:${userId}`)

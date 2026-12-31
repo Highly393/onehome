@@ -107,9 +107,10 @@ export function useEventMutations(householdId: string) {
       onSuccess: done,
     }),
     update: useMutation({
-      mutationFn: async ({ id, existingMemberIds, input }: { id: string; existingMemberIds: string[]; input: EventInput }) => {
+      mutationFn: async ({ id, existingMemberIds, input }: { id: string; existingMemberIds: string[]; input: Partial<EventInput> & { memberIds: string[] } }) => {
         const { memberIds, ...fields } = input;
-        unwrap(await supabase.from('events').update(sealFields('events', fields, householdId)).eq('id', id).select('id').single());
+        // Nothing but the people may have changed.
+        if (Object.keys(fields).length) unwrap(await supabase.from('events').update(sealFields('events', fields, householdId)).eq('id', id).select('id').single());
         await syncMembers(householdId, id, memberIds, existingMemberIds);
       },
       onSuccess: done,
