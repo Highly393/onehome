@@ -24,7 +24,7 @@ What you and your family add stays yours. You allow us to store it and pass it b
 
 The people who manage a household decide who joins, what role they have and who is removed. Only invite people you trust: they can see what is shared with the household.
 
-We may not be able to recover something that was deleted, or older content that was encrypted with a key kept only on your family’s phones. Keep your own copy of anything you can’t afford to lose.
+We may not be able to recover something that was deleted, or encrypted content if every family phone is lost and nobody remembers your family’s secret words. Keep your own copy of anything you can’t afford to lose.
 
 ## Using OneHome fairly
 

@@ -66,9 +66,12 @@ export const privacyPolicy: LegalSection[] = [
   {
     heading: 'How private your content is',
     body: [
-      'What your family adds is not end-to-end encrypted. It is encrypted while it travels and while it is stored, and the access rules above decide which members can open it. The few people who run OneHome, and our hosting provider, could technically read what is stored, including messages, photos, food profiles and shared locations. We only look when it is needed to fix a problem, keep the service safe or meet a legal duty.',
+      'What your family writes and adds is end-to-end encrypted: it is locked on your phone before it is sent, with a key that belongs to your family. This covers events, tasks, shopping lists, reminders, announcements, chat messages, photos, voice messages, documents, memories, library items, rewards, meal plans, food profiles and shared locations. The people who run OneHome and our hosting provider store it locked.',
+      'Your family picks secret words. Typing them on a new phone, or as a new family member, opens your family’s data. Pick at least three words that others can’t guess: someone with a copy of our database could try guesses. If every family phone is lost and nobody remembers the words, what you added can’t be recovered, by us or anyone.',
+      'A few things are not encrypted this way, so we can run the app, and we could read them: names of people and households, email addresses, who is in a household and their role, dates and times, who something is assigned to, whether it is done, choices from fixed lists, meal votes, file sizes and crash reports.',
+      'Phones pass your family’s key to the members our database lists, and we publish the app and website code that does the locking. So the protection also depends on us running OneHome honestly.',
       'Notifications say what happened (for example “New task for you”) but never quote what was written.',
-      'Until December 2026, OneHome encrypted what families wrote with a key kept only on their phones. Anything saved that way stays encrypted: we can’t read it, and it opens only on a phone that still has that key. Everywhere else it shows as “Locked”. It becomes a normal item if someone in your household edits it.',
+      'Things saved between 23 December and 31 December 2026 were not encrypted. Text is locked when a family member who has the key opens the updated app; some items, and the photos and documents uploaded then, stay as they were and we could read them. Delete and add them again to lock them.',
       'When someone leaves a household, they can no longer open anything in it.',
     ],
   },
