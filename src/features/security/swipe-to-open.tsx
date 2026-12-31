@@ -72,8 +72,8 @@ function useClock() {
 
 /**
  * The welcome screen in front of OneHome: your house under the real sky. Swipe up and
- * the front door swings open, you move towards it, the light inside fills the screen
- * and Home is there. With your own streets saved, it moves in towards your home on them.
+ * the front door swings open, its light falls on the path, you step a little closer and
+ * the street fades into Home. With your own streets saved, it moves towards your home.
  *
  * `progress` runs 0 (closed) to 1 (fully open) so the screen behind can move
  * with the finger. `onSwiped` is called once a swipe or tap asks to open; it
@@ -153,7 +153,7 @@ export function SwipeToOpen({
       passed.set(false);
       if (shouldOpen(e.translationY, e.velocityY, height)) {
         busy.set(true);
-        // Leave the door ajar while Face ID (if on) asks, then walk in.
+        // Leave the door ajar while Face ID (if on) asks, then open.
         if (!reduced && progress.get() < AJAR) progress.set(withTiming(AJAR, { duration: 180 }));
         scheduleOnRN(ask);
       } else {
@@ -162,7 +162,7 @@ export function SwipeToOpen({
     },
   });
 
-  // Where the picture lands on this screen, and the point the camera heads for.
+  // Where the picture lands on this screen, and the point the camera moves towards.
   const stage = stageFor(width, height);
   const ownStreets = !!streets.data;
   const door = {
@@ -174,29 +174,17 @@ export function SwipeToOpen({
   const aim = ownStreets ? { x: width / 2, y: height * 0.62 } : { x: door.left + door.w / 2, y: door.top + door.h / 2 };
 
   const layer = useAnimatedStyle(() => ({
-    opacity: reduced ? 1 - progress.get() : interpolate(progress.get(), [0.74, 1], [1, 0], Extrapolation.CLAMP),
+    opacity: reduced ? 1 - progress.get() : interpolate(progress.get(), [0.45, 1], [1, 0], Extrapolation.CLAMP),
   }));
-  const camera = useAnimatedStyle(() => {
-    if (reduced) return {};
-    const p = progress.get();
-    const toMiddle = interpolate(p, [0, AJAR, 1], [0, 0.3, 1], Extrapolation.CLAMP);
-    return {
-      transform: [
-        { translateX: (width / 2 - aim.x) * toMiddle },
-        { translateY: (height / 2 - aim.y) * toMiddle },
-        { scale: interpolate(p, [0, AJAR, 1], [1, 1.6, 5], Extrapolation.CLAMP) },
-      ],
-    };
-  });
+  // Only a small step closer, so the whole street stays in view.
+  const camera = useAnimatedStyle(() =>
+    reduced ? {} : { transform: [{ scale: interpolate(progress.get(), [0, AJAR, 1], [1, 1.07, 1.18], Extrapolation.CLAMP) }] },
+  );
   const doorway = useAnimatedStyle(() => ({ opacity: interpolate(progress.get(), [0, 0.04], [0, 1], Extrapolation.CLAMP) }));
   const leaf = useAnimatedStyle(() => ({
     transform: [{ scaleX: interpolate(progress.get(), [0.02, AJAR], [1, 0.14], Extrapolation.CLAMP) }],
   }));
   const spill = useAnimatedStyle(() => ({ opacity: interpolate(progress.get(), [0.04, AJAR], [0, 1], Extrapolation.CLAMP) }));
-  // The light from inside takes over the whole screen as you step through.
-  const flood = useAnimatedStyle(() => ({
-    opacity: reduced ? 0 : interpolate(progress.get(), [AJAR, 0.76], [0, 1], Extrapolation.CLAMP),
-  }));
   // The words lift away faster than the house comes closer.
   const sky = useAnimatedStyle(() => ({
     opacity: interpolate(progress.get(), [0, 0.28], [1, 0], Extrapolation.CLAMP),
@@ -309,10 +297,6 @@ export function SwipeToOpen({
               Swipe up to open
             </Text>
           </Animated.View>
-        </Animated.View>
-
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFF1D6' }, flood]}>
-          <Wash gradient="radial-gradient(circle at center, #FFFDF6 0%, #FFEFCB 45%, #FFD79A 100%)" />
         </Animated.View>
       </Animated.View>
     </GestureDetector>
