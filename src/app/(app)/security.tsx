@@ -37,7 +37,17 @@ export default function SecurityScreen() {
     setBusy('export');
     try {
       const json = await exportMyData();
-      await Share.share({ title: 'My OneHome data', message: json });
+      if (Platform.OS === 'web') {
+        // Most browsers have no share sheet, so save the file instead.
+        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'my-onehome-data.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      } else {
+        await Share.share({ title: 'My OneHome data', message: json });
+      }
     } catch (e) {
       toast.error(e);
     } finally {

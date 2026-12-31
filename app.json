@@ -89,7 +89,8 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "OneHome uses the microphone to record voice messages for your family chat and to hear requests you speak to OneHome AI."
+          "microphonePermission": "OneHome uses the microphone to record voice messages for your family chat and to hear requests you speak to OneHome AI.",
+          "enableBackgroundPlayback": false
         }
       ],
       [
@@ -107,14 +108,17 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "OneHome lets you choose photos to share in your family chat.",
-          "cameraPermission": "OneHome uses the camera to take photos for your family chat.",
-          "microphonePermission": false
+          "photosPermission": "OneHome lets you choose photos for your family chat, memories and library.",
+          "cameraPermission": "OneHome uses the camera for photos in your family chat, memories and library, and to read letters you snap.",
+          "microphonePermission": "OneHome uses the microphone to record voice messages for your family chat and to hear requests you speak to OneHome AI."
         }
       ],
       [
         "expo-location",
         {
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
           "locationWhenInUsePermission": "OneHome uses your location to show the weather where you are, to draw your own streets on Home if you turn that on, and shows your location to your family on the family map only when you turn sharing on."
         }
       ]

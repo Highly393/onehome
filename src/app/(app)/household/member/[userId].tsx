@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Avatar, Button, Card, Chip, EmptyState, Screen, Text, TextField, useToast } from '@/components/ui';
+import { Avatar, Button, Card, Chip, EmptyState, Screen, Skeleton, Text, TextField, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useHouseholdMutations } from '@/features/household/api';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -17,8 +17,12 @@ export default function MemberDetail() {
   const me = useUserId();
   const member = household.membersById.get(targetId);
   const { updateMember, removeMember, transferOwnership } = useHouseholdMutations();
-  const [title, setTitle] = useState(member?.title ?? '');
+  // Follows the saved title until something is typed: the members can arrive
+  // after the screen, and an empty box would then overwrite the real title.
+  const [typed, setTitle] = useState<string | null>(null);
+  const title = typed ?? member?.title ?? '';
 
+  if (!household.members.length) return <Screen><Skeleton /></Screen>;
   if (!member) return <Screen><EmptyState icon="person-outline" title="Member not found" message="They may have left the household." /></Screen>;
 
   const isMe = member.user_id === me;

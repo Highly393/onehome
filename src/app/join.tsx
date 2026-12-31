@@ -56,6 +56,7 @@ export default function Join() {
           toast.success(`Welcome to ${preview?.household_name ?? 'your household'}`);
           // Route guards move the user on (to profile setup or the dashboard).
           if (router.canGoBack()) router.back();
+          else router.replace('/');
         },
         onError: (e) => toast.error(e),
       },

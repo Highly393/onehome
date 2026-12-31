@@ -400,7 +400,7 @@ export default function ChatThread() {
         </Pressable>
       ) : null}
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <View style={{ flex: 1, backgroundColor: chat.ground }}>
           {search !== null ? (
             <SearchResults query={search} loading={history.isPending} messages={history.data ?? []} nameOf={(uid) => (uid === userId ? 'You' : nameOf(uid))} onPick={(m) => {

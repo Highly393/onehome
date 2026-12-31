@@ -23,14 +23,20 @@ export default function HouseholdSettings() {
   const isOwner = household.role === 'owner';
   const invitations = useInvitations(household.id, isAdmin);
   const { update, remove, revokeInvite, removeMember } = useHouseholdMutations();
-  const [name, setName] = useState(household.name);
-  const [kind, setKind] = useState<HouseholdKind>(household.kind);
+  // What was typed, for this household only. Untouched fields follow the saved
+  // values, so switching households or another admin's rename can't be undone by Save.
+  const [draft, setDraft] = useState<{ id: string; name?: string; kind?: HouseholdKind }>({ id: household.id });
+  const edits = draft.id === household.id ? draft : { id: household.id };
+  const name = edits.name ?? household.name;
+  const kind = edits.kind ?? household.kind;
+  const setName = (value: string) => setDraft({ ...edits, name: value });
+  const setKind = (value: HouseholdKind) => setDraft({ ...edits, kind: value });
   const dirty = name.trim() !== household.name || kind !== household.kind;
 
   const save = () => {
     const r = householdNameSchema.safeParse(name);
     if (!r.success) return toast.error(r.error.issues[0]?.message);
-    update.mutate({ id: household.id, name: r.data, kind }, { onSuccess: () => toast.success('Household updated'), onError: (e) => toast.error(e) });
+    update.mutate({ id: household.id, name: r.data, kind }, { onSuccess: () => { setDraft({ id: household.id }); toast.success('Household updated'); }, onError: (e) => toast.error(e) });
   };
 
   const leave = () =>

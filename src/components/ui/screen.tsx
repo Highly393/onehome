@@ -28,7 +28,7 @@ export function Screen({ children, scroll = true, onRefresh, refreshing = false,
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
       {scroll ? (
         <ScrollView
