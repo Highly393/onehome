@@ -18,8 +18,10 @@ export function plaintextFilter(table: SealedTable): string {
 }
 
 type Row = Record<string, unknown> & { id: string };
+/** Marks were never stored readable and have no `id`, so there is nothing to lock. */
+type LockTable = Exclude<SealedTable, 'message_marks'>;
 
-async function lockRows(table: SealedTable, rows: Row[], householdId: string) {
+async function lockRows(table: LockTable, rows: Row[], householdId: string) {
   let locked = 0;
   for (const row of rows) {
     const patch: Record<string, string> = {};
@@ -43,7 +45,7 @@ export async function lockExistingContent(householdId: string): Promise<number> 
   if (!userId || !households.has(householdId)) return 0;
   let total = 0;
 
-  const tables: SealedTable[] = [
+  const tables: LockTable[] = [
     'tasks',
     'events',
     'shopping_lists',

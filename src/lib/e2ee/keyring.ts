@@ -140,6 +140,7 @@ export const SEALED_FIELDS = {
   reminders: ['title', 'notes'],
   announcements: ['title', 'body'],
   messages: ['body'],
+  message_marks: ['value'],
   library_items: ['title', 'body', 'url', 'file_meta'],
   meal_plans: ['recipe_id'],
   memories: ['title', 'note', 'place'],

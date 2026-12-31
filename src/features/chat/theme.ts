@@ -2,8 +2,8 @@ import { useTheme } from '@/theme/theme-provider';
 import type { ColorScheme } from '@/theme/tokens';
 
 export interface ChatColors {
-  wallpaper: string;
-  wallpaperDot: string;
+  /** Behind the messages. */
+  ground: string;
   bar: string;
   input: string;
   mine: string;
@@ -21,19 +21,19 @@ export interface ChatColors {
   link: string;
 }
 
-/** The chat's own colours: a warm wallpaper, soft green for your messages, and white (or charcoal) for everyone else's. */
+/** The chat's own colours: a plain ground, OneHome's hearth orange for your words, a quiet grey for everyone else's. */
 const CHAT: Record<ColorScheme, ChatColors> = {
   light: {
-    wallpaper: '#F2EDE4', wallpaperDot: 'rgba(122,98,62,0.13)', bar: '#FFFFFF', input: '#F2F2F4',
-    mine: '#D8F5CE', onMine: '#13241A', onMineMuted: 'rgba(19,36,26,0.62)',
-    theirs: '#FFFFFF', onTheirs: '#1C1C1E', onTheirsMuted: '#6C6C72',
-    pill: '#FFFFFF', accent: '#0F8A4B', onAccent: '#FFFFFF', read: '#1687D9', link: '#0B62B8',
+    ground: '#FFFFFF', bar: '#FFFFFF', input: '#F3F1F5',
+    mine: '#C4472A', onMine: '#FFFFFF', onMineMuted: 'rgba(255,255,255,0.82)',
+    theirs: '#F1EFF4', onTheirs: '#1B1A1F', onTheirsMuted: '#66646F',
+    pill: '#FFFFFF', accent: '#C4472A', onAccent: '#FFFFFF', read: '#1173BD', link: '#0B62B8',
   },
   dark: {
-    wallpaper: '#0B110F', wallpaperDot: 'rgba(255,255,255,0.055)', bar: '#141A18', input: '#242C29',
-    mine: '#124D3A', onMine: '#EDF7F1', onMineMuted: 'rgba(237,247,241,0.66)',
-    theirs: '#202826', onTheirs: '#F2F5F4', onTheirsMuted: '#9BA8A3',
-    pill: '#202826', accent: '#27C46F', onAccent: '#06140D', read: '#5CC1FF', link: '#7CC8FF',
+    ground: '#0C0C0F', bar: '#0C0C0F', input: '#1D1D23',
+    mine: '#B84428', onMine: '#FFFFFF', onMineMuted: 'rgba(255,255,255,0.82)',
+    theirs: '#202027', onTheirs: '#F3F2F6', onTheirsMuted: '#A19FAC',
+    pill: '#26262E', accent: '#FF7A52', onAccent: '#22100A', read: '#5CC1FF', link: '#8CCBFF',
   },
 };
 

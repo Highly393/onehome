@@ -526,6 +526,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"message_marks": {
+                  Row: {
+                    "conversation_id": string,"created_at": string,"kind": string,"message_id": string,"user_id": string,"value": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "conversation_id": string,"created_at"?: string,"kind": string,"message_id": string,"user_id"?: string,"value": string
+                  }
+                  Update: {
+                    "conversation_id"?: string,"created_at"?: string,"kind"?: string,"message_id"?: string,"user_id"?: string,"value"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"messages": {
                   Row: {
                     "attachment_kind": string | null,"attachment_meta": Json | null,"attachment_path": string | null,"body": string | null,"conversation_id": string,"created_at": string,"edited_at": string | null,"id": string,"reply_to": string | null,"sender_id": string | null
