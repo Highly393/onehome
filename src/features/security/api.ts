@@ -1,8 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 
-import { NEIGHBOURHOOD_KEY } from '@/features/neighbourhood/api';
+import { forgetNeighbourhood } from '@/features/neighbourhood/api';
 import { clearDeviceFiles } from '@/lib/device-files';
 import { forgetDeviceKey } from '@/lib/e2ee/keeper';
 import { decryptExport } from '@/lib/e2ee/keyring';
@@ -22,8 +21,6 @@ export async function clearDeviceData(): Promise<void> {
   await Promise.allSettled([
     Notifications.cancelAllScheduledNotificationsAsync(),
     SecureStore.deleteItemAsync('onehome.currentHousehold'),
-    // Streets around home say roughly where the family lives.
-    AsyncStorage.removeItem(NEIGHBOURHOOD_KEY),
     clearQueryCache(),
     clearDeviceFiles(),
   ]);
@@ -46,7 +43,11 @@ export async function deleteAccount(): Promise<void> {
   await supabase.from('push_tokens').delete().not('token', 'is', null);
   const { data: user } = await supabase.auth.getUser();
   unwrap(await supabase.rpc('delete_account'));
-  if (user.user) await forgetDeviceKey(user.user.id);
+  if (user.user) {
+    await forgetDeviceKey(user.user.id);
+    // Streets around home say roughly where the family lives.
+    await forgetNeighbourhood(user.user.id);
+  }
   await clearDeviceData();
   // The server-side user is gone; drop the local session without a network call.
   await supabase.auth.signOut({ scope: 'local' });
