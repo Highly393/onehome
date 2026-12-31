@@ -189,9 +189,10 @@ describe('security helpers', () => {
     expect(text).toMatch(/Delete your account/);
     expect(text).toMatch(/Download your data/);
     expect(text).toMatch(/Children/);
-    expect(text).toMatch(/is not end-to-end encrypted/);
-    expect(text).toMatch(/could technically read what is stored/);
-    expect(text).not.toMatch(/safe phrase|family’s key/);
+    expect(text).toMatch(/is end-to-end encrypted/);
+    expect(text).toMatch(/secret words/);
+    expect(text).toMatch(/A few things are not encrypted/);
+    expect(text).not.toMatch(/is not end-to-end encrypted/);
     expect(text).toMatch(/Crash reports/);
   });
 
