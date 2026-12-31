@@ -74,7 +74,7 @@ export function ChatAudio({ path, meta, mine }: { path: string; meta: Meta | nul
   const uri = local ?? signed.data ?? null;
   return uri ? <AudioPlayerRow uri={uri} meta={meta} mine={mine} /> : (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180, paddingVertical: 4 }}>
-      <ActivityIndicator color={chat.accent} />
+      <ActivityIndicator color={mine ? chat.onMine : chat.accent} />
       <Text style={{ color: mine ? chat.onMineMuted : chat.onTheirsMuted }}>Voice message</Text>
     </View>
   );
@@ -86,13 +86,20 @@ function AudioPlayerRow({ uri, meta, mine }: { uri: string; meta: Meta | null; m
   const status = useAudioPlayerStatus(player);
   const total = status.duration ? status.duration * 1000 : (meta?.durationMs ?? 0);
   const progress = total ? Math.min(1, (status.currentTime * 1000) / total) : 0;
-  const fg = chat.accent;
+  const fg = mine ? chat.onMine : chat.accent;
+  const [speed, setSpeed] = useState(1);
+  const faster = () => {
+    const next = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
+    setSpeed(next);
+    player.setPlaybackRate(next, 'medium');
+  };
 
   const toggle = () => {
     if (status.playing) player.pause();
     else {
       if (status.didJustFinish || (total && status.currentTime * 1000 >= total - 100)) player.seekTo(0);
       player.play();
+      player.setPlaybackRate(speed, 'medium');
     }
   };
 
@@ -102,13 +109,16 @@ function AudioPlayerRow({ uri, meta, mine }: { uri: string; meta: Meta | null; m
         <Icon name={status.playing ? 'pause-circle' : 'play-circle'} size={34} color={fg} />
       </Pressable>
       <View style={{ flex: 1, gap: 4 }}>
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: mine ? 'rgba(127,127,127,0.35)' : chat.input }}>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: mine ? 'rgba(255,255,255,0.35)' : 'rgba(127,127,127,0.3)' }}>
           <View style={{ width: `${progress * 100}%`, height: 4, borderRadius: 2, backgroundColor: fg }} />
         </View>
         <Text variant="caption" style={{ color: mine ? chat.onMineMuted : chat.onTheirsMuted }}>
           {formatDuration(status.playing || status.currentTime > 0 ? status.currentTime * 1000 : total)}
         </Text>
       </View>
+      <Pressable onPress={faster} accessibilityRole="button" accessibilityLabel={`Playback speed ${speed} times`} testID="chat-speed" hitSlop={8}>
+        <Text style={{ color: fg, fontSize: 13, fontWeight: '700', minWidth: 30, textAlign: 'right' }}>{speed}×</Text>
+      </Pressable>
     </View>
   );
 }
@@ -159,8 +169,8 @@ export function ChatDocument({ path, meta, mine, onError }: { path: string; meta
       accessibilityLabel={`${info.name}, ${details}. Tap to open`}
       testID="chat-document"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200, maxWidth: 260, paddingVertical: 4 }}>
-      <View style={{ width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: mine ? 'rgba(0,0,0,0.08)' : chat.input }}>
-        {busy ? <ActivityIndicator color={chat.accent} /> : <Icon name="document-text-outline" size={22} color={chat.accent} />}
+      <View style={{ width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: mine ? 'rgba(255,255,255,0.18)' : chat.ground }}>
+        {busy ? <ActivityIndicator color={mine ? chat.onMine : chat.accent} /> : <Icon name="document-text-outline" size={22} color={mine ? chat.onMine : chat.accent} />}
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: fg, fontWeight: '600' }} numberOfLines={2}>{info.name}</Text>

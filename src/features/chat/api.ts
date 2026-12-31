@@ -12,6 +12,8 @@ import type { Conversation, Message } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 
 import { type ChatMessage, mergeFetched, nextCreatedAt, upsertMessage } from './cache';
+import { parseLocation, parsePoll } from './extras';
+import { marksKey } from './marks';
 
 export const MESSAGE_PAGE = 100;
 export const MEDIA_BUCKET = 'chat-media';
@@ -235,6 +237,9 @@ export function messagePreview(m: Pick<Message, 'body' | 'attachment_kind'>): st
   if (m.attachment_kind === 'image') return m.body ? `📷 ${m.body}` : '📷 Photo';
   if (m.attachment_kind === 'audio') return '🎤 Voice message';
   if (m.attachment_kind === 'file') return m.body ? `📎 ${m.body}` : '📎 Document';
+  const poll = parsePoll(m.body);
+  if (poll) return `📊 ${poll.question}`;
+  if (parseLocation(m.body)) return '📍 Location';
   return m.body ?? '';
 }
 
@@ -316,6 +321,14 @@ export function useChatRealtime(userId: string) {
         // Only if the chat is still on the phone: opening it later loads everything.
         qc.setQueryData<ChatMessage[]>(key, (old) => (old && message ? upsertMessage(old, message) : old));
       })
+      // A message someone corrected.
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, async ({ new: row }) => {
+        const key = messagesKey((row as Message).conversation_id);
+        refreshList();
+        if (!qc.getQueryData(key)) return;
+        const [message] = await openMessages([row as Message]);
+        qc.setQueryData<ChatMessage[]>(key, (old) => old?.map((m) => (message && m.id === message.id ? message : m)));
+      })
       // Someone started a private chat with me, or I read a chat on another device.
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_members', filter: `user_id=eq.${userId}` }, refreshList)
       .subscribe((status) => {
@@ -390,6 +403,29 @@ export function useMessages(conversationId: string) {
       const rows = await fetchMessages(conversationId, Math.max(MESSAGE_PAGE, before.length));
       const cached = qc.getQueryData<ChatMessage[]>(messagesKey(conversationId)) ?? [];
       return mergeFetched(rows, cached, new Set(before.map((m) => m.id)), isSending);
+    },
+  });
+}
+
+/** Everything said in a chat (up to 2,000 messages), for searching and for what was shared. */
+export function useChatHistory(conversationId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['history', conversationId],
+    enabled,
+    gcTime: 0,
+    queryFn: () => fetchMessages(conversationId, 2000),
+  });
+}
+
+/** Particular messages, for pins that are further up than what is loaded. */
+export function useMessagesById(ids: string[]) {
+  return useQuery({
+    queryKey: ['history', 'byId', ...ids],
+    enabled: ids.length > 0,
+    gcTime: 0,
+    queryFn: async () => {
+      await keysReady();
+      return openMessages(unwrap(await supabase.from('messages').select('*').in('id', ids)));
     },
   });
 }
@@ -484,6 +520,11 @@ async function insertMessage(conversationId: string, input: OutgoingMessage): Pr
   throw error;
 }
 
+/** Sends text into another chat, for forwarding. */
+export async function sendTo(conversationId: string, body: string): Promise<void> {
+  await insertMessage(conversationId, outgoing({ body }));
+}
+
 export function useMessageMutations(conversationId: string, userId: string, onRemoved?: () => void) {
   const qc = useQueryClient();
   const key = messagesKey(conversationId);
@@ -524,6 +565,25 @@ export function useMessageMutations(conversationId: string, userId: string, onRe
         qc.setQueryData<ChatMessage[]>(key, (old) =>
           old?.map((m) => (m.id === input.id && m.local ? { ...m, local: { ...m.local, state: 'failed', error: toUserMessage(e) } } : m)),
         );
+      },
+    }),
+    edit: useMutation({
+      mutationFn: async ({ id, body }: { id: string; body: string }) => {
+        const rows = unwrap(
+          await supabase
+            .from('messages')
+            .update(sealFields('messages', { body: body.trim(), edited_at: new Date().toISOString() }))
+            .eq('id', id)
+            .select('*'),
+        );
+        if (!rows.length) throw new Error('You can only edit your own messages');
+        return (await openMessages(rows))[0]!;
+      },
+      onSuccess: (row) => {
+        qc.setQueryData<ChatMessage[]>(key, (old) => old?.map((m) => (m.id === row.id ? row : m)));
+        qc.invalidateQueries({ queryKey: ['conversations'] });
+        // Tells the others to read the chat again.
+        onRemoved?.();
       },
     }),
     /** Throws away a message that never left this phone. */
@@ -594,6 +654,10 @@ export function useChatChannel(conversationId: string, userId: string, onTyping:
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_members', filter: `conversation_id=eq.${conversationId}` }, () => {
         qc.invalidateQueries({ queryKey: ['conversations', 'one', conversationId] });
       })
+      // A reaction, vote or pin changed; read them again.
+      .on('broadcast', { event: 'marks' }, () => {
+        qc.invalidateQueries({ queryKey: marksKey(conversationId) });
+      })
       // Says only that something went; the messages are then read again from the server.
       .on('broadcast', { event: 'removed' }, () => {
         qc.invalidateQueries({ queryKey: messagesKey(conversationId) });
@@ -623,5 +687,9 @@ export function useChatChannel(conversationId: string, userId: string, onTyping:
     channelRef.current?.send({ type: 'broadcast', event: 'removed', payload: {} }).catch(() => undefined);
   }, []);
 
-  return { sendTyping, sendRemoved };
+  const sendMarks = useCallback(() => {
+    channelRef.current?.send({ type: 'broadcast', event: 'marks', payload: {} }).catch(() => undefined);
+  }, []);
+
+  return { sendTyping, sendRemoved, sendMarks };
 }

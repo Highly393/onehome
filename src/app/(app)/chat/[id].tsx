@@ -1,10 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, DotField, ErrorState, Icon, SkeletonList, Text, useToast } from '@/components/ui';
+import { Avatar, AvatarStack, ErrorState, Icon, SkeletonList, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import {
   isSending,
@@ -13,22 +13,43 @@ import {
   outgoing,
   readBy,
   useChatChannel,
+  useChatHistory,
+  useChatMutations,
   useConversation,
+  useConversations,
   useMessageMutations,
   useMessages,
+  useMessagesById,
   useOlderMessages,
+  isGroupedWithNext,
+  sendTo,
 } from '@/features/chat/api';
 import { MessageBubble } from '@/features/chat/bubble';
 import type { ChatMessage } from '@/features/chat/cache';
 import { Composer } from '@/features/chat/composer';
+import { parseLocation, parsePoll, pollBody } from '@/features/chat/extras';
 import { dayLabel } from '@/features/chat/format';
-import { type MenuAction, MessageMenu } from '@/features/chat/message-menu';
+import { useMarks, useSetMark } from '@/features/chat/marks';
+import { SharedItems } from '@/features/chat/shared';
+import { type MakeKind, MakeForm, type MenuAction, MessageActions, PollForm, Sheet } from '@/features/chat/sheets';
 import { nameColor, useChatColors } from '@/features/chat/theme';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { setActiveConversation } from '@/features/reminders/local-notifications';
 import { formatTime, isSameDay } from '@/lib/dates';
 import { toUserMessage } from '@/lib/errors';
+import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
+
+const NONE: ChatMessage[] = [];
+
+/** What the bottom sheet is showing. */
+type SheetState =
+  | { view: 'message'; message: ChatMessage }
+  | { view: 'make'; kind: MakeKind; text: string }
+  | { view: 'forward'; message: ChatMessage }
+  | { view: 'poll' }
+  | { view: 'shared' }
+  | null;
 
 export default function ChatThread() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,7 +63,9 @@ export default function ChatThread() {
   const messages = useMessages(id);
   const older = useOlderMessages(id);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-  const [menuFor, setMenuFor] = useState<ChatMessage | null>(null);
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [search, setSearch] = useState<string | null>(null);
   const [typing, setTyping] = useState<Record<string, number>>({});
   const [highlight, setHighlight] = useState<string | null>(null);
   const [scrolledUp, setScrolledUp] = useState(false);
@@ -50,8 +73,20 @@ export default function ChatThread() {
   const [focused, setFocused] = useState(true);
   const list = useRef<FlatList<ChatMessage>>(null);
 
-  const { sendTyping, sendRemoved } = useChatChannel(id, userId, (from) => setTyping((t) => ({ ...t, [from]: Date.now() + 4000 })));
-  const { send, discard, remove, markRead } = useMessageMutations(id, userId, sendRemoved);
+  const { sendTyping, sendRemoved, sendMarks } = useChatChannel(id, userId, (from) => setTyping((t) => ({ ...t, [from]: Date.now() + 4000 })));
+  const { send, edit, discard, remove, markRead } = useMessageMutations(id, userId, sendRemoved);
+  const marks = useMarks(id);
+  const setMark = useSetMark(id, userId, sendMarks);
+  /** False on a server that can't hold reactions, votes and pins yet. */
+  const canMark = Array.isArray(marks.data);
+  const marksFor = useMemo(() => {
+    const by = new Map<string, NonNullable<typeof marks.data>>();
+    for (const m of marks.data ?? []) by.set(m.message_id, [...(by.get(m.message_id) ?? []), m]);
+    return by;
+  }, [marks]);
+  const history = useChatHistory(id, search !== null);
+  const conversations = useConversations(household.id, userId);
+  const { openHousehold, openDirect } = useChatMutations(household.id);
 
   // Expire typing indicators.
   useEffect(() => {
@@ -75,7 +110,7 @@ export default function ChatThread() {
     }, [id]),
   );
 
-  const data = useMemo(() => messages.data ?? [], [messages.data]);
+  const data = messages.data ?? NONE;
 
   // Mark read whenever someone else's newest message is on screen.
   const newestTheirs = data.find((m) => m.sender_id !== userId)?.id;
@@ -88,6 +123,12 @@ export default function ChatThread() {
   const newest = data[0];
   const typingNow = Object.keys(typing).filter((u) => !(newest?.sender_id === u && typing[u]! - 4000 < new Date(newest.created_at).getTime()));
 
+  const pins = useMemo(() => (marks.data ?? []).filter((m) => m.kind === 'pin'), [marks.data]);
+  const pinId = pins.at(-1)?.message_id;
+  const loadedPin = pinId ? data.find((m) => m.id === pinId) : undefined;
+  const farPin = useMessagesById(pinId && !loadedPin && messages.data ? [pinId] : []);
+  const pinned = loadedPin ?? (pinId ? farPin.data?.find((m) => m.id === pinId) : undefined);
+
   const nameOf = useCallback(
     (uid?: string | null) => (uid ? household.membersById.get(uid)?.profile?.display_name : undefined) ?? 'Former member',
     [household.membersById],
@@ -97,7 +138,7 @@ export default function ChatThread() {
   const members = useMemo(() => conversation.data?.conversation_members ?? [], [conversation.data]);
   const otherId = isDirect ? members.find((m) => m.user_id !== userId)?.user_id : undefined;
   const otherCount = isDirect ? 1 : Math.max(1, household.members.length - 1);
-  const title = !conversation.data ? 'Chat' : isDirect ? nameOf(otherId) : `${household.name} chat`;
+  const title = !conversation.data ? 'Chat' : isDirect ? nameOf(otherId) : household.name;
   const typingText = !typingNow.length
     ? null
     : isDirect
@@ -105,7 +146,8 @@ export default function ChatThread() {
       : typingNow.length === 1
         ? `${firstName(typingNow[0]!)} is typing…`
         : `${typingNow.map(firstName).join(', ')} are typing…`;
-  const subtitle = isDirect ? 'Private chat' : ['You', ...household.members.filter((m) => m.user_id !== userId).map((m) => firstName(m.user_id))].join(', ');
+  const others = household.members.filter((m) => m.user_id !== userId);
+  const subtitle = isDirect ? 'Private chat' : ['You', ...others.map((m) => firstName(m.user_id))].join(', ');
 
   const scrollToNewest = () => list.current?.scrollToOffset({ offset: 0, animated: true });
 
@@ -132,10 +174,40 @@ export default function ChatThread() {
 
   const failed = (m: ChatMessage) => !!m.local && (m.local.state === 'failed' || !isSending(m.id));
 
-  const menu = (): { title: string; note?: string; actions: MenuAction[] } => {
-    const m = menuFor;
-    if (!m) return { title: '', actions: [] };
+  const mark = useCallback(
+    (messageId: string, kind: 'reaction' | 'vote' | 'pin', value: string | null) =>
+      setMark.mutate({ messageId, kind, value }, { onError: (e) => toast.error(e) }),
+    [setMark, toast],
+  );
+  const react = useCallback((m: ChatMessage, emoji: string | null) => mark(m.id, 'reaction', emoji), [mark]);
+  const vote = useCallback((m: ChatMessage, option: number | null) => mark(m.id, 'vote', option === null ? null : String(option)), [mark]);
+  const openMenu = useCallback((message: ChatMessage) => setSheet({ view: 'message', message }), []);
+  const startReply = useCallback((m: ChatMessage) => {
+    setEditing(null);
+    setReplyTo(m);
+  }, []);
+  const close = () => setSheet(null);
+
+  const forward = async (message: ChatMessage, target: string | Promise<string>) => {
+    close();
+    try {
+      const to = await target;
+      if (to === id) {
+        send.mutate(outgoing({ body: message.body! }));
+        scrollToNewest();
+        return;
+      }
+      await sendTo(to, message.body!);
+      toast.success('Forwarded');
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+
+  const menu = (m: ChatMessage): { title: string; note?: string; actions: MenuAction[] } => {
     const mine = m.sender_id === userId;
+    const poll = parsePoll(m.body);
+    const text = m.body && !parseLocation(m.body) ? m.body : null;
     const copy: MenuAction[] = m.body
       ? [{ label: 'Copy', icon: 'copy-outline', onPress: () => void Clipboard.setStringAsync(m.body!).then(() => toast.show('Copied', 'info')) }]
       : [];
@@ -151,14 +223,24 @@ export default function ChatThread() {
       };
     }
     const readers = mine ? readBy(m, members) : [];
+    const make = (kind: MakeKind, label: string, icon: MenuAction['icon']): MenuAction => ({ label, icon, stays: true, onPress: () => setSheet({ view: 'make', kind, text: text! }) });
+    const isPinned = pins.some((p) => p.message_id === m.id);
     return {
       title: messagePreview(m),
       note: mine
         ? `Sent ${formatTime(new Date(m.created_at))} · ${readers.length ? `Read by ${readers.map(firstName).join(', ')}` : 'Not read yet'}`
         : `${nameOf(m.sender_id)} · ${formatTime(new Date(m.created_at))}`,
       actions: [
-        { label: 'Reply', icon: 'arrow-undo-outline', onPress: () => setReplyTo(m) },
+        { label: 'Reply', icon: 'arrow-undo-outline', onPress: () => startReply(m) },
         ...copy,
+        ...(canMark ? [{ label: isPinned ? 'Unpin' : 'Pin to the top', icon: 'pin-outline' as const, onPress: () => mark(m.id, 'pin', isPinned ? null : 'pin') }] : []),
+        ...(text && !poll ? [make('task', 'Make a task', 'checkbox-outline'), make('event', 'Add to calendar', 'calendar-outline'), make('shopping', 'Add to shopping list', 'cart-outline')] : []),
+        ...(m.body && !m.attachment_kind && !poll
+          ? [{ label: 'Forward', icon: 'arrow-redo-outline' as const, stays: true, onPress: () => setSheet({ view: 'forward', message: m }) }]
+          : []),
+        ...(mine && text && !poll
+          ? [{ label: 'Edit', icon: 'create-outline' as const, onPress: () => { setReplyTo(null); setEditing(m); } }]
+          : []),
         ...(mine
           ? [{ label: 'Delete for everyone', icon: 'trash-outline' as const, destructive: true, onPress: () => remove.mutate(m, { onError: (e) => toast.error(e) }) }]
           : []),
@@ -166,26 +248,82 @@ export default function ChatThread() {
     };
   };
 
+  const sheetContent = () => {
+    if (!sheet) return null;
+    if (sheet.view === 'message') {
+      const m = sheet.message;
+      return (
+        <MessageActions
+          {...menu(m)}
+          reaction={marksFor.get(m.id)?.find((k) => k.kind === 'reaction' && k.user_id === userId)?.value}
+          onReact={canMark && !m.local ? (emoji) => react(m, emoji) : undefined}
+          onClose={close}
+        />
+      );
+    }
+    if (sheet.view === 'make') {
+      return <MakeForm kind={sheet.kind} text={sheet.text} householdId={household.id} userId={userId} onDone={(message) => { close(); toast.success(message); }} />;
+    }
+    if (sheet.view === 'poll') {
+      return (
+        <PollForm
+          onSend={(poll) => {
+            close();
+            send.mutate(outgoing({ body: pollBody(poll) }));
+            scrollToNewest();
+          }}
+        />
+      );
+    }
+    if (sheet.view === 'shared') return <SharedItems conversationId={id} nameOf={nameOf} onError={onError} />;
+    const family = conversations.data?.find((c) => c.kind === 'household');
+    const to = [
+      { key: 'family', name: `${household.name} chat`, open: () => family?.id ?? openHousehold.mutateAsync() },
+      ...others.map((p) => ({
+        key: p.user_id,
+        name: nameOf(p.user_id),
+        open: () => conversations.data?.find((c) => c.kind === 'direct' && c.memberIds.includes(p.user_id))?.id ?? openDirect.mutateAsync(p.user_id),
+      })),
+    ];
+    return (
+      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl }}>
+        <Text variant="title" accessibilityRole="header">Forward to</Text>
+        {to.map((t) => (
+          <Pressable key={t.key} onPress={() => void forward(sheet.message, Promise.resolve(t.open()))} accessibilityRole="button" testID="chat-forward-to" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
+            <Icon name={t.key === 'family' ? 'home' : 'person'} size={22} color={chat.accent} />
+            <Text>{t.name}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    );
+  };
+
   const renderItem = ({ item, index }: { item: ChatMessage; index: number }) => {
     const before = data[index + 1];
     const mine = item.sender_id === userId;
     const created = new Date(item.created_at);
     const newDay = !before || !isSameDay(new Date(before.created_at), created);
-    const first = newDay || before.sender_id !== item.sender_id;
+    const after = data[index - 1];
+    const first = newDay || !isGroupedWithNext(data, index);
+    const last = !after || !isGroupedWithNext(data, index - 1) || !isSameDay(new Date(after.created_at), created);
     const sender = item.sender_id ? household.membersById.get(item.sender_id) : undefined;
     const quoted = item.reply_to ? data.find((m) => m.id === item.reply_to) : undefined;
     return (
       <View>
         {newDay ? (
-          <View style={[styles.pill, { backgroundColor: chat.pill, marginTop: 12, marginBottom: 2 }]}>
-            <Text variant="caption" tone="textSecondary" style={{ fontWeight: '600' }}>{dayLabel(created)}</Text>
-          </View>
+          <Text variant="caption" tone="textSecondary" align="center" style={{ fontWeight: '600', marginTop: 18 }}>{dayLabel(created)}</Text>
         ) : null}
         <MessageBubble
           message={item}
           mine={mine}
           first={first}
-          sender={!isDirect && !mine ? { name: nameOf(item.sender_id), color: nameColor(sender?.profile?.avatar_color, scheme, chat.accent) } : undefined}
+          last={last}
+          sender={!isDirect && !mine ? { name: nameOf(item.sender_id), color: nameColor(sender?.profile?.avatar_color, scheme, chat.accent), avatarColor: sender?.profile?.avatar_color } : undefined}
+          userId={userId}
+          nameOf={nameOf}
+          marks={marksFor.get(item.id)}
+          onReact={canMark ? react : undefined}
+          onVote={canMark ? vote : undefined}
           quote={
             item.reply_to
               ? {
@@ -198,8 +336,8 @@ export default function ChatThread() {
           failed={failed(item)}
           read={mine && !item.local && readBy(item, members).length >= otherCount}
           highlighted={highlight === item.id}
-          onReply={setReplyTo}
-          onMenu={setMenuFor}
+          onReply={startReply}
+          onMenu={openMenu}
           onQuotePress={jumpTo}
           onError={onError}
         />
@@ -216,9 +354,7 @@ export default function ChatThread() {
         {isDirect ? (
           <Avatar name={nameOf(otherId)} color={otherId ? household.membersById.get(otherId)?.profile?.avatar_color : undefined} size={38} />
         ) : (
-          <View style={[styles.family, { backgroundColor: chat.accent }]}>
-            <Icon name="home" size={19} color={chat.onAccent} />
-          </View>
+          <AvatarStack size={30} max={3} ringColor={chat.bar} people={others.map((m) => ({ id: m.user_id, name: m.profile?.display_name, color: m.profile?.avatar_color }))} />
         )}
         <Pressable disabled={isDirect} onPress={() => router.push('/household/members')} accessibilityRole={isDirect ? 'header' : 'button'} style={{ flex: 1 }}>
           <Text variant="heading" numberOfLines={1}>{title}</Text>
@@ -226,12 +362,53 @@ export default function ChatThread() {
             {typingText ?? subtitle}
           </Text>
         </Pressable>
+        <Pressable onPress={() => setSearch((q) => (q === null ? '' : null))} accessibilityRole="button" accessibilityLabel="Search this chat" testID="chat-find" style={styles.headerButton}>
+          <Icon name={search === null ? 'search' : 'close'} size={22} color={colors.text} />
+        </Pressable>
+        <Pressable onPress={() => setSheet({ view: 'shared' })} accessibilityRole="button" accessibilityLabel="Photos, documents and links shared here" testID="chat-shared" style={styles.headerButton}>
+          <Icon name="images-outline" size={21} color={colors.text} />
+        </Pressable>
       </View>
 
+      {search !== null ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}>
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            autoFocus
+            autoCorrect={false}
+            placeholder="Search messages"
+            placeholderTextColor={colors.textSecondary}
+            accessibilityLabel="Search messages"
+            testID="chat-find-input"
+            style={{ height: 42, borderRadius: 21, backgroundColor: chat.input, paddingHorizontal: 16, fontSize: 16, fontFamily: fonts.regular, color: colors.text }}
+          />
+        </View>
+      ) : pinned ? (
+        <Pressable
+          onPress={() => (loadedPin ? jumpTo(pinned.id) : openMenu(pinned))}
+          accessibilityRole="button"
+          accessibilityLabel={`Pinned: ${messagePreview(pinned)}`}
+          testID="chat-pinned"
+          style={[styles.pinned, { backgroundColor: chat.input }]}>
+          <Icon name="pin" size={17} color={chat.accent} />
+          <Text variant="caption" numberOfLines={1} style={{ flex: 1, color: colors.text }}>{messagePreview(pinned)}</Text>
+          {pins.length > 1 ? <Text variant="caption" tone="textSecondary">{pins.length} pinned</Text> : null}
+          <Pressable onPress={() => mark(pinned.id, 'pin', null)} accessibilityRole="button" accessibilityLabel="Unpin" testID="chat-unpin" hitSlop={10}>
+            <Icon name="close" size={18} color={colors.textSecondary} />
+          </Pressable>
+        </Pressable>
+      ) : null}
+
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: chat.wallpaper }}>
-          <DotField color={chat.wallpaperDot} pitch={18} dot={2.4} />
-          {messages.isPending ? (
+        <View style={{ flex: 1, backgroundColor: chat.ground }}>
+          {search !== null ? (
+            <SearchResults query={search} loading={history.isPending} messages={history.data ?? []} nameOf={(uid) => (uid === userId ? 'You' : nameOf(uid))} onPick={(m) => {
+              setSearch(null);
+              if (data.some((d) => d.id === m.id)) setTimeout(() => jumpTo(m.id), 120);
+              else openMenu(m);
+            }} />
+          ) : messages.isPending ? (
             <View style={{ padding: spacing.xl }}>
               <SkeletonList rows={5} />
             </View>
@@ -285,6 +462,14 @@ export default function ChatThread() {
         </View>
         <Composer
           conversationId={id}
+          editing={editing}
+          onCancelEdit={() => setEditing(null)}
+          onSaveEdit={(body) => {
+            const target = editing!;
+            setEditing(null);
+            if (body !== target.body) edit.mutate({ id: target.id, body }, { onError: (e) => toast.error(e) });
+          }}
+          onPoll={canMark ? () => setSheet({ view: 'poll' }) : undefined}
           onSend={(input) => {
             send.mutate(outgoing(input));
             setReplyTo(null);
@@ -297,15 +482,40 @@ export default function ChatThread() {
           onError={onError}
         />
       </KeyboardAvoidingView>
-      <MessageMenu visible={!!menuFor} {...menu()} onClose={() => setMenuFor(null)} />
+      <Sheet visible={!!sheet} onClose={close}>{sheetContent()}</Sheet>
     </View>
+  );
+}
+
+/** Messages that contain the words typed, newest first. */
+function SearchResults({ query, loading, messages, nameOf, onPick }: { query: string; loading: boolean; messages: ChatMessage[]; nameOf: (id?: string | null) => string; onPick: (m: ChatMessage) => void }) {
+  const { colors } = useTheme();
+  const chat = useChatColors();
+  const wanted = query.trim().toLowerCase();
+  const found = wanted ? messages.filter((m) => m.body?.toLowerCase().includes(wanted)).slice(0, 100) : [];
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled">
+      {loading ? (
+        <ActivityIndicator style={{ margin: 24 }} color={chat.accent} />
+      ) : !found.length ? (
+        <Text tone="textSecondary" align="center" style={{ padding: 32 }}>{wanted ? 'No messages found.' : 'Type a word to find it in this chat.'}</Text>
+      ) : (
+        found.map((m) => (
+          <Pressable key={m.id} onPress={() => onPick(m)} accessibilityRole="button" testID="chat-found" style={{ paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+            <Text variant="caption" tone="textSecondary">{`${nameOf(m.sender_id)}, ${dayLabel(new Date(m.created_at))} ${formatTime(new Date(m.created_at))}`}</Text>
+            <Text numberOfLines={2}>{messagePreview(m)}</Text>
+          </Pressable>
+        ))
+      )}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   back: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
-  family: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  headerButton: { width: 38, height: 40, alignItems: 'center', justifyContent: 'center' },
+  pinned: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 10, marginVertical: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14 },
   pill: { alignSelf: 'center', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 3 },
   jump: { position: 'absolute', right: 12, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.2)' },
 });

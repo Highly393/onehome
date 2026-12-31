@@ -10,7 +10,7 @@
 - No public profiles or household directory. Profiles are visible only to yourself and people you share a household with.
 - Minimal personal data: no birthdate, phone or address is collected. Children's accounts hold only a display name.
 - Sessions are stored in SecureStore (chunked), never AsyncStorage.
-- Rate limits enforced in the database, per person: 60 messages a minute; 200 tasks, events, lists, list items, library items or reminders a minute; 20 announcements an hour; 300 uploaded files an hour and 2 GB in total; 30 invitations an hour; 20 invite-code lookups per 10 minutes on top of the 31^12 code space. These limits stop abuse and runaway clients, and the error is shown to the person as "You are doing that too quickly".
+- Rate limits enforced in the database, per person: 60 messages a minute; 60 reactions, votes or pins a minute; 200 tasks, events, lists, list items, library items or reminders a minute; 20 announcements an hour; 300 uploaded files an hour and 2 GB in total; 30 invitations an hour; 20 invite-code lookups per 10 minutes on top of the 31^12 code space. These limits stop abuse and runaway clients, and the error is shown to the person as "You are doing that too quickly".
 - Account deletion and data export are self-service (`delete_account`, `export_my_data`). An owner of a household with other members must transfer ownership first, so a family can't lose its data by accident.
 - Row-level security looks up the caller's households once per query (migration 6) instead of once per row. The access rules are the same, and it's about 25 times faster on large households.
 - No AI provider is wired up. The assistant screen says so; nothing is sent to external AI services.
@@ -40,6 +40,7 @@ Limits worth knowing:
 - Food profiles are readable only by their owner through the app. The planner gets rules without names (`food_rule_shares`, whose contributor column isn't selectable).
 - Approximate locations are rounded on the phone and again in the database (`guard_member_location`).
 - Points only change through `review_chore`, `claim_reward`, `settle_claim` and `give_points`; nobody can write the ledger directly (migration 15).
+- Reactions, poll votes and pins (`message_marks`) follow the chat's own access rules. The emoji or chosen option is encrypted like message text; who marked which message is visible to the server. Anyone in a chat can unpin.
 - Activity and notification text is generic ("added a task") and pushes never contain message text.
 - The offline cache on the phone holds readable content (protected by the OS sandbox, device encryption and the optional app lock).
 - **Photos lose their hidden details before upload.** `src/lib/photo-metadata.ts` removes the place, camera and time from JPEG, PNG, WebP, HEIC and AVIF files on the phone, without changing the picture. A photo it can't read isn't sent. Photos uploaded before 30 December 2026 were not changed.

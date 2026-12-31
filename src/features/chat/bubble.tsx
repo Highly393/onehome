@@ -4,15 +4,17 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Icon, Text } from '@/components/ui';
+import { Avatar, Icon, Text } from '@/components/ui';
 import { formatTime } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
 
 import { messagePreview } from './api';
 import type { ChatMessage } from './cache';
-import { isBigEmoji, isRightToLeft, splitLinks } from './format';
+import { parseLocation, parsePoll, pollVotes, reactionSummary, type Mark } from './extras';
+import { isBigEmoji, splitLinks } from './format';
 import { ChatAudio, ChatDocument, ChatImage } from './media';
+import { PollCard } from './poll-card';
 import { useChatColors } from './theme';
 
 /** How far right a message is dragged before letting go replies to it. */
@@ -23,21 +25,31 @@ type Meta = { width?: number; height?: number; durationMs?: number } | null;
 export interface BubbleProps {
   message: ChatMessage;
   mine: boolean;
-  /** First of a run from the same person: it gets the tail and, in the family chat, their name. */
+  /** First and last of a run from the same person, minutes apart at most. */
   first: boolean;
-  sender?: { name: string; color: string };
+  last: boolean;
+  /** Set in the family chat for other people's messages. */
+  sender?: { name: string; color: string; avatarColor?: string | null };
   quote?: { id: string; name: string; text: string };
   failed: boolean;
   /** Everyone else has read it. */
   read: boolean;
   highlighted: boolean;
+  userId: string;
+  nameOf: (id: string) => string;
+  /** Reactions, votes and the pin on this message. */
+  marks?: Mark[];
+  onReact?: (m: ChatMessage, emoji: string | null) => void;
+  onVote?: (m: ChatMessage, option: number | null) => void;
   onReply: (m: ChatMessage) => void;
   onMenu: (m: ChatMessage) => void;
   onQuotePress: (id: string) => void;
   onError: (message: string) => void;
 }
 
-export const MessageBubble = memo(function MessageBubble({ message: m, mine, first, sender, quote, failed, read, highlighted, onReply, onMenu, onQuotePress, onError }: BubbleProps) {
+const NO_MARKS: Mark[] = [];
+
+export const MessageBubble = memo(function MessageBubble({ message: m, mine, first, last, sender, quote, failed, read, highlighted, userId, nameOf, marks = NO_MARKS, onReact, onVote, onReply, onMenu, onQuotePress, onError }: BubbleProps) {
   const { colors } = useTheme();
   const chat = useChatColors();
   const x = useSharedValue(0);
@@ -46,12 +58,18 @@ export const MessageBubble = memo(function MessageBubble({ message: m, mine, fir
   const created = new Date(m.created_at);
   const time = formatTime(created);
   const image = m.attachment_kind === 'image';
+  const poll = m.attachment_kind ? null : parsePoll(m.body);
+  const place = m.attachment_kind ? null : parseLocation(m.body);
   const big = !m.attachment_kind && !quote && isBigEmoji(m.body);
-  const fg = mine ? chat.onMine : chat.onTheirs;
-  const muted = mine ? chat.onMineMuted : chat.onTheirsMuted;
-  const bg = mine ? chat.mine : chat.theirs;
-  // The time tucks into the end of the last line of text, as long as that line ends on the right.
-  const tuck = !!m.body && !big && !isRightToLeft(m.body);
+  // A poll is for everyone, so it sits on the neutral colour whoever asked.
+  const own = mine && !poll;
+  const fg = own ? chat.onMine : chat.onTheirs;
+  const muted = own ? chat.onMineMuted : chat.onTheirsMuted;
+  const bg = own ? chat.mine : chat.theirs;
+  const reactions = reactionSummary(marks, userId);
+  const pinned = marks.some((k) => k.kind === 'pin');
+  // The time shows once, under the last message of a run.
+  const meta = last || !!m.edited_at || pinned;
 
   const reply = () => {
     haptics.light();
@@ -78,31 +96,29 @@ export const MessageBubble = memo(function MessageBubble({ message: m, mine, fir
     transform: [{ scale: interpolate(x.get(), [8, REPLY_AT], [0.5, 1], Extrapolation.CLAMP) }],
   }));
 
-  const stamp = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-      <Text style={{ color: big || image ? chat.onTheirsMuted : muted, fontSize: 11, lineHeight: 14 }}>{time}</Text>
-      {mine && !failed ? (
-        <Icon
-          name={sending ? 'time-outline' : read ? 'checkmark-done' : 'checkmark'}
-          size={sending ? 12 : 15}
-          color={read ? chat.read : big || image ? chat.onTheirsMuted : muted}
-        />
-      ) : null}
-    </View>
-  );
-  // Over a photo with no caption, or under a big emoji, the time sits on its own small chip.
-  const chip = big || (image && !m.body);
+  const open = (url: string) => Linking.openURL(url).catch(() => onError('Couldn’t open that link.'));
+  // Corners tighten where a run of messages joins up.
+  const corner = mine
+    ? { borderTopRightRadius: first ? R : JOIN, borderBottomRightRadius: last ? R : JOIN }
+    : { borderTopLeftRadius: first ? R : JOIN, borderBottomLeftRadius: last ? R : JOIN };
 
   return (
-    <View style={{ marginTop: first ? 8 : 2, paddingHorizontal: 12 }}>
-      {highlighted ? <View style={[StyleSheet.absoluteFill, { backgroundColor: chat.accent, opacity: 0.16 }]} /> : null}
+    <View style={{ marginTop: first ? 12 : 2, paddingHorizontal: 12 }}>
+      {highlighted ? <View style={[StyleSheet.absoluteFill, { backgroundColor: chat.accent, opacity: 0.14 }]} /> : null}
       <Animated.View style={[styles.arrow, { backgroundColor: chat.pill }, arrow]}>
         <Icon name="arrow-undo" size={17} color={colors.textSecondary} />
       </Animated.View>
       <GestureDetector gesture={pan} touchAction="pan-y">
-        <Animated.View style={[{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start' }, slide]}>
-          <View style={{ maxWidth: '84%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
-            {first && !big ? <View style={[styles.tail, mine ? { right: -7, borderLeftColor: bg, borderLeftWidth: 9 } : { left: -7, borderRightColor: bg, borderRightWidth: 9 }]} /> : null}
+        <Animated.View style={[{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 6 }, slide]}>
+          {sender ? (
+            <View style={{ width: 28, marginBottom: meta ? 18 : 0 }}>{last ? <Avatar name={sender.name} color={sender.avatarColor} size={28} /> : null}</View>
+          ) : null}
+          <View style={{ maxWidth: '80%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+            {sender && first ? (
+              <Text style={{ color: sender.color, fontSize: 12.5, lineHeight: 18, fontWeight: '700', marginLeft: 12, marginBottom: 2 }} numberOfLines={1}>
+                {sender.name}
+              </Text>
+            ) : null}
             <Pressable
               onPress={failed ? () => onMenu(m) : undefined}
               onLongPress={() => {
@@ -111,57 +127,81 @@ export const MessageBubble = memo(function MessageBubble({ message: m, mine, fir
               }}
               delayLongPress={280}
               accessibilityLabel={`${mine ? 'You' : (sender?.name ?? 'Message')} at ${time}: ${messagePreview(m)}${failed ? '. Not sent, tap to try again' : ''}`}
-              accessibilityHint="Long press to reply, copy or delete"
+              accessibilityHint="Long press to react, reply and more"
               testID="chat-bubble"
               style={[
                 styles.bubble,
-                !big && { backgroundColor: bg, boxShadow: '0 1px 1px rgba(0,0,0,0.10)' },
-                first && !big && (mine ? { borderTopRightRadius: 0 } : { borderTopLeftRadius: 0 }),
-                { paddingHorizontal: image ? 3 : big ? 0 : 9, paddingVertical: image ? 3 : big ? 0 : 6 },
+                !big && { backgroundColor: bg, ...corner },
+                { paddingHorizontal: image ? 3 : big ? 0 : 13, paddingVertical: image ? 3 : big ? 0 : 8, opacity: sending ? 0.7 : 1 },
               ]}>
-              {sender && first && !mine && !big ? (
-                <Text style={{ color: sender.color, fontSize: 13, lineHeight: 18, fontWeight: '700', paddingHorizontal: image ? 6 : 0 }} numberOfLines={1}>
-                  {sender.name}
-                </Text>
-              ) : null}
               {quote ? (
                 <Pressable
                   onPress={() => onQuotePress(quote.id)}
                   accessibilityRole="button"
                   accessibilityLabel={`In reply to ${quote.name}: ${quote.text}`}
-                  style={[styles.quote, { backgroundColor: mine ? 'rgba(0,0,0,0.07)' : chat.input, borderLeftColor: chat.accent }]}>
-                  <Text style={{ color: chat.accent, fontSize: 13, lineHeight: 18, fontWeight: '700' }} numberOfLines={1}>{quote.name}</Text>
+                  style={[styles.quote, { backgroundColor: own ? 'rgba(255,255,255,0.16)' : chat.ground, borderLeftColor: own ? chat.onMine : chat.accent }]}>
+                  <Text style={{ color: own ? chat.onMine : chat.accent, fontSize: 13, lineHeight: 18, fontWeight: '700' }} numberOfLines={1}>{quote.name}</Text>
                   <Text style={{ color: muted, fontSize: 13, lineHeight: 18 }} numberOfLines={2}>{quote.text}</Text>
                 </Pressable>
               ) : null}
               {image && m.attachment_path ? <ChatImage path={m.attachment_path} meta={m.attachment_meta as Meta} /> : null}
               {m.attachment_kind === 'audio' && m.attachment_path ? <ChatAudio path={m.attachment_path} meta={m.attachment_meta as Meta} mine={mine} /> : null}
               {m.attachment_kind === 'file' && m.attachment_path ? <ChatDocument path={m.attachment_path} meta={m.attachment_meta} mine={mine} onError={onError} /> : null}
-              {m.body ? (
-                <Text style={[{ color: fg, fontSize: 16, lineHeight: 22, paddingHorizontal: image ? 6 : 0 }, big && styles.big]} selectable={Platform.OS === 'web'}>
+              {poll ? (
+                <PollCard poll={poll} votes={pollVotes(marks, poll.options.length)} userId={userId} nameOf={nameOf} onVote={onVote && !m.local ? (i) => onVote(m, i) : undefined} />
+              ) : place ? (
+                <Pressable onPress={() => open(place.url)} accessibilityRole="link" accessibilityLabel="Open this location in Maps" testID="chat-location" style={styles.place}>
+                  <View style={[styles.placeIcon, { backgroundColor: own ? 'rgba(255,255,255,0.18)' : chat.ground }]}>
+                    <Icon name="location" size={22} color={own ? chat.onMine : chat.accent} />
+                  </View>
+                  <View>
+                    <Text style={{ color: fg, fontWeight: '600' }}>My location</Text>
+                    <Text style={{ color: muted, fontSize: 13, lineHeight: 18 }}>Open in Maps</Text>
+                  </View>
+                </Pressable>
+              ) : m.body ? (
+                <Text style={[{ color: fg, fontSize: 16, lineHeight: 22, paddingHorizontal: image ? 8 : 0, paddingBottom: image ? 4 : 0 }, big && styles.big]} selectable={Platform.OS === 'web'}>
                   {splitLinks(m.body).map((p, i) =>
                     p.url ? (
-                      <Text key={i} style={{ color: chat.link, fontSize: 16, lineHeight: 22, textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => Linking.openURL(p.url!).catch(() => onError('Couldn’t open that link.'))}>
+                      <Text key={i} style={{ color: own ? chat.onMine : chat.link, fontSize: 16, lineHeight: 22, textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => open(p.url!)}>
                         {p.text}
                       </Text>
                     ) : (
                       p.text
                     ),
                   )}
-                  {/* Invisible, and as wide as the time and tick, so the last line leaves room for them. */}
-                  {tuck ? <Text style={{ color: 'transparent', fontSize: 11, lineHeight: 22 }} selectable={false}>{`\u2003${time}${mine ? '\u2003\u2002' : ''}`}</Text> : null}
                 </Text>
               ) : null}
-              <View
-                style={[
-                  tuck ? styles.stampTucked : chip ? null : styles.stampBelow,
-                  chip && [styles.chip, { backgroundColor: chat.pill }],
-                  chip && image && styles.chipOnImage,
-                  tuck && image && { right: 9, bottom: 6 },
-                ]}>
-                {stamp}
-              </View>
             </Pressable>
+            {reactions.length ? (
+              <View style={[styles.reactions, { justifyContent: mine ? 'flex-end' : 'flex-start' }]}>
+                {reactions.map((r) => (
+                  <Pressable
+                    key={r.emoji}
+                    onPress={onReact ? () => onReact(m, r.mine ? null : r.emoji) : undefined}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: r.mine }}
+                    accessibilityLabel={`${r.emoji} from ${r.users.map((u) => (u === userId ? 'you' : nameOf(u))).join(', ')}`}
+                    testID="chat-reaction"
+                    hitSlop={4}
+                    style={[styles.reaction, { backgroundColor: chat.pill, borderColor: r.mine ? chat.accent : colors.border }]}>
+                    <Text style={{ fontSize: 14, lineHeight: 20 }}>{r.emoji}</Text>
+                    {r.users.length > 1 ? <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '600', color: chat.onTheirs }}>{r.users.length}</Text> : null}
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {meta && !failed ? (
+              <View style={styles.meta}>
+                {pinned ? <Icon name="pin" size={11} color={colors.textSecondary} /> : null}
+                <Text style={{ color: colors.textSecondary, fontSize: 11, lineHeight: 14 }}>
+                  {m.edited_at ? `Edited ${time}` : time}
+                </Text>
+                {mine ? (
+                  <Icon name={sending ? 'time-outline' : read ? 'checkmark-done' : 'checkmark'} size={sending ? 11 : 14} color={read ? chat.read : colors.textSecondary} />
+                ) : null}
+              </View>
+            ) : null}
             {failed ? (
               <Pressable onPress={() => onMenu(m)} accessibilityRole="button" testID="chat-failed" hitSlop={6} style={styles.failed}>
                 <Icon name="alert-circle" size={15} color={colors.danger} />
@@ -175,15 +215,18 @@ export const MessageBubble = memo(function MessageBubble({ message: m, mine, fir
   );
 });
 
+const R = 20;
+const JOIN = 6;
+
 const styles = StyleSheet.create({
   arrow: { position: 'absolute', left: 14, top: '50%', marginTop: -16, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  tail: { position: 'absolute', top: 0, width: 0, height: 0, borderBottomWidth: 10, borderBottomColor: 'transparent' },
-  bubble: { borderRadius: 12, borderCurve: 'continuous', gap: 3, minWidth: 80 },
-  quote: { borderLeftWidth: 4, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 4, minWidth: 150 },
+  bubble: { borderRadius: R, borderCurve: 'continuous', gap: 6, overflow: 'hidden' },
+  quote: { borderLeftWidth: 3, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5, minWidth: 150 },
   big: { fontSize: 46, lineHeight: 58 },
-  stampTucked: { position: 'absolute', right: 8, bottom: 4 },
-  stampBelow: { alignSelf: 'flex-end' },
-  chip: { alignSelf: 'flex-end', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 2 },
-  chipOnImage: { position: 'absolute', right: 8, bottom: 8 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180, paddingVertical: 2 },
+  placeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: -5, paddingHorizontal: 8, zIndex: 1 },
+  reaction: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 13, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3, paddingHorizontal: 6 },
   failed: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
 });
