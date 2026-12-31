@@ -40,10 +40,13 @@ const SCENES: Record<SkyPhase, number> = {
 /** How far the glass panel hangs below the picture. */
 const PANEL_HANG = 40;
 
+/** Home is drawn for a phone held upright; on a wide screen it stays a column this wide. */
+export const HOME_MAX_WIDTH = 500;
+
 /** Tall enough to show the whole house, short enough that the page below peeks in. */
 export function useHeroHeight(): number {
   const { width, height } = useWindowDimensions();
-  return Math.round(Math.max(480, Math.min(width * SCENE_RATIO, height * 0.76)));
+  return Math.round(Math.max(480, Math.min(Math.min(width, HOME_MAX_WIDTH) * SCENE_RATIO, height * 0.76)));
 }
 
 export interface HomeHeroProps {
