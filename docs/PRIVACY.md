@@ -4,7 +4,7 @@ The text shown in the app lives in `src/features/legal/privacy-policy.ts`. This 
 
 Before publishing, add the publisher's legal name, and replace the Instagram contact (`src/features/legal/contact.ts`) with a support email address once there is one. App stores need a public URL for this policy, which you can host on any free static page.
 
-Last updated 30 December 2026
+Last updated 31 December 2026
 
 ## Who we are
 
@@ -24,7 +24,7 @@ If you fill in a food profile (optional): cuisines you like, how you eat, allerg
 
 If you turn on location sharing on the family map (optional): your current position, how accurate it is, and a short place name. Only the latest position is kept, never a history, and it is deleted the moment you turn sharing off.
 
-Sign-in with Google or Apple (optional): your name and email address from that account.
+Sign-in with Google (optional): your name and email address from that account.
 
 Crash reports: if the app hits an error, it saves a short technical note: the error, where in the code and on which screen it happened, your type of phone, the app version, and which account it was. It never includes what your family wrote, and it is deleted after 30 days.
 

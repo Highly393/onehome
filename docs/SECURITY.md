@@ -79,7 +79,7 @@ Signing out also removes files the app opened, exported or cached, the image cac
 
 ## Social sign-in
 
-Apple uses the native sheet with a SHA-256 nonce that Supabase verifies, so a stolen Apple token can't be replayed. Google runs in the system auth browser (not a web view) with PKCE, so the code is useless without the verifier held on the phone. No provider secret is stored in the app; the Google client secret lives only in Supabase.
+Google is the only social sign-in (Sign in with Apple was removed on 31 December 2026 until there is an Apple Developer account). Google runs in the system auth browser (not a web view) with PKCE, so the code is useless without the verifier held on the phone. Phones hash the challenge with SHA-256 through `src/lib/pkce-crypto.ts`. No provider secret is stored in the app; the Google client secret lives only in Supabase.
 
 ## Review checklist
 
