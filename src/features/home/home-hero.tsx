@@ -24,18 +24,10 @@ import { weatherGradients } from '@/theme/ambient';
 import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme-provider';
 
-import { skyGradients, type SkyPhase } from './day-context';
+import { skyGradients } from './day-context';
 import { SCENE_RATIO } from './house-map';
 import { heroIsDark, leadFor } from './lead';
-import { LivingHouse } from './living-house';
-
-/** The same house and street, rendered once for each part of the day. */
-const SCENES: Record<SkyPhase, number> = {
-  dawn: require('../../../assets/images/hero/dawn.webp'),
-  day: require('../../../assets/images/hero/day.webp'),
-  dusk: require('../../../assets/images/hero/dusk.webp'),
-  night: require('../../../assets/images/hero/night.webp'),
-};
+import { HOUSE_SCENES, LivingHouse } from './living-house';
 
 /** How far the glass panel hangs below the picture. */
 const PANEL_HANG = 40;
@@ -99,7 +91,7 @@ export function HomeHero({ offset, page, greeting, date, person, unread, next, r
             <NeighbourhoodView saved={streets} phase={phase} />
           ) : (
             <>
-              <Image source={SCENES[phase]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" transition={reduced ? 0 : 600} accessible={false} />
+              <Image source={HOUSE_SCENES[phase]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" transition={reduced ? 0 : 600} accessible={false} />
               <LivingHouse phase={phase} effect={effect} />
             </>
           )}

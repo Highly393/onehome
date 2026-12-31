@@ -1,7 +1,8 @@
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -10,16 +11,21 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Icon, Text, Wash } from '@/components/ui';
-import { greetingFor } from '@/features/home/day-context';
+import { Text, Wash } from '@/components/ui';
+import { greetingFor, skyGradients, type SkyPhase } from '@/features/home/day-context';
+import { DOOR, SCENE_RATIO, stageFor } from '@/features/home/house-map';
+import { heroIsDark } from '@/features/home/lead';
+import { HOUSE_SCENES, MovingHouse } from '@/features/home/living-house';
+import { useNeighbourhood } from '@/features/neighbourhood/api';
+import { NeighbourhoodView } from '@/features/neighbourhood/neighbourhood-view';
 import { fonts } from '@/theme/fonts';
+import { EASE_OUT } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 
 /** How far up (as a share of the screen) a slow swipe must go to open. */
@@ -34,25 +40,26 @@ export function shouldOpen(translationY: number, velocityY: number, height: numb
   return -translationY >= height * OPEN_AT || (velocityY <= -FLICK_VELOCITY && translationY < -12);
 }
 
-const ORB = 168;
-const glass = Platform.OS === 'ios' && isLiquidGlassAvailable();
+/** How far open the door stands while Face ID (if on) is asked. */
+const AJAR = 0.3;
 
-// The slow colour drift around the orb's rim, like light on a soap bubble.
-const shimmer = {
-  '0%': { transform: [{ rotate: '0deg' }, { scale: 1 }] },
-  '50%': { transform: [{ rotate: '180deg' }, { scale: 1.04 }] },
-  '100%': { transform: [{ rotate: '360deg' }, { scale: 1 }] },
+/** The front door's colour in each picture, and the light behind it. */
+const DOOR_PAINT: Record<SkyPhase, string> = { dawn: '#1F4A40', day: '#2C5870', dusk: '#31563F', night: '#2F5944' };
+const LAMPLIGHT = '#FFE2A6';
+
+// The camera settles back as the screen appears.
+const arrive = { from: { transform: [{ scale: 1.14 }] }, to: { transform: [{ scale: 1 }] } };
+const rise = { from: { opacity: 0, transform: [{ translateY: 18 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } };
+// A spark of light climbing its track, showing which way to swipe.
+const climb = {
+  '0%': { opacity: 0, transform: [{ translateY: 30 }] },
+  '20%': { opacity: 1 },
+  '65%': { opacity: 1, transform: [{ translateY: 0 }] },
+  '80%': { opacity: 0, transform: [{ translateY: 0 }] },
+  '100%': { opacity: 0, transform: [{ translateY: 30 }] },
 };
-const breathe = {
-  '0%': { transform: [{ translateY: 0 }, { scale: 1 }] },
-  '50%': { transform: [{ translateY: -6 }, { scale: 1.015 }] },
-  '100%': { transform: [{ translateY: 0 }, { scale: 1 }] },
-};
-const nudge = {
-  '0%': { transform: [{ translateY: 0 }], opacity: 0.55 },
-  '50%': { transform: [{ translateY: -8 }], opacity: 1 },
-  '100%': { transform: [{ translateY: 0 }], opacity: 0.55 },
-};
+// The porch light, breathing.
+const glow = { '0%': { opacity: 0.45 }, '50%': { opacity: 1 }, '100%': { opacity: 0.45 } };
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -64,9 +71,9 @@ function useClock() {
 }
 
 /**
- * The welcome screen in front of OneHome. Swipe it up (or tap "Open") and it
- * lifts away: the glass orb floats up a little faster than the sheet, and the
- * home screen underneath settles into place.
+ * The welcome screen in front of OneHome: your house under the real sky. Swipe up and
+ * the front door swings open, its light falls on the path, you step a little closer and
+ * the street fades into Home. With your own streets saved, it moves towards your home.
  *
  * `progress` runs 0 (closed) to 1 (fully open) so the screen behind can move
  * with the finger. `onSwiped` is called once a swipe or tap asks to open; it
@@ -83,17 +90,15 @@ export function SwipeToOpen({
   onSwiped: () => Promise<boolean>;
   onOpened: () => void;
 }) {
-  const { colors, scheme } = useTheme();
+  const { phase } = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const now = useClock();
-  const drag = useSharedValue(0);
+  const streets = useNeighbourhood();
   const busy = useSharedValue(false);
   const passed = useSharedValue(false);
-
-  const anim = <T extends object>(keyframes: T, ms: number, timing: 'linear' | 'ease-in-out' = 'ease-in-out') =>
-    reduced ? null : { animationName: keyframes, animationDuration: ms, animationIterationCount: 'infinite' as const, animationTimingFunction: timing };
+  const start = useSharedValue(0);
 
   const settle = (open: boolean) => {
     'worklet';
@@ -102,16 +107,10 @@ export function SwipeToOpen({
         'worklet';
         if (finished) scheduleOnRN(onOpened);
       };
-      if (reduced) {
-        progress.set(withTiming(1, { duration: 220 }, done));
-      } else {
-        drag.set(withTiming(-height, { duration: 420, easing: Easing.bezier(0.2, 0.9, 0.25, 1) }));
-        progress.set(withTiming(1, { duration: 420, easing: Easing.bezier(0.2, 0.9, 0.25, 1) }, done));
-      }
+      progress.set(withTiming(1, reduced ? { duration: 220 } : { duration: 760, easing: Easing.bezier(0.45, 0, 0.2, 1) }, done));
     } else {
       busy.set(false);
-      drag.set(withSpring(0, { damping: 18, stiffness: 180 }));
-      progress.set(withSpring(0, { damping: 18, stiffness: 180 }));
+      progress.set(withTiming(0, { duration: 380, easing: Easing.bezier(0.23, 1, 0.32, 1) }));
     }
   };
 
@@ -130,22 +129,23 @@ export function SwipeToOpen({
     ask();
   };
 
-  const tick = () => {
-    Haptics.selectionAsync().catch(() => undefined);
+  // The latch: felt once the swipe has gone far enough to open.
+  const latch = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
   };
 
   const pan = usePanGesture({
     activeOffsetY: [-8, 8],
+    onActivate: () => {
+      start.set(progress.get());
+    },
     onUpdate: (e) => {
       if (busy.get()) return;
-      // Free upwards; a little resistance if pulled down.
-      const y = e.translationY < 0 ? e.translationY : e.translationY * 0.18;
-      drag.set(y);
-      progress.set(Math.max(0, Math.min(1, -y / height)));
-      const over = -y >= height * OPEN_AT;
+      progress.set(Math.max(0, Math.min(1, start.get() - e.translationY / height)));
+      const over = -e.translationY >= height * OPEN_AT;
       if (over !== passed.get()) {
         passed.set(over);
-        if (over) scheduleOnRN(tick);
+        if (over) scheduleOnRN(latch);
       }
     },
     onDeactivate: (e) => {
@@ -153,7 +153,8 @@ export function SwipeToOpen({
       passed.set(false);
       if (shouldOpen(e.translationY, e.velocityY, height)) {
         busy.set(true);
-        // Hold the sheet where the finger left it while Face ID (if on) asks.
+        // Leave the door ajar while Face ID (if on) asks, then open.
+        if (!reduced && progress.get() < AJAR) progress.set(withTiming(AJAR, { duration: 180 }));
         scheduleOnRN(ask);
       } else {
         settle(false);
@@ -161,26 +162,34 @@ export function SwipeToOpen({
     },
   });
 
-  const sheet = useAnimatedStyle(() =>
-    reduced
-      ? { opacity: 1 - progress.get() }
-      : {
-          transform: [{ translateY: drag.get() }],
-          borderBottomLeftRadius: interpolate(progress.get(), [0, 0.15], [0, 44], Extrapolation.CLAMP),
-          borderBottomRightRadius: interpolate(progress.get(), [0, 0.15], [0, 44], Extrapolation.CLAMP),
-        },
+  // Where the picture lands on this screen, and the point the camera moves towards.
+  const stage = stageFor(width, height);
+  const ownStreets = !!streets.data;
+  const door = {
+    left: stage.left + DOOR.x * stage.w,
+    top: stage.top + DOOR.y * stage.w * SCENE_RATIO,
+    w: DOOR.w * stage.w,
+    h: DOOR.h * stage.w * SCENE_RATIO,
+  };
+  const aim = ownStreets ? { x: width / 2, y: height * 0.62 } : { x: door.left + door.w / 2, y: door.top + door.h / 2 };
+
+  const layer = useAnimatedStyle(() => ({
+    opacity: reduced ? 1 - progress.get() : interpolate(progress.get(), [0.45, 1], [1, 0], Extrapolation.CLAMP),
+  }));
+  // Only a small step closer, so the whole street stays in view.
+  const camera = useAnimatedStyle(() =>
+    reduced ? {} : { transform: [{ scale: interpolate(progress.get(), [0, AJAR, 1], [1, 1.07, 1.18], Extrapolation.CLAMP) }] },
   );
-  const orb = useAnimatedStyle(() =>
-    reduced
-      ? {}
-      : {
-          transform: [
-            { translateY: interpolate(progress.get(), [0, 1], [0, -height * 0.35]) },
-            { scale: interpolate(progress.get(), [0, 0.3, 1], [1, 1.12, 1.3], Extrapolation.CLAMP) },
-          ],
-          opacity: interpolate(progress.get(), [0, 0.55, 0.9], [1, 0.9, 0], Extrapolation.CLAMP),
-        },
-  );
+  const doorway = useAnimatedStyle(() => ({ opacity: interpolate(progress.get(), [0, 0.04], [0, 1], Extrapolation.CLAMP) }));
+  const leaf = useAnimatedStyle(() => ({
+    transform: [{ scaleX: interpolate(progress.get(), [0.02, AJAR], [1, 0.14], Extrapolation.CLAMP) }],
+  }));
+  const spill = useAnimatedStyle(() => ({ opacity: interpolate(progress.get(), [0.04, AJAR], [0, 1], Extrapolation.CLAMP) }));
+  // The words lift away faster than the house comes closer.
+  const sky = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.get(), [0, 0.28], [1, 0], Extrapolation.CLAMP),
+    transform: reduced ? [] : [{ translateY: -progress.get() * height * 0.4 }],
+  }));
   const hint = useAnimatedStyle(() => ({
     opacity: interpolate(progress.get(), [0, 0.12], [1, 0], Extrapolation.CLAMP),
   }));
@@ -192,117 +201,104 @@ export function SwipeToOpen({
   const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const date = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const dark = scheme === 'dark';
-  const wash = dark
-    ? `radial-gradient(circle at 20% 15%, ${colors.primarySoft} 0%, transparent 55%), radial-gradient(circle at 85% 80%, rgba(142,140,255,0.16) 0%, transparent 50%)`
-    : `radial-gradient(circle at 20% 15%, rgba(255,176,103,0.35) 0%, transparent 55%), radial-gradient(circle at 85% 80%, rgba(255,160,190,0.28) 0%, transparent 55%)`;
+  const darkSky = heroIsDark(phase, 'none');
+  const ink = darkSky ? '#FFFFFF' : '#0A1222';
+  const enter = (delay: number) =>
+    reduced
+      ? null
+      : { animationName: rise, animationDuration: 700, animationDelay: delay, animationFillMode: 'backwards' as const, animationTimingFunction: EASE_OUT };
+  const loop = <T extends object>(keyframes: T, ms: number) =>
+    reduced ? null : { animationName: keyframes, animationDuration: ms, animationIterationCount: 'infinite' as const, animationTimingFunction: 'ease-in-out' as const };
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View
-        testID="swipe-to-open"
-        style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, overflow: 'hidden', borderCurve: 'continuous' }, sheet]}>
-        <Wash gradient={wash} />
+      <Animated.View testID="swipe-to-open" style={[StyleSheet.absoluteFill, { backgroundColor: skyGradients[phase].base, overflow: 'hidden' }, layer]}>
+        <StatusBar style={darkSky ? 'light' : 'dark'} />
 
-        <View style={{ alignItems: 'center', paddingTop: insets.top + 56, gap: 2 }} pointerEvents="none">
-          <Text style={{ fontFamily: fonts.dot, fontSize: 76, lineHeight: 86, color: colors.text, fontVariant: ['tabular-nums'] }}>{time}</Text>
-          <Text variant="bodyStrong" tone="textSecondary">
-            {date}
-          </Text>
-        </View>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transformOrigin: [aim.x, aim.y, 0] }, camera]}>
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              { transformOrigin: [aim.x, aim.y, 0] },
+              reduced ? null : { animationName: arrive, animationDuration: 1800, animationTimingFunction: EASE_OUT },
+            ]}>
+            {streets.data ? (
+              <NeighbourhoodView saved={streets.data} phase={phase} />
+            ) : streets.isLoading ? null : (
+              <>
+                <Image source={HOUSE_SCENES[phase]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" allowDownscaling={false} accessible={false} />
+                <MovingHouse phase={phase} effect="none" />
+                {/* Light falling out of the doorway onto the path. */}
+                <Animated.View style={[{ position: 'absolute', left: door.left - door.w * 1.5, top: door.top, width: door.w * 4, height: door.h * 2.4 }, spill]}>
+                  <Wash gradient="radial-gradient(ellipse closest-side at center, rgba(255,214,130,0.75) 0%, rgba(255,200,110,0.3) 45%, rgba(255,190,100,0) 100%)" />
+                </Animated.View>
+                {phase === 'day' ? null : (
+                  <Animated.View style={[{ position: 'absolute', left: door.left - door.w, top: door.top - door.h * 0.7, width: door.w * 3, height: door.h * 1.6 }, loop(glow, 3600)]}>
+                    <Wash gradient="radial-gradient(ellipse closest-side at center, rgba(255,196,110,0.5) 0%, rgba(255,180,90,0) 100%)" />
+                  </Animated.View>
+                )}
+                <Animated.View
+                  testID="front-door"
+                  style={[{ position: 'absolute', left: door.left, top: door.top, width: door.w, height: door.h, overflow: 'hidden', transform: [{ skewY: `${DOOR.lean}deg` }] }, doorway]}>
+                  <View style={[StyleSheet.absoluteFill, { backgroundColor: LAMPLIGHT }]} />
+                  <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: DOOR_PAINT[phase], transformOrigin: 'right' }, leaf]} />
+                </Animated.View>
+              </>
+            )}
+          </Animated.View>
+        </Animated.View>
 
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24 }} pointerEvents="none">
-          <Animated.View style={orb}>
-            <Animated.View style={[{ width: ORB, height: ORB, alignItems: 'center', justifyContent: 'center' }, anim(breathe, 5200)]}>
-              {/* Rainbow rim */}
+        <Wash
+          gradient={
+            darkSky
+              ? 'linear-gradient(180deg, rgba(20,8,44,0.55) 0%, rgba(20,8,44,0.25) 30%, rgba(20,8,44,0) 45%, rgba(5,8,18,0) 70%, rgba(5,8,18,0.7) 100%)'
+              : 'linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.25) 30%, rgba(255,255,255,0) 45%, rgba(5,12,20,0) 70%, rgba(5,12,20,0.6) 100%)'
+          }
+        />
+
+        <Animated.View style={[{ alignItems: 'center', paddingTop: insets.top + 36, paddingHorizontal: 24 }, sky]} pointerEvents="none">
+          <Animated.View style={[{ alignItems: 'center' }, enter(150)]}>
+            <Text variant="bodyStrong" style={{ color: ink }}>
+              {date}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={1.1}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{ fontFamily: fonts.dot, fontSize: 104, lineHeight: 116, color: ink, fontVariant: ['tabular-nums'] }}>
+              {time}
+            </Text>
+          </Animated.View>
+          <Animated.View style={enter(320)}>
+            <Text variant="title" align="center" style={{ color: ink }}>
+              {greeting}
+            </Text>
+          </Animated.View>
+        </Animated.View>
+
+        <View style={{ flex: 1 }} />
+
+        <Animated.View style={[{ alignItems: 'center', paddingBottom: insets.bottom + 18 }, hint]}>
+          <Animated.View style={[{ alignItems: 'center', gap: 10 }, enter(600)]}>
+            <View pointerEvents="none" style={{ width: 8, height: 38, alignItems: 'center' }}>
+              <View style={{ position: 'absolute', top: 0, bottom: 0, width: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.28)' }} />
               <Animated.View
-                style={[
-                  {
-                    position: 'absolute',
-                    width: ORB + 10,
-                    height: ORB + 10,
-                    borderRadius: (ORB + 10) / 2,
-                    opacity: dark ? 0.7 : 0.85,
-                    borderWidth: 5,
-                    borderTopColor: '#FF9AA2',
-                    borderRightColor: '#FFD36E',
-                    borderBottomColor: '#7CC8FF',
-                    borderLeftColor: '#B59CFF',
-                    boxShadow: '0 0 18px rgba(181,156,255,0.45)',
-                  },
-                  anim(shimmer, 9000, 'linear'),
-                ]}
+                style={[{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#FFFFFF', boxShadow: '0 0 12px 3px rgba(255,226,166,0.9)' }, loop(climb, 2400)]}
               />
-              {glass ? (
-                <GlassView
-                  glassEffectStyle="clear"
-                  colorScheme={dark ? 'dark' : 'light'}
-                  style={{ width: ORB, height: ORB, borderRadius: ORB / 2, alignItems: 'center', justifyContent: 'center' }}>
-                  <OrbFace />
-                </GlassView>
-              ) : (
-                <View
-                  style={{
-                    width: ORB,
-                    height: ORB,
-                    borderRadius: ORB / 2,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: dark ? 'rgba(30,24,22,0.82)' : 'rgba(255,255,255,0.78)',
-                    borderWidth: 1,
-                    borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.95)',
-                    experimental_backgroundImage: dark
-                      ? 'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.16) 0%, transparent 45%)'
-                      : 'radial-gradient(circle at 30% 25%, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 50%)',
-                    boxShadow: dark ? '0 18px 40px rgba(0,0,0,0.45)' : '0 18px 40px rgba(232,97,60,0.18)',
-                  }}>
-                  <OrbFace />
-                </View>
-              )}
-            </Animated.View>
+            </View>
+            <Text
+              variant="bodyStrong"
+              onPress={open}
+              accessibilityRole="button"
+              accessibilityLabel="Open OneHome"
+              accessibilityHint="Swipe up, or double tap, to open"
+              testID="swipe-to-open-button"
+              style={{ color: '#FFFFFF', paddingHorizontal: 24, paddingVertical: 10, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 8 }}>
+              Swipe up to open
+            </Text>
           </Animated.View>
-          <Text variant="heading" align="center">
-            {greeting}
-          </Text>
-        </View>
-
-        <Animated.View style={[{ alignItems: 'center', paddingBottom: insets.bottom + 28, gap: 6 }, hint]}>
-          <Animated.View style={anim(nudge, 1800)} pointerEvents="none">
-            <Icon name="chevron-up" size={26} color={colors.textSecondary} />
-          </Animated.View>
-          <Text
-            variant="bodyStrong"
-            tone="textSecondary"
-            onPress={open}
-            accessibilityRole="button"
-            accessibilityLabel="Open OneHome"
-            accessibilityHint="Swipe up, or double tap, to open"
-            testID="swipe-to-open-button"
-            style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
-            Swipe up to open
-          </Text>
-          <View style={{ width: 134, height: 5, borderRadius: 3, backgroundColor: colors.text, opacity: 0.25, marginTop: 8 }} />
         </Animated.View>
       </Animated.View>
     </GestureDetector>
-  );
-}
-
-function OrbFace() {
-  return (
-    <View
-      style={{
-        width: 72,
-        height: 72,
-        borderRadius: 20,
-        borderCurve: 'continuous',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#EE7A48',
-        experimental_backgroundImage: 'linear-gradient(160deg, #FFB067 0%, #E8613C 70%)',
-        boxShadow: '0 8px 18px rgba(232,97,60,0.35)',
-      }}>
-      <Icon name="home" size={36} color="#FFFFFF" />
-    </View>
   );
 }
