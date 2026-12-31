@@ -1,6 +1,6 @@
 import { QueryClient, focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider, usePathname } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider, usePathname, router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -114,6 +114,14 @@ function RootNavigator() {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
   usePendingInvite(url, { ready, signedIn: !!session && !recovering });
+
+  // A recovery link is exchanged after the first screen has rendered signed out,
+  // which drops the protected /reset-password route. Go back to it once the
+  // session arrives, or the router lands on a public screen such as /demo.
+  const signedInForRecovery = !!session;
+  useEffect(() => {
+    if (ready && signedInForRecovery && recovering) router.replace('/reset-password');
+  }, [ready, signedInForRecovery, recovering]);
 
   if (!ready) return null;
 
