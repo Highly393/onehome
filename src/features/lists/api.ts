@@ -140,7 +140,7 @@ export function useItemMutations(listId: string, householdId: string) {
       onSuccess: done,
     }),
     clearDone: useMutation({
-      mutationFn: async () => unwrap(await supabase.from('shopping_items').delete().eq('list_id', listId).eq('is_done', true)),
+      mutationFn: async () => unwrap(await supabase.from('shopping_items').delete().eq('list_id', listId).eq('is_done', true).select('id')).length,
       onSuccess: done,
     }),
   };

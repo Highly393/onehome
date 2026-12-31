@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { Button, Card, Checkbox, Chip, ChipRow, DateTimeField, Icon, Screen, SwitchRow, Text, TextField, useToast } from '@/components/ui';
 import { useEventMutations } from '@/features/calendar/api';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -185,7 +185,7 @@ export default function ScanDocument() {
         done += 1;
       }
       toast.success(done === 1 ? 'Added to OneHome' : `${done} things added to OneHome`);
-      router.back();
+      close();
     } catch (e) {
       toast.error(e);
       // Untick what already went in so a retry doesn't add it twice.

@@ -3,12 +3,13 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
+import { close } from '@/lib/close';
 import { AvatarStack, Button, Card, DotMeter, Icon, PressableScale, Screen, SkeletonList, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { slotLabels, useFoodRules, useMealPlan, useMealVoteMutations, useMealVotes, type SettleResult } from '@/features/meals/api';
-import { candidates, ideasFor } from '@/features/meals/planner';
+import { candidates, ideasFor, unfitReason } from '@/features/meals/planner';
 import { cuisineLabels, RECIPES_BY_ID, type Slot } from '@/features/meals/recipes';
 import { myVote, tallyMeal, voteStatus, type OptionTally, type VoteValue } from '@/features/meals/votes';
 import { haptics } from '@/lib/haptics';
@@ -53,7 +54,7 @@ export default function MealVote() {
     haptics.success();
     const dish = RECIPES_BY_ID.get(recipeId)?.name ?? 'That dish';
     toast.success(result === 'agreed' ? `Agreed! ${dish} is on the menu.` : `${dish} is on the menu.`);
-    router.back();
+    close();
   };
 
   const onVote = (t: OptionTally, value: VoteValue) => {
@@ -78,6 +79,7 @@ export default function MealVote() {
   };
 
   const taken = new Set(options.map((o) => o.recipeId));
+  const unreadable = rules.data?.unreadable ?? 0;
   const menu = rules.data ? candidates(rules.data, slot).filter((r) => !taken.has(r.id)) : [];
 
   if (!day) return <Screen><Text>That meal couldn’t be found.</Text></Screen>;
@@ -98,6 +100,12 @@ export default function MealVote() {
         </Text>
       </View>
 
+      {unreadable ? (
+        <Text variant="caption" tone="danger">
+          Some family food needs can’t be opened on this phone yet, so new ideas are paused.
+        </Text>
+      ) : null}
+
       {options.length ? (
         <Card style={{ gap: spacing.sm }}>
           <Text variant="bodyStrong">{voteStatus(tally)}</Text>
@@ -116,13 +124,14 @@ export default function MealVote() {
           <Text tone="textSecondary" align="center">
             Start with three dishes that suit everyone, or suggest your favourite.
           </Text>
-          <Button label="Start with 3 ideas" icon="sparkles" onPress={startWithIdeas} loading={suggest.isPending} disabled={!rules.data} testID="vote-start" />
+          <Button label="Start with 3 ideas" icon="sparkles" onPress={startWithIdeas} loading={suggest.isPending} disabled={!rules.data || !!unreadable} testID="vote-start" />
         </Card>
       ) : (
         tally.options.map((t) => (
           <Animated.View key={t.option.id} entering={reduced ? undefined : FadeIn.duration(200)} layout={LinearTransition.duration(220)}>
             <OptionCard
               tally={t}
+              unfit={rules.data && RECIPES_BY_ID.has(t.option.recipeId) ? unfitReason(RECIPES_BY_ID.get(t.option.recipeId)!, rules.data) : null}
               mine={myVote(t.option, userId)}
               needed={tally.needed}
               suggestedBy={nameOf(t.option.suggestedBy)}
@@ -176,7 +185,7 @@ export default function MealVote() {
           <Button label="Cancel" variant="ghost" onPress={() => setSuggesting(false)} />
         </View>
       ) : options.length < 8 ? (
-        <Button label="Suggest a dish" icon="add" variant="secondary" onPress={() => setSuggesting(true)} disabled={!rules.data} testID="vote-suggest" />
+        <Button label="Suggest a dish" icon="add" variant="secondary" onPress={() => setSuggesting(true)} disabled={!rules.data || !!unreadable} testID="vote-suggest" />
       ) : null}
 
       <Text variant="caption" tone="textMuted" align="center" style={{ paddingHorizontal: spacing.lg }}>
@@ -188,6 +197,7 @@ export default function MealVote() {
 
 function OptionCard({
   tally,
+  unfit,
   mine,
   needed,
   suggestedBy,
@@ -199,6 +209,7 @@ function OptionCard({
   onPick,
   onRemove,
 }: {
+  unfit: string | null;
   tally: OptionTally;
   mine: VoteValue | null;
   needed: number;
@@ -232,6 +243,11 @@ function OptionCard({
           <Text variant="heading" numberOfLines={2}>
             {name}
           </Text>
+          {unfit ? (
+            <Text variant="caption" tone="danger" style={{ fontWeight: '700' }}>
+              ⚠ {unfit}
+            </Text>
+          ) : null}
           <Text variant="caption" tone="textSecondary">
             {recipe ? `${cuisineLabels[recipe.cuisine]} · ${recipe.kcal} kcal · ${recipe.minutes} min · ` : ''}Suggested by {suggestedBy}
           </Text>
@@ -253,7 +269,7 @@ function OptionCard({
       <Text variant="caption" tone="textMuted">
         {tally.yes.length >= needed ? 'Enough yeses, but it’s tied with another idea.' : `${needed - tally.yes.length} more ${needed - tally.yes.length === 1 ? 'yes' : 'yeses'} to agree`}
       </Text>
-      {canPick && recipe ? <Button label="Choose this for the family" size="sm" variant="ghost" icon="checkmark-circle-outline" onPress={onPick} disabled={busy} /> : null}
+      {canPick && recipe && !unfit ? <Button label="Choose this for the family" size="sm" variant="ghost" icon="checkmark-circle-outline" onPress={onPick} disabled={busy} /> : null}
     </Card>
   );
 }

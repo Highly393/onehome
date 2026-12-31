@@ -63,7 +63,8 @@ export async function syncReminderNotifications(reminders: Reminder[]): Promise<
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return;
 
-  const wanted = new Map(remindersToSchedule(reminders).map((r) => [PREFIX + r.id + ':' + r.remind_at, r]));
+  const wanted = new Map(remindersToSchedule(reminders).map((r) => // The words are part of the identity, so an edit replaces the old alert.
+  [PREFIX + r.id + ':' + r.remind_at + ':' + r.title + ':' + (r.notes ?? ''), r]));
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const existing = new Set<string>();
 

@@ -33,7 +33,8 @@ import { useMarks, useSetMark } from '@/features/chat/marks';
 import { SharedItems } from '@/features/chat/shared';
 import { type MakeKind, MakeForm, type MenuAction, MessageActions, PollForm, Sheet } from '@/features/chat/sheets';
 import { nameColor, useChatColors } from '@/features/chat/theme';
-import { useCurrentHousehold } from '@/features/household/household-provider';
+import { can } from '@/features/household/permissions';
+import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
 import { setActiveConversation } from '@/features/reminders/local-notifications';
 import { formatTime, isSameDay } from '@/lib/dates';
 import { toUserMessage } from '@/lib/errors';
@@ -60,6 +61,13 @@ export default function ChatThread() {
   const userId = useUserId();
   const toast = useToast();
   const conversation = useConversation(id);
+  // A link or a push can open a chat of another household. Switch to it, so the
+  // names are right and nothing is locked with the wrong family's key.
+  const { select } = useHousehold();
+  const chatHousehold = conversation.data?.household_id;
+  useEffect(() => {
+    if (chatHousehold && chatHousehold !== household.id) select(chatHousehold);
+  }, [chatHousehold, household.id, select]);
   const messages = useMessages(id);
   const older = useOlderMessages(id);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -234,7 +242,9 @@ export default function ChatThread() {
         { label: 'Reply', icon: 'arrow-undo-outline', onPress: () => startReply(m) },
         ...copy,
         ...(canMark ? [{ label: isPinned ? 'Unpin' : 'Pin to the top', icon: 'pin-outline' as const, onPress: () => mark(m.id, 'pin', isPinned ? null : 'pin') }] : []),
-        ...(text && !poll ? [make('task', 'Make a task', 'checkbox-outline'), make('event', 'Add to calendar', 'calendar-outline'), make('shopping', 'Add to shopping list', 'cart-outline')] : []),
+        ...(text && !poll && can.createTask(household.role) ? [make('task', 'Make a task', 'checkbox-outline')] : []),
+        ...(text && !poll && can.createEvent(household.role) ? [make('event', 'Add to calendar', 'calendar-outline')] : []),
+        ...(text && !poll ? [make('shopping', 'Add to shopping list', 'cart-outline')] : []),
         ...(m.body && !m.attachment_kind && !poll
           ? [{ label: 'Forward', icon: 'arrow-redo-outline' as const, stays: true, onPress: () => setSheet({ view: 'forward', message: m }) }]
           : []),
@@ -400,7 +410,7 @@ export default function ChatThread() {
         </Pressable>
       ) : null}
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <View style={{ flex: 1, backgroundColor: chat.ground }}>
           {search !== null ? (
             <SearchResults query={search} loading={history.isPending} messages={history.data ?? []} nameOf={(uid) => (uid === userId ? 'You' : nameOf(uid))} onPick={(m) => {

@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { Button, Card, Icon, QueryState, Screen, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -45,7 +46,7 @@ export default function LibraryItemScreen() {
                   remove.mutate(data.id, {
                     onSuccess: () => {
                       toast.success('Deleted');
-                      router.back();
+                      close();
                     },
                     onError: (e) => toast.error(e),
                   }),

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Avatar, Button, Card, Divider, ErrorState, Icon, Screen, SectionHeader, SkeletonList, Text } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { categoryMeta, useEvent } from '@/features/calendar/api';
+import { expandOccurrences } from '@/features/calendar/recurrence';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { useEventTasks } from '@/features/tasks/api';
@@ -29,7 +30,11 @@ export default function EventDetail() {
   const meta = categoryMeta[e.category];
   // Show the tapped occurrence's date for recurring events.
   const duration = new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime();
-  const start = at ? new Date(at) : new Date(e.starts_at);
+  // `at` can be out of date once the event has been edited, so it only counts
+  // while the series still has an occurrence exactly then.
+  const tapped = at ? new Date(at) : null;
+  const stillThere = !!tapped && e.recurrence !== 'none' && expandOccurrences([e], tapped, tapped).some((o) => o.start.getTime() === tapped.getTime());
+  const start = stillThere ? tapped : new Date(e.starts_at);
   const end = new Date(start.getTime() + duration);
   const canEdit = e.created_by === userId || can.editAnything(household.role);
   const creator = e.created_by ? household.membersById.get(e.created_by) : undefined;
@@ -101,7 +106,7 @@ export default function EventDetail() {
       <SectionHeader
         title="Related tasks"
         action={can.createTask(household.role) ? 'Add task' : undefined}
-        onAction={() => router.push({ pathname: '/task/edit', params: { eventId: e.id, due: e.starts_at } })}
+        onAction={() => router.push({ pathname: '/task/edit', params: { eventId: e.id, due: start.toISOString() } })}
       />
       {tasks.data?.length ? (
         <View style={{ gap: spacing.sm }}>

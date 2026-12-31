@@ -237,16 +237,14 @@ export function ListRow({
 }) {
   const { colors, radius, spacing } = useTheme();
   const tint = destructive ? colors.danger : (iconColor ?? colors.primary);
-  return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        { paddingVertical: spacing.md - 1, marginHorizontal: -spacing.lg, paddingHorizontal: spacing.lg, backgroundColor: pressed ? colors.surfaceAlt : 'transparent' },
-      ]}>
+  // A row that only holds a switch must not be a disabled button: screen
+  // readers would treat the switch inside as disabled too.
+  const rowStyle = (pressed: boolean) => [
+    styles.row,
+    { paddingVertical: spacing.md - 1, marginHorizontal: -spacing.lg, paddingHorizontal: spacing.lg, backgroundColor: pressed ? colors.surfaceAlt : 'transparent' },
+  ];
+  const content = (
+    <>
       {icon ? (
         tile ? (
           // iOS Settings-style tile: a solid rounded square with a white glyph.
@@ -271,6 +269,16 @@ export function ListRow({
       </View>
       {right ?? null}
       {onPress && !destructive ? <Icon name="chevron-forward" size={16} color={colors.textMuted} /> : null}
+    </>
+  );
+  if (!onPress) return <View style={rowStyle(false)}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      onPress={onPress}
+      style={({ pressed }) => rowStyle(pressed)}>
+      {content}
     </Pressable>
   );
 }

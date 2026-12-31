@@ -31,8 +31,9 @@ interface HouseholdState {
 const HouseholdContext = createContext<HouseholdState | null>(null);
 
 const storage = {
-  get: () => (Platform.OS === 'web' ? Promise.resolve(null) : SecureStore.getItemAsync(STORAGE_KEY)),
-  set: (v: string) => (Platform.OS === 'web' ? Promise.resolve() : SecureStore.setItemAsync(STORAGE_KEY, v)),
+  // SecureStore does nothing in a browser.
+  get: async () => (Platform.OS === 'web' ? (globalThis.localStorage?.getItem(STORAGE_KEY) ?? null) : SecureStore.getItemAsync(STORAGE_KEY)),
+  set: async (v: string) => (Platform.OS === 'web' ? globalThis.localStorage?.setItem(STORAGE_KEY, v) : SecureStore.setItemAsync(STORAGE_KEY, v)),
 };
 
 export function HouseholdProvider({ children }: { children: ReactNode }) {

@@ -1,8 +1,9 @@
+import Constants from 'expo-constants';
 import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import MapView, { Circle, Marker } from 'react-native-maps';
 
-import { Text, initials } from '@/components/ui';
+import { Icon, Text, initials } from '@/components/ui';
 import { useTheme } from '@/theme/theme-provider';
 
 import { regionFor } from './format';
@@ -16,6 +17,10 @@ export interface MapPerson {
   accuracy: number | null;
   live: boolean;
 }
+
+// Google Maps closes the whole app on Android when it has no key, so without
+// one the people list below the map is all that's shown.
+const canDrawMap = Platform.OS !== 'android' || !!Constants.expoConfig?.android?.config?.googleMaps?.apiKey;
 
 /** Apple Maps on iPhone (Google Maps on Android) with a pin per person. */
 export function FamilyMapView({ people, focus, onSelect, home, height }: { people: MapPerson[]; focus: string | null; onSelect: (id: string) => void; home?: { latitude: number; longitude: number } | null; height: number }) {
@@ -39,6 +44,15 @@ export function FamilyMapView({ people, focus, onSelect, home, height }: { peopl
     // Not on every location tick: that would fight with someone panning the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [who, lat, lng]);
+
+  if (!canDrawMap) {
+    return (
+      <View style={{ height: 120, borderRadius: 22, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.surfaceAlt }}>
+        <Icon name="map" size={30} color={colors.textSecondary} />
+        <Text tone="textSecondary">The map isn’t available on Android yet</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={{ height, borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceAlt }}>

@@ -9,6 +9,7 @@ import { BrandMark } from '@/components/brand';
 import { Button, Card, Icon, Text, TextField } from '@/components/ui';
 import { useHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
+import { reshareFoodRules } from '@/features/meals/api';
 import { safePhraseProblem, SAFE_PHRASE_MIN_WORDS, setRandomSource } from '@/lib/e2ee/crypto';
 import {
   joinWithPhrase,
@@ -84,6 +85,12 @@ export function KeyKeeper({
         if (cancelled) return;
         askForKey();
         if (count() !== before) qc.invalidateQueries();
+        const version = getKeyState().households.get(householdId)?.current;
+        if (version && !locked.current.has(`rules:${householdId}:${version}`)) {
+          locked.current.add(`rules:${householdId}:${version}`);
+          await reshareFoodRules(userId, householdId).catch(() => locked.current.delete(`rules:${householdId}:${version}`));
+          qc.invalidateQueries({ queryKey: ['food-rules'] });
+        }
         if (getKeyState().households.has(householdId) && !locked.current.has(householdId)) {
           locked.current.add(householdId);
           const n = await lockExistingContent(householdId);
@@ -105,7 +112,8 @@ export function KeyKeeper({
         if (getKeyState().households.has(householdId)) shareWithMissing(householdId).catch(() => undefined);
       })
       .subscribe((status) => status === 'SUBSCRIBED' && askForKey());
-    const waitTimer = setInterval(askForKey, 30_000);
+    // A phone that opened with no signal has no family key yet: try again.
+    const waitTimer = setInterval(() => (getKeyState().households.has(householdId) ? askForKey() : sync()), 30_000);
 
     const channel = supabase
       .channel(`keys:${householdId}:${userId}`)

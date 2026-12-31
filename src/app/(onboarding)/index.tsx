@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { ScreenTitle } from '@/components/brand';
-import { Button, Card, Icon, Screen, Text, type IconName } from '@/components/ui';
+import { Button, Card, Icon, Screen, Text, useToast, type IconName } from '@/components/ui';
 import { signOut } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useTheme } from '@/theme/theme-provider';
@@ -26,6 +26,7 @@ function Option({ icon, title, body, onPress, testID }: { icon: IconName; title:
 }
 
 export default function OnboardingStart() {
+  const toast = useToast();
   const { profile } = useAuth();
   const first = profile?.display_name.split(' ')[0];
   return (
@@ -49,7 +50,7 @@ export default function OnboardingStart() {
         onPress={() => router.push('/join')}
         testID="onboarding-join"
       />
-      <Button label="Sign out" variant="ghost" onPress={() => signOut().catch(() => undefined)} style={{ marginTop: 16 }} />
+      <Button label="Sign out" variant="ghost" onPress={() => signOut().catch((e) => toast.error(e))} style={{ marginTop: 16 }} />
     </Screen>
   );
 }

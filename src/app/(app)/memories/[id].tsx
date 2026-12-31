@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { AvatarStack, Button, Card, Icon, QueryState, Screen, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -47,7 +48,7 @@ export default function MemoryScreen() {
                   remove.mutate(data, {
                     onSuccess: () => {
                       toast.success('Memory deleted');
-                      router.back();
+                      close();
                     },
                     onError: (e) => toast.error(e),
                   }),

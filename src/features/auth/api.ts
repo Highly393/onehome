@@ -45,6 +45,9 @@ export async function signOut() {
 /** Ends every session on every device, e.g. after losing a phone. */
 export async function signOutEverywhere() {
   await unregisterPush().catch(() => undefined);
+  // A lost phone must stop getting family notifications too. RLS limits this to
+  // the person's own phones; the ones they still use register again on sign-in.
+  await supabase.from('push_tokens').delete().not('token', 'is', null);
   const { error } = await supabase.auth.signOut({ scope: 'global' });
   if (error) throw error;
   await clearDeviceData();

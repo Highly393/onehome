@@ -1,6 +1,7 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { close } from '@/lib/close';
 import { Button, ErrorState, Screen, SkeletonList, SwitchRow, TextField, useToast } from '@/components/ui';
 import { useAnnouncement, useAnnouncementMutations } from '@/features/home/api';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -37,8 +38,8 @@ function AnnouncementForm({ id, existing }: { id?: string; existing: Announcemen
     if (Object.keys(errs).length || !t.success) return;
     const v = { title: t.data, body: body.trim(), is_important: important };
     const onError = (e: unknown) => toast.error(e);
-    if (id) update.mutate({ id, ...v }, { onSuccess: () => { toast.success('Announcement updated'); router.back(); }, onError });
-    else create.mutate(v, { onSuccess: () => { toast.success('Posted to the household'); router.back(); }, onError });
+    if (id) update.mutate({ id, ...v }, { onSuccess: () => { toast.success('Announcement updated'); close(); }, onError });
+    else create.mutate(v, { onSuccess: () => { toast.success('Posted to the household'); close(); }, onError });
   };
 
   return (

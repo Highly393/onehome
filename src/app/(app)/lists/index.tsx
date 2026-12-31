@@ -24,7 +24,7 @@ export default function ListsScreen() {
   const [kind, setKind] = useState<ListKind>('grocery');
 
   const submit = () => {
-    if (!name.trim()) return;
+    if (!name.trim() || create.isPending) return;
     create.mutate(
       { name: name.trim(), kind },
       {

@@ -1,8 +1,9 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
+import { close } from '@/lib/close';
 import { Avatar, Button, Card, Checkbox, DotMeter, EmptyState, Icon, QueryState, Scene, Screen, Text, TextField, useToast, type TextFieldHandle } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -31,7 +32,7 @@ export default function ListDetail() {
 
   const submit = () => {
     const parsed = parseQuickAdd(text);
-    if (!parsed.name) return;
+    if (!parsed.name || add.isPending) return;
     add.mutate(
       { name: parsed.name.slice(0, 120), quantity: parsed.quantity, category, note: null },
       { onSuccess: () => { setText(''); inputRef.current?.focus(); }, onError: (e) => toast.error(e) },
@@ -44,7 +45,7 @@ export default function ListDetail() {
   const confirmDeleteList = () =>
     Alert.alert('Delete this list?', 'All items in it will be removed for everyone.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => lists.remove.mutate(id, { onSuccess: () => { toast.success('List deleted'); router.back(); }, onError: (e) => toast.error(e) }) },
+      { text: 'Delete', style: 'destructive', onPress: () => lists.remove.mutate(id, { onSuccess: () => { toast.success('List deleted'); close(); }, onError: (e) => toast.error(e) }) },
     ]);
 
   return (
@@ -79,7 +80,7 @@ export default function ListDetail() {
             </Pressable>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {CATEGORIES.slice(0, 6).map((c) => (
+            {CATEGORIES.map((c) => (
               <Pressable key={c} onPress={() => setCategory(category === c ? null : c)} accessibilityRole="button" accessibilityState={{ selected: category === c }}>
                 <Text variant="caption" style={{ color: category === c ? colors.primary : colors.textMuted, fontWeight: category === c ? '700' : '500' }}>
                   #{c}
@@ -115,7 +116,14 @@ export default function ListDetail() {
                     {section.title} · {section.data.length}
                   </Text>
                   {section.title === 'Completed' && doneCount ? (
-                    <Pressable accessibilityRole="button" onPress={() => clearDone.mutate(undefined, { onSuccess: () => toast.success('Cleared completed items'), onError: (e) => toast.error(e) })}>
+                    <Pressable accessibilityRole="button" onPress={() => clearDone.mutate(undefined, {
+                      // Some people can only remove what they added themselves.
+                      onSuccess: (n) =>
+                        n
+                          ? toast.success(n === 1 ? 'Cleared 1 completed item' : `Cleared ${n} completed items`)
+                          : toast.show('Only the person who added an item, or an adult, can clear it.', 'info'),
+                      onError: (e) => toast.error(e),
+                    })}>
                       <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>Clear</Text>
                     </Pressable>
                   ) : null}

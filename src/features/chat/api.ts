@@ -284,15 +284,15 @@ export function useConversations(householdId: string, userId: string) {
         rows.map(async ({ conversation_members: members, messages, ...c }): Promise<ConversationSummary> => {
           const lastMessage = messages[0] ? await openRow('messages', messages[0]) : null;
           const lastReadAt = members.find((m) => m.user_id === userId)?.last_read_at ?? null;
-          const unread =
-            !!lastMessage && lastMessage.sender_id !== userId && (!lastReadAt || new Date(lastMessage.created_at) > new Date(lastReadAt));
+          // My own newest message (a forward, say) doesn't mean I've read theirs.
           let unreadCount = 0;
-          if (unread) {
+          if (lastMessage && (!lastReadAt || new Date(lastMessage.created_at) > new Date(lastReadAt))) {
             let q = supabase.from('messages').select('id', { count: 'exact', head: true }).eq('conversation_id', c.id).neq('sender_id', userId);
             if (lastReadAt) q = q.gt('created_at', lastReadAt);
             const { count } = await q;
-            unreadCount = Math.max(1, count ?? 1);
+            unreadCount = lastMessage.sender_id === userId ? (count ?? 0) : Math.max(1, count ?? 1);
           }
+          const unread = unreadCount > 0;
           return { ...c, memberIds: members.map((m) => m.user_id), members, lastReadAt, lastMessage, unread, unreadCount };
         }),
       );
@@ -329,6 +329,8 @@ export function useChatRealtime(userId: string) {
         const [message] = await openMessages([row as Message]);
         qc.setQueryData<ChatMessage[]>(key, (old) => old?.map((m) => (message && m.id === message.id ? message : m)));
       })
+      // Deletes carry only the id, so they can't be filtered; refresh the previews.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, refreshList)
       // Someone started a private chat with me, or I read a chat on another device.
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_members', filter: `user_id=eq.${userId}` }, refreshList)
       .subscribe((status) => {
@@ -412,6 +414,8 @@ export function useChatHistory(conversationId: string, enabled: boolean) {
   return useQuery({
     queryKey: ['history', conversationId],
     enabled,
+    // Searching has to include what was said a moment ago.
+    staleTime: 0,
     gcTime: 0,
     queryFn: () => fetchMessages(conversationId, 2000),
   });
@@ -605,6 +609,8 @@ export function useMessageMutations(conversationId: string, userId: string, onRe
       onSettled: () => {
         qc.invalidateQueries({ queryKey: key });
         qc.invalidateQueries({ queryKey: ['conversations'] });
+        // A deleted pinned message leaves the older pin showing.
+        qc.invalidateQueries({ queryKey: ['marks', conversationId] });
       },
     }),
     markRead: useMutation({

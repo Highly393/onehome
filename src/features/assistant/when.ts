@@ -422,7 +422,8 @@ function scanDates(c: Claims, f: Found, opts: WhenOptions) {
   c.each(new RegExp(`${B}(?:from\\s+)?(?:the\\s+)?(\\d{1,2})${ORD}(?:\\s+of)?(?:\\s+(${MONTH_RE})\\.?)?${TO}(?:the\\s+)?(\\d{1,2})${ORD}(?:\\s+of)?\\s+(${MONTH_RE})\\.?(?:,?\\s+(\\d{4}))?${E}`, 'g'), (m) => {
     const y = m[5] ? Number(m[5]) : null;
     const m2 = MONTHS[m[4]!]!;
-    const m1 = m[2] ? MONTHS[m[2]]! : m2;
+    // "28 to 2 January" starts in the month before.
+    const m1 = m[2] ? MONTHS[m[2]]! : Number(m[1]) - Number(m[3]) > 14 ? (m2 + 11) % 12 : m2;
     set({ kind: 'absolute', y: y !== null && m1 > m2 ? y - 1 : y, m: m1, d: Number(m[1]), text: m[0] });
     f.endDate = { kind: 'absolute', y, m: m2, d: Number(m[3]), text: m[0] };
   });

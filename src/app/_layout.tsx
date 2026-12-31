@@ -43,7 +43,9 @@ export default function RootLayout() {
         defaultOptions: {
           // Cached data shows straight away (even offline) while fresh data loads.
           queries: { staleTime: 30_000, gcTime: CACHE_MAX_AGE, retry: 1, networkMode: 'offlineFirst' },
-          mutations: { retry: 0 },
+          // With no signal a save fails and says so, instead of waiting unseen
+          // and then arriving once for every extra tap.
+          mutations: { retry: 0, networkMode: 'always' },
         },
       }),
   );
@@ -103,7 +105,9 @@ function RootNavigator() {
       exchangeCodeFromUrl(url).catch(() => {
         // Usually a confirmation link opened in a different browser (e.g. Gmail opens
         // Safari, but they signed up inside Instagram). The email is confirmed anyway.
-        if (Platform.OS === 'web') toast.show('Your email is confirmed. Please sign in to continue.', 'info');
+        if (Platform.OS !== 'web') return;
+        if (url.includes('reset-password')) toast.error('Open the reset link in the same browser you asked from, or ask for a new one.');
+        else toast.show('Your email is confirmed. Please sign in to continue.', 'info');
       });
     }
   }, [url, toast]);

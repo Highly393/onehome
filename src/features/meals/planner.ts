@@ -11,6 +11,8 @@ export interface FoodRules {
   allergies: Allergen[];
   health: HealthTag[];
   cuisines: Cuisine[];
+  /** People whose needs this phone can't open yet. Nothing is planned until it can. */
+  unreadable?: number;
 }
 
 export const EMPTY_RULES: FoodRules = { members: 0, profiles: 0, diets: [], halal: false, allergies: [], health: [], cuisines: [] };
@@ -37,8 +39,20 @@ export function fits(recipe: Recipe, rules: FoodRules): boolean {
   return true;
 }
 
+/** Why a dish must not be served to this family, or null when it is fine. */
+export function unfitReason(recipe: Recipe, rules: FoodRules): string | null {
+  if (fits(recipe, rules)) return null;
+  const bad = recipe.allergens.filter((a) => rules.allergies.includes(a));
+  if (bad.length) return `Contains ${bad.join(', ')}`;
+  if (rules.health.includes('low_sugar') && !recipe.health.includes('low_sugar')) return 'Not low in sugar';
+  return 'Not right for everyone’s diet';
+}
+
 /** Why a dish suits this family, in plain words, for the recipe screen. */
 export function reasons(recipe: Recipe, rules: FoodRules): string[] {
+  const unfit = unfitReason(recipe, rules);
+  if (unfit) return [unfit];
+  if (rules.unreadable) return [];
   const out: string[] = [];
   const labels: Partial<Record<HealthTag, string>> = {
     low_sugar: 'Low in sugar',
@@ -78,6 +92,8 @@ export function rng(seed: string) {
 }
 
 export function candidates(rules: FoodRules, slot: Slot): Recipe[] {
+  // Suggesting anything without knowing every allergy would not be safe.
+  if (rules.unreadable) return [];
   return RECIPES.filter((r) => r.slots.includes(slot) && fits(r, rules));
 }
 

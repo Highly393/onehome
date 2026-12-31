@@ -8,6 +8,8 @@ import { categoryMeta, useEvent, useEventMutations, type EventInput, type EventW
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { MemberPicker } from '@/features/household/member-picker';
 import { dayKey, endOfDay, startOfDay } from '@/lib/dates';
+import { changedFields } from '@/lib/changed-fields';
+import { close } from '@/lib/close';
 import { toUserMessage } from '@/lib/errors';
 import type { EventCategory, Recurrence } from '@/lib/models';
 import { titleSchema } from '@/lib/validation';
@@ -66,6 +68,9 @@ function EventForm({ params, existing }: { params: Params; existing: EventWithMe
     }
   };
 
+  // The values this form opened with.
+  const [opened] = useState(existing);
+
   const save = () => {
     const t = titleSchema.safeParse(title);
     const errs: Record<string, string> = {};
@@ -73,6 +78,7 @@ function EventForm({ params, existing }: { params: Params; existing: EventWithMe
     const s = allDay ? startOfDay(start) : start;
     const e = allDay ? endOfDay(end < start ? start : end) : end;
     if (e < s) errs.end = 'End must be after the start';
+    else if (e.getTime() - s.getTime() > 31 * 86_400_000) errs.end = 'An event can last up to 31 days';
     if (until && until < startOfDay(s)) errs.until = 'Repeat end must be after the first event';
     setErrors(errs);
     if (Object.keys(errs).length || !t.success) return;
@@ -90,13 +96,33 @@ function EventForm({ params, existing }: { params: Params; existing: EventWithMe
       memberIds,
     };
     const onError = (err: unknown) => toast.error(err);
-    if (params.id && existing) {
+    if (params.id && opened) {
+      // Only what was changed here, so someone else's newer edit isn't undone.
+      const { memberIds: chosen, ...fields } = input;
+      const before = {
+        title: opened.title,
+        description: opened.description,
+        location: opened.location,
+        category: opened.category,
+        all_day: opened.all_day,
+        starts_at: new Date(opened.starts_at).toISOString(),
+        ends_at: new Date(opened.ends_at).toISOString(),
+        recurrence: opened.recurrence,
+        recurrence_until: opened.recurrence_until,
+      };
+      const changed = changedFields(fields, before);
+      // Untouched times stay exactly as saved: an all-day event made in another
+      // time zone would otherwise stretch by a day each time it is edited.
+      if (allDay === opened.all_day && start.getTime() === new Date(opened.starts_at).getTime() && end.getTime() === new Date(opened.ends_at).getTime()) {
+        delete changed.starts_at;
+        delete changed.ends_at;
+      }
       update.mutate(
-        { id: params.id, existingMemberIds: existing.event_members.map((m) => m.user_id), input },
-        { onSuccess: () => { toast.success('Event updated'); router.back(); }, onError },
+        { id: params.id, existingMemberIds: opened.event_members.map((m) => m.user_id), input: { ...changed, memberIds: chosen } },
+        { onSuccess: () => { toast.success('Event updated'); close(); }, onError },
       );
     } else {
-      create.mutate({ ...input, id: newId }, { onSuccess: () => { toast.success('Added to the calendar'); router.back(); }, onError });
+      create.mutate({ ...input, id: newId }, { onSuccess: () => { toast.success('Added to the calendar'); close(); }, onError });
     }
   };
 
@@ -161,6 +187,9 @@ function EventForm({ params, existing }: { params: Params; existing: EventWithMe
           ))}
         </View>
       </View>
+      {params.id && opened && opened.recurrence !== 'none' ? (
+        <Text variant="caption" tone="textSecondary">This repeats. Changes apply to every occurrence.</Text>
+      ) : null}
       {recurrence !== 'none' ? (
         until ? (
           <View style={{ gap: 6 }}>

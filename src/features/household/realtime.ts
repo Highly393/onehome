@@ -18,6 +18,9 @@ const TABLE_KEYS: Record<string, string[]> = {
   point_entries: ['rewards'],
   reward_claims: ['rewards'],
   rewards: ['rewards'],
+  shopping_lists: ['lists', 'dashboard'],
+  reminders: ['reminders', 'dashboard'],
+  library_items: ['library'],
 };
 
 /**
@@ -41,6 +44,9 @@ export function useHouseholdRealtime(householdId: string | null, userId: string 
         { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` },
         () => invalidate(keys),
       );
+      // A deleted row only says which id went, so the filter above never
+      // matches it; without this, deletes stayed on everyone else's screen.
+      channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => invalidate(keys));
     }
     channel.on(
       'postgres_changes',

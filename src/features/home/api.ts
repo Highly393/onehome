@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { keysReady, openRow, openRows, sealFields } from '@/lib/e2ee/keyring';
+import { getKeyState, keysReady, LOCKED, openRow, openRows, sealFields } from '@/lib/e2ee/keyring';
+import { syncHousehold } from '@/lib/e2ee/keeper';
 import { unwrap } from '@/lib/errors';
 import type { AppNotification, Reminder, ReminderScope } from '@/lib/models';
 import { optimistic, rollBack } from '@/lib/optimistic';
@@ -208,13 +209,22 @@ export function useReminders(householdId: string) {
 export function useUpcomingReminders(userId: string) {
   return useQuery({
     queryKey: ['reminders', 'upcoming', userId],
-    queryFn: async () =>
-      openRows(
-        'reminders',
-        unwrap(
-          await supabase.from('reminders').select('*').eq('is_done', false).gt('remind_at', new Date().toISOString()).order('remind_at').limit(60),
-        ),
-      ),
+    queryFn: async () => {
+      await keysReady();
+      const rows = unwrap(
+        await supabase.from('reminders').select('*').eq('is_done', false).gt('remind_at', new Date().toISOString()).order('remind_at').limit(60),
+      );
+      // Reminders from the person's other households need those keys too.
+      for (const id of new Set(rows.map((r) => r.household_id))) {
+        if (!getKeyState().households.has(id)) await syncHousehold(id).catch(() => undefined);
+      }
+      // An alert must never read "Locked" on the lock screen.
+      return openRows('reminders', rows).map((r) => ({
+        ...r,
+        title: r.title === LOCKED ? 'Reminder' : r.title,
+        notes: r.notes === LOCKED ? null : r.notes,
+      }));
+    },
   });
 }
 

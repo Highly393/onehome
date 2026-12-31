@@ -1,7 +1,8 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { Button, Chip, ErrorState, Screen, SkeletonList, Text, TextField, useToast } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { useReward, useRewardMutations, type Reward } from '@/features/rewards/api';
@@ -39,7 +40,7 @@ function RewardForm({ id, existing }: { id?: string; existing: Reward | null }) 
     setCostError(undefined);
     save.mutate(
       { id, input: { title: t.data, cost: n } },
-      { onSuccess: () => { toast.success(id ? 'Reward updated' : 'Reward added'); router.back(); }, onError: (e) => toast.error(e) },
+      { onSuccess: () => { toast.success(id ? 'Reward updated' : 'Reward added'); close(); }, onError: (e) => toast.error(e) },
     );
   };
 
@@ -49,7 +50,7 @@ function RewardForm({ id, existing }: { id?: string; existing: Reward | null }) 
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: () => remove.mutate(id!, { onSuccess: () => { toast.success('Reward removed'); router.back(); }, onError: (e) => toast.error(e) }),
+        onPress: () => remove.mutate(id!, { onSuccess: () => { toast.success('Reward removed'); close(); }, onError: (e) => toast.error(e) }),
       },
     ]);
 

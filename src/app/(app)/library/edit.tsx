@@ -1,11 +1,12 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, ChipRow, ErrorState, Icon, Screen, SkeletonList, SwitchRow, Text, TextField, useToast } from '@/components/ui';
+import { close } from '@/lib/close';
+import { EmptyState, Button, Card, Chip, ChipRow, ErrorState, Icon, Screen, SkeletonList, SwitchRow, Text, TextField, useToast } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { fileKinds, libraryKindMeta, libraryKinds, normaliseUrl, useLibraryItem, useLibraryMutations } from '@/features/library/api';
@@ -17,6 +18,10 @@ import { useTheme } from '@/theme/theme-provider';
 export default function EditLibraryItem() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useLibraryItem(id ?? null);
+  const { role } = useCurrentHousehold();
+  if (!can.addLibraryItem(role)) {
+    return <Screen><EmptyState icon="lock-closed-outline" title="Not for your account" message="Ask a grown-up in your family to add to the library." /></Screen>;
+  }
   if (id && existing.isPending) return <Screen><SkeletonList rows={3} /></Screen>;
   if (id && (existing.error || !existing.data)) {
     return <Screen><ErrorState message={toUserMessage(existing.error)} onRetry={() => existing.refetch()} /></Screen>;
@@ -48,8 +53,10 @@ function LibraryForm({ id, existing }: { id?: string; existing: LibraryItem | nu
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<PickedFile | null>(null);
   const [dropFile, setDropFile] = useState(false);
-  const existingMeta = dropFile ? null : parseFileMeta(existing?.file_meta);
   const wantsFile = fileKinds[kind];
+  // Switching between Photo and PDF must not keep the other kind of file.
+  const savedMeta = dropFile ? null : parseFileMeta(existing?.file_meta);
+  const existingMeta = savedMeta && (wantsFile === 'pdf') === (savedMeta.mimeType === 'application/pdf') ? savedMeta : null;
 
   const accept = (f: PickedFile) => {
     if (f.size && f.size > MAX_LIBRARY_FILE_BYTES) {
@@ -108,10 +115,10 @@ function LibraryForm({ id, existing }: { id?: string; existing: LibraryItem | nu
     if (id) {
       update.mutate(
         { id, ...v, file: keepFile ? picked : null, removeFile: !keepFile || dropFile, oldPath: existing?.file_path ?? null },
-        { onSuccess: () => { toast.success('Saved'); router.back(); }, onError },
+        { onSuccess: () => { toast.success('Saved'); close(); }, onError },
       );
     } else {
-      create.mutate({ ...v, file: keepFile ? picked : null }, { onSuccess: () => { toast.success('Added to the library'); router.back(); }, onError });
+      create.mutate({ ...v, file: keepFile ? picked : null }, { onSuccess: () => { toast.success('Added to the library'); close(); }, onError });
     }
   };
   const saving = create.isPending || update.isPending;

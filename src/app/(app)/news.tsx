@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useCurrentHousehold } from '@/features/household/household-provider';
+import { can } from '@/features/household/permissions';
 import { Card, Chip, ChipRow, Divider, PressableScale, Screen, SkeletonList, Text } from '@/components/ui';
 import { useNews, useNewsSources, useSetNewsSources } from '@/features/news/api';
 import { NewsRow, openArticle, timeAgo } from '@/features/news/news-row';
@@ -19,6 +21,7 @@ export default function NewsScreen() {
   const sources = useNewsSources();
   const setSources = useSetNewsSources();
   const [editing, setEditing] = useState(false);
+  const { role } = useCurrentHousehold();
   const chosen = sources.data ?? [];
 
   const toggle = (id: string) => {
@@ -28,6 +31,7 @@ export default function NewsScreen() {
   };
 
   const [lead, ...rest] = news.items;
+  if (!can.readNews(role)) return <Redirect href="/" />;
 
   return (
     <Screen onRefresh={() => news.refetch()} refreshing={news.refreshing}>

@@ -5,8 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, ChipRow, EmptyState, Screen, SkeletonList, Text, useToast } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { useListMutations, useLists } from '@/features/lists/api';
-import { useMealMutations, useMealPlan } from '@/features/meals/api';
-import { shoppingFor } from '@/features/meals/planner';
+import { can } from '@/features/household/permissions';
+import { useFoodRules, useMealMutations, useMealPlan } from '@/features/meals/api';
+import { fits, shoppingFor } from '@/features/meals/planner';
+import { RECIPES_BY_ID } from '@/features/meals/recipes';
+import { dayKey } from '@/lib/dates';
 import { useTheme } from '@/theme/theme-provider';
 
 /** Preview of everything the week's meals need, sent to a shopping list in one go. */
@@ -21,7 +24,15 @@ export default function MealShopping() {
   const { create } = useListMutations(household.id);
   const [listId, setListId] = useState<string | null>(null);
 
-  const recipeIds = (plan.data ?? []).map((r) => r.recipe_id);
+  const rules = useFoodRules(household.id);
+  // No shopping for days already eaten, or for dishes someone can't have.
+  const today = dayKey(new Date());
+  const meals = (plan.data ?? []).filter((r) => {
+    const recipe = RECIPES_BY_ID.get(r.recipe_id);
+    return r.day >= today && !(recipe && rules.data && !fits(recipe, rules.data));
+  });
+  const recipeIds = meals.map((r) => r.recipe_id);
+  const mayCreate = can.createList(household.role);
   const lines = shoppingFor(recipeIds.map((recipeId) => ({ recipeId })));
   const grouped = new Map<string, typeof lines>();
   for (const l of lines) grouped.set(l.category, [...(grouped.get(l.category) ?? []), l]);
@@ -46,6 +57,9 @@ export default function MealShopping() {
   return (
     <Screen
       footer={
+        !target && !mayCreate ? (
+          <Text tone="textSecondary" align="center">Ask a grown-up to make a shopping list first.</Text>
+        ) : (
         <Button
           label={target ? `Add ${lines.length} items` : `Create a list with ${lines.length} items`}
           icon="cart"
@@ -53,9 +67,10 @@ export default function MealShopping() {
           loading={addToList.isPending || create.isPending}
           testID="meals-shop-send"
         />
+        )
       }>
       <View style={{ gap: 6 }}>
-        <Text variant="title">Shopping for {plan.data?.length} meals</Text>
+        <Text variant="title">Shopping for {meals.length} meals</Text>
         <Text tone="textSecondary">Everyday spices, oil and salt are left out. Untick anything you already have once it’s on the list.</Text>
       </View>
 

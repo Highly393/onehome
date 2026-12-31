@@ -58,7 +58,9 @@ export default function CalendarScreen() {
     for (const o of occurrences) {
       // Multi-day events appear on every day they cover.
       let d = startOfDay(o.start < from ? from : o.start);
-      const last = o.end > to ? to : o.end;
+      // Ending at midnight doesn't reach into the next day.
+      const end = o.end > o.start ? new Date(o.end.getTime() - 1) : o.end;
+      const last = end > to ? to : end;
       while (d <= last) {
         const k = dayKey(d);
         map.set(k, [...(map.get(k) ?? []), o]);
@@ -84,13 +86,15 @@ export default function CalendarScreen() {
       ? cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
       : mode === 'week'
         ? `Week of ${startOfWeek(cursor).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
-        : 'Next 30 days';
+        : isSameDay(cursor, new Date())
+          ? 'Next 30 days'
+          : `30 days from ${cursor.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
 
   const selectedEvents = byDay.get(dayKey(selected)) ?? [];
   const newEvent = () => {
     const start = new Date(selected);
     const now = new Date();
-    start.setHours(isSameDay(selected, now) ? now.getHours() + 1 : 9, 0, 0, 0);
+    start.setHours(isSameDay(selected, now) ? Math.min(now.getHours() + 1, 23) : 9, 0, 0, 0);
     router.push({ pathname: '/event/edit', params: { start: start.toISOString() } });
   };
 
@@ -114,7 +118,11 @@ export default function CalendarScreen() {
       }}>
       <Segmented
         value={mode}
-        onChange={setMode}
+        onChange={(m) => {
+          // The new view shows the day that is selected, not where the old one was.
+          setMode(m);
+          setCursor(selected);
+        }}
         options={[
           { value: 'month', label: 'Month' },
           { value: 'week', label: 'Week' },
@@ -240,7 +248,7 @@ export default function CalendarScreen() {
             ))}
           </View>
         ) : (
-          <EmptyState icon="calendar-clear-outline" scene="calendar" title="A clear month ahead" message="Nothing on the calendar for the next 30 days." actionLabel={can.createEvent(household.role) ? 'Add event' : undefined} onAction={newEvent} />
+          <EmptyState icon="calendar-clear-outline" scene="calendar" title="A clear month ahead" message="Nothing on the calendar in these 30 days." actionLabel={can.createEvent(household.role) ? 'Add event' : undefined} onAction={newEvent} />
         )
       ) : (
         <View style={{ gap: spacing.sm }}>

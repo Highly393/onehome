@@ -67,9 +67,14 @@ export async function loadIdentity(userId: string): Promise<boolean> {
     .select('public_key')
     .eq('user_id', userId)
     .maybeSingle();
-  if (error) throw error;
-
   const stored = await secureStorage.getItem(storageKey(userId));
+  if (error) {
+    // No signal: carry on with this phone's own key so saved things still open.
+    if (!stored) throw error;
+    const privateKey = fromBase64(stored);
+    setIdentity(userId, { privateKey, publicKey: publicKeyOf(privateKey) });
+    return true;
+  }
   if (stored) {
     const privateKey = fromBase64(stored);
     const me = { privateKey, publicKey: publicKeyOf(privateKey) };

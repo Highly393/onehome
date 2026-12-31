@@ -21,11 +21,12 @@ const AUTH_MESSAGES: Record<string, string> = {
 };
 
 const PG_MESSAGES: Record<string, string> = {
+  // Saving or ticking something another family member has just deleted.
+  PGRST116: 'That’s already been removed.',
   '42501': 'You don’t have permission to do that in this household.',
   '23514': 'Some of the details aren’t valid. Please check and try again.',
   '23505': 'That already exists.',
   P0002: 'We couldn’t find that. It may have expired or been removed.',
-  '22023': 'This version of OneHome can’t save that securely. Please update the app and try again.',
 };
 
 /** Messages raised deliberately by our RPCs are already user-facing. */
@@ -45,14 +46,17 @@ export function toUserMessage(error: unknown): string {
   if (code === 'ERR_WEB_BROWSER_BLOCKED') {
     return 'Your browser blocked the sign-in window. Open this page in Safari or Chrome and try again.';
   }
-  if (message && /network request failed|fetch failed/i.test(message)) {
+  if (message && /network request failed|fetch failed|failed to fetch|load failed|networkerror/i.test(message)) {
     return 'You appear to be offline. Check your connection and try again.';
+  }
+  if (code === '22023' && message && /encrypted/i.test(message)) {
+    return 'This version of OneHome can’t save that securely. Please update the app and try again.';
   }
   if (code && PASSTHROUGH_CODES.has(code) && message && !/violates|policy|relation|column/i.test(message)) {
     return message;
   }
   if (code && PG_MESSAGES[code]) return PG_MESSAGES[code];
-  if (message && message.length < 140 && !/violates|policy|relation|column|syntax/i.test(message)) return message;
+  if (message && message.length < 220 && !/violates|policy|relation|column|syntax/i.test(message)) return message;
   return 'Something went wrong. Please try again.';
 }
 

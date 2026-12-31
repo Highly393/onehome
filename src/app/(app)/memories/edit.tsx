@@ -4,8 +4,10 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
-import { Button, DateTimeField, ErrorState, Icon, Screen, SkeletonList, Text, TextField, useToast } from '@/components/ui';
+import { close } from '@/lib/close';
+import { EmptyState, Button, DateTimeField, ErrorState, Icon, Screen, SkeletonList, Text, TextField, useToast } from '@/components/ui';
 import { useCurrentHousehold } from '@/features/household/household-provider';
+import { can } from '@/features/household/permissions';
 import { type PickedPhoto, useMemory, useMemoryMutations } from '@/features/memories/api';
 import { type Memory, MAX_PHOTOS, NOTE_MAX, parseDay, PLACE_MAX, sortPhotos, TITLE_MAX, toDay, unreadableMessage, validateMemory } from '@/features/memories/logic';
 import { MemoryImage } from '@/features/memories/photos';
@@ -17,6 +19,10 @@ import { useTheme } from '@/theme/theme-provider';
 export default function EditMemory() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useMemory(id ?? null);
+  const { role } = useCurrentHousehold();
+  if (!can.shareMemories(role)) {
+    return <Screen><EmptyState icon="lock-closed-outline" title="Not for your account" message="Ask a grown-up in your family to add memories." /></Screen>;
+  }
   if (id && existing.isPending) return <Screen><SkeletonList rows={3} /></Screen>;
   if (id && (existing.error || !existing.data)) {
     return <Screen><ErrorState message={toUserMessage(existing.error)} onRetry={() => existing.refetch()} /></Screen>;
@@ -94,7 +100,7 @@ function MemoryForm({ id, existing }: { id?: string; existing: Memory | null }) 
       const nextPosition = Math.max(-1, ...(existing?.photos ?? []).map((p) => p.position)) + 1;
       update.mutate(
         { id, fields, add: added, remove: removed, nextPosition, onProgress },
-        { onSuccess: () => { toast.success('Memory saved'); router.back(); }, onError },
+        { onSuccess: () => { toast.success('Memory saved'); close(); }, onError },
       );
     } else {
       create.mutate(
@@ -112,10 +118,10 @@ function MemoryForm({ id, existing }: { id?: string; existing: Memory | null }) 
 
   const cancel = () => {
     const dirty = slots.some((s) => s.kind === 'new') || removed.length > 0 || title !== (existing?.title ?? '');
-    if (!dirty || saving) return router.back();
+    if (!dirty || saving) return close();
     Alert.alert('Discard this memory?', 'The photos you picked won’t be shared.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => router.back() },
+      { text: 'Discard', style: 'destructive', onPress: () => close() },
     ]);
   };
 

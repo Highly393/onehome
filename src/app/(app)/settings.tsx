@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Alert, Platform, Pressable, View } from 'react-native';
 
 import { HeroButton, TabScreen } from '@/components/tab-screen';
-import { Avatar, Card, Divider, Icon, ListRow, Text } from '@/components/ui';
+import { Avatar, Card, Divider, Icon, ListRow, Text, useToast } from '@/components/ui';
 import { signOut } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
@@ -19,6 +19,7 @@ const NATIVE = Platform.OS !== 'web';
 /** Your profile, your households and your account. Opened from the side menu. */
 export default function SettingsScreen() {
   const { colors } = useTheme();
+  const toast = useToast();
   const { profile, session } = useAuth();
   const household = useCurrentHousehold();
   const { households, select } = useHousehold();
@@ -26,7 +27,7 @@ export default function SettingsScreen() {
   const confirmSignOut = () =>
     Alert.alert('Sign out?', 'You can sign back in at any time.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => signOut().catch(() => undefined) },
+      { text: 'Sign out', style: 'destructive', onPress: () => signOut().catch((e) => toast.error(e)) },
     ]);
 
   return (

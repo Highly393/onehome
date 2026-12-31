@@ -14,6 +14,7 @@ import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Text } from '@/components/ui';
+import { useUserId } from '@/features/auth/auth-provider';
 import type { Message } from '@/lib/models';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -71,11 +72,13 @@ export function Composer({ conversationId, onSend, onTyping, replyTo, replyName,
   const chat = useChatColors();
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
-  const [draft, setText] = useState(() => drafts.get(conversationId) ?? '');
+  // Per person too: the next account to sign in must not find this one's words.
+  const draftKey = `${useUserId()}:${conversationId}`;
+  const [draft, setText] = useState(() => drafts.get(draftKey) ?? '');
   const [height, setHeight] = useState(0);
   const setDraft = (text: string) => {
     // A correction in progress never overwrites the half-written message.
-    if (!editing) drafts.set(conversationId, text);
+    if (!editing) drafts.set(draftKey, text);
     setText(text);
     if (!text) setHeight(0);
   };
@@ -83,14 +86,19 @@ export function Composer({ conversationId, onSend, onTyping, replyTo, replyName,
   const [editingId, setEditingId] = useState<string | null>(null);
   if ((editing?.id ?? null) !== editingId) {
     setEditingId(editing?.id ?? null);
-    setText(editing ? (editing.body ?? '') : (drafts.get(conversationId) ?? ''));
+    setText(editing ? (editing.body ?? '') : (drafts.get(draftKey) ?? ''));
     setHeight(0);
   }
   const [tray, setTray] = useState(false);
   const [locating, setLocating] = useState(false);
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  // Browsers record WebM unless asked, which iPhones may not play.
+  const webMime = Platform.OS === 'web' && globalThis.MediaRecorder?.isTypeSupported?.('audio/mp4') ? 'audio/mp4' : 'audio/webm';
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, web: { ...RecordingPresets.HIGH_QUALITY.web, mimeType: webMime } });
   const rec = useAudioRecorderState(recorder, 200);
   const [recording, setRecording] = useState(false);
+
+  // Leaving mid-recording must not leave the phone in record mode.
+  useEffect(() => () => void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined), []);
 
   const sendText = () => {
     const body = draft.trim();
@@ -199,7 +207,7 @@ export function Composer({ conversationId, onSend, onTyping, replyTo, replyName,
       onError('Hold on a little longer to record a voice message.');
       return;
     }
-    onSend({ replyTo: replyTo?.id ?? null, attachment: { kind: 'audio', uri: recorder.uri, mimeType: 'audio/mp4', meta: { durationMs } } });
+    onSend({ replyTo: replyTo?.id ?? null, attachment: { kind: 'audio', uri: recorder.uri, mimeType: Platform.OS === 'web' ? webMime : 'audio/mp4', meta: { durationMs } } });
   };
 
   const iconButton = (name: Parameters<typeof Icon>[0]['name'], label: string, onPress: () => void, color = colors.textSecondary, testID?: string) => (

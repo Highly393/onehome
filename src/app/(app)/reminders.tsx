@@ -61,20 +61,22 @@ export default function Reminders() {
                 <Text variant="overline" tone={s.title === 'Past due' ? 'warning' : 'textMuted'}>{s.title}</Text>
                 {s.data.map((r) => {
                   const mine = r.created_by === userId;
+                  // A parent can also finish off a household reminder someone else left behind.
+                  const manage = mine || (r.scope === 'household' && (household.role === 'owner' || household.role === 'admin'));
                   return (
                     <Card key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                      {mine ? (
+                      {manage ? (
                         <Checkbox checked={r.is_done} label={`Mark ${r.title} done`} onToggle={() => update.mutate({ id: r.id, input: { is_done: !r.is_done } }, { onError: (e) => toast.error(e) })} />
                       ) : (
                         <Icon name="people-outline" size={20} color={colors.primary} />
                       )}
-                      <Pressable style={{ flex: 1, gap: 2 }} disabled={!mine} onPress={() => router.push({ pathname: '/reminder/edit', params: { id: r.id } })} accessibilityRole={mine ? 'button' : undefined}>
+                      <Pressable style={{ flex: 1, gap: 2 }} disabled={!manage} onPress={() => router.push({ pathname: '/reminder/edit', params: { id: r.id } })} accessibilityRole={manage ? 'button' : undefined}>
                         <Text variant="bodyStrong" style={r.is_done ? { textDecorationLine: 'line-through', color: colors.textMuted } : undefined}>{r.title}</Text>
                         <Text variant="caption" tone="textSecondary">
                           {formatDateTime(new Date(r.remind_at))} · {r.scope === 'household' ? 'Household' : 'Only you'}
                         </Text>
                       </Pressable>
-                      {mine ? (
+                      {manage ? (
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={`Delete ${r.title}`}
