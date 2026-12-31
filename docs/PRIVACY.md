@@ -62,7 +62,7 @@ Your location is updated only while OneHome is open on your phone. It is never t
 
 For weather, the phone sends only a rough position (rounded to about 1 km) or your household’s city to Open-Meteo, a free weather service. No name, account or household information is sent.
 
-If you turn on your neighbourhood picture (optional, under Appearance), your phone asks OpenStreetMap’s free Overpass service for the streets in a rough area of about 500 m. No name, account or household information is sent. Your house is picked out on your phone, and the picture is kept only on that device until you turn it off or sign out.
+If you turn on your neighbourhood picture (optional, under Appearance), your phone asks OpenStreetMap’s free Overpass service for the streets in a rough area of about 500 m. No name, account or household information is sent. Your house is picked out on your phone, and the picture is kept only on that device. It stays there for your account after you sign out, so it is there when you sign back in, and other accounts are not shown it. Turning it off, or deleting your account on that device, removes it.
 
 News headlines are fetched by your phone directly from the public feeds of the outlets you choose. Your choices stay on your phone and OneHome does not record what you read. Articles open in the outlet’s own web page. Children’s accounts don’t see the news feed.
 

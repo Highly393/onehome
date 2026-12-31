@@ -2,11 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 
+import { useAuth } from '@/features/auth/auth-provider';
 import { locationAccess, precisePosition, requestLocationAccess } from '@/features/weather/device-location';
 
 import { homeCandidates, metresFrom, OVERPASS_URL, overpassQuery, parseNeighbourhood, roughCentre, type HomeKind, type Neighbourhood, type Point } from './geo';
 
-/** Kept on this device only: never in the household's data, and removed on sign-out. */
+/**
+ * Kept on this device only, never in the household's data. One per account, so it
+ * survives signing out and no other account is shown it.
+ */
 export const NEIGHBOURHOOD_KEY = 'onehome.neighbourhood.v1';
 
 export interface SavedNeighbourhood extends Neighbourhood {
@@ -23,9 +27,24 @@ export interface SavedNeighbourhood extends Neighbourhood {
 /** A position worse than this can't tell one house from the next. */
 const GOOD_ENOUGH_M = 80;
 
-export async function loadNeighbourhood(): Promise<SavedNeighbourhood | null> {
+const keyFor = (userId: string) => `${NEIGHBOURHOOD_KEY}.${userId}`;
+
+export async function forgetNeighbourhood(userId: string): Promise<void> {
+  await AsyncStorage.removeItem(keyFor(userId));
+}
+
+export async function loadNeighbourhood(userId: string): Promise<SavedNeighbourhood | null> {
   try {
-    const saved = JSON.parse((await AsyncStorage.getItem(NEIGHBOURHOOD_KEY)) ?? 'null') as SavedNeighbourhood | null;
+    let text = await AsyncStorage.getItem(keyFor(userId));
+    if (!text) {
+      // Saved before pictures had an owner. Sign-out removed it then, so it is this account's.
+      text = await AsyncStorage.getItem(NEIGHBOURHOOD_KEY);
+      if (text) {
+        await AsyncStorage.setItem(keyFor(userId), text);
+        await AsyncStorage.removeItem(NEIGHBOURHOOD_KEY);
+      }
+    }
+    const saved = JSON.parse(text ?? 'null') as SavedNeighbourhood | null;
     return saved?.buildings?.length && saved.candidates?.length ? saved : null;
   } catch {
     return null;
@@ -64,15 +83,18 @@ export async function buildNeighbourhood(): Promise<SavedNeighbourhood> {
 }
 
 export function useNeighbourhood() {
-  return useQuery({ queryKey: ['neighbourhood'], queryFn: loadNeighbourhood, staleTime: Infinity });
+  const userId = useAuth().session?.user.id;
+  return useQuery({ queryKey: ['neighbourhood', userId], queryFn: () => loadNeighbourhood(userId!), enabled: !!userId, staleTime: Infinity });
 }
 
 export function useNeighbourhoodActions() {
   const qc = useQueryClient();
+  const userId = useAuth().session?.user.id;
   const keep = async (next: SavedNeighbourhood | null) => {
-    if (next) await AsyncStorage.setItem(NEIGHBOURHOOD_KEY, JSON.stringify(next));
-    else await AsyncStorage.removeItem(NEIGHBOURHOOD_KEY);
-    qc.setQueryData(['neighbourhood'], next);
+    if (!userId) return;
+    if (next) await AsyncStorage.setItem(keyFor(userId), JSON.stringify(next));
+    else await forgetNeighbourhood(userId);
+    qc.setQueryData(['neighbourhood', userId], next);
     qc.invalidateQueries({ queryKey: ['location-access'] });
   };
   return {
