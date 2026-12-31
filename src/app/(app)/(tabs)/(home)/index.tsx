@@ -22,6 +22,7 @@ import {
   type IconName,
   type SceneName,
 } from '@/components/ui';
+import { KeyWaitingBanner } from '@/features/security/key-keeper';
 import { useAuth, useUserId } from '@/features/auth/auth-provider';
 import { useEvents } from '@/features/calendar/api';
 import { EventItem } from '@/features/calendar/event-item';
@@ -179,6 +180,7 @@ export default function Home() {
           toBuy={counts.data?.open_items}
         />
         <View style={{ paddingHorizontal: spacing.xxl, paddingTop: spacing.lg, gap: spacing.lg }}>
+        <KeyWaitingBanner />
         {/* The day's digest in one line; tap for the full brief. */}
         <PressableScale
           onPress={() => router.push('/digest')}

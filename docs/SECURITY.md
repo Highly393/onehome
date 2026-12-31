@@ -26,7 +26,16 @@
 
 ## Who can read content
 
-Content is saved as it is written. It is **not end-to-end encrypted**: row-level security decides which members can read a row or a file, and TLS and disk encryption protect it on the way and at rest. Anyone with the database password, the secret key or access to the Supabase dashboard can read everything, so keep those to as few people as possible and turn on two-factor sign-in for the dashboard.
+Phones encrypt what families write before sending it (XChaCha20-Poly1305 with a family key), so the database stores only ciphertext. The family key is kept here only wrapped to each member's public key, or locked with the family's secret words (scrypt). A new phone or member types the words and gets in at once.
+
+What the server can still read: names of people and households, emails, membership and roles, dates and times, who something is assigned to, done flags, fixed choices, file sizes and crash reports.
+
+Limits worth knowing:
+
+- Someone with the database can try guessing a family's secret words offline. scrypt and the three-word minimum make that slow, not impossible for weak words.
+- Phones share the family key automatically with members the database lists, so whoever controls the database could add a fake member and receive it. The app and web code are also published by the same people.
+- Items and files saved between 23 December 2026 and this release stay readable until a family phone encrypts them; files (photos, documents) stay readable.
+- Lose every phone and forget the words, and the content is gone.
 
 - Food profiles are readable only by their owner through the app. The planner gets rules without names (`food_rule_shares`, whose contributor column isn't selectable).
 - Approximate locations are rounded on the phone and again in the database (`guard_member_location`).
@@ -36,15 +45,6 @@ Content is saved as it is written. It is **not end-to-end encrypted**: row-level
 - **Photos lose their hidden details before upload.** `src/lib/photo-metadata.ts` removes the place, camera and time from JPEG, PNG, WebP, HEIC and AVIF files on the phone, without changing the picture. A photo it can't read isn't sent. Photos uploaded before 30 December 2026 were not changed.
 - **Leaving ends access to everything**, including deleting what the person added. Their open tasks go back to unassigned and their notifications for that household are removed.
 - **Deleting a household removes its files.** The database keeps a list of them for the person who deleted it (`my_leftover_files`), and their app removes them from storage.
-
-### The family key, removed in migration 20
-
-From migration 11 (1 December 2026) to migration 20, phones encrypted content with a key only the family's phones held. A phone without the key couldn't send or save anything until another family phone came online, and a family that lost its key lost its content. That was removed on 23 December 2026.
-
-- **Older values stay encrypted.** They look like `oh1.<key version>.<base64>`. `src/lib/old-encryption.ts` opens them on a phone that still holds the key in its keychain; other phones show "🔒 Locked". It can only read, never encrypt.
-- **They weren't converted automatically**, because families wrote them under a promise that the server couldn't read them. A value becomes readable when somebody edits it.
-- **Readable stays readable.** `private.stay_readable()` triggers stop an app that hasn't updated from encrypting readable text again.
-- **The key tables stay** (`user_keys`, `household_keys`, `household_key_versions`, `household_safe_phrases`, and the `sealed` columns) until no `oh1.` values are left. Dropping them earlier would lock that content for good.
 
 ## Crash reports and backups
 

@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { setHouseholdKeys, updateKeys } from '@/lib/e2ee/keyring';
+import { setRandomSource } from '@/lib/e2ee/crypto';
 import { useMemoryMutations } from '@/features/memories/api';
 
 const mockStored = new Set<string>();
@@ -36,6 +38,12 @@ jest.mock('@/lib/supabase', () => {
       },
     },
   };
+});
+
+beforeAll(() => {
+  setRandomSource((n) => new Uint8Array(n).fill(7));
+  updateKeys({ activeHousehold: 'h1' });
+  setHouseholdKeys('h1', new Map([[1, new Uint8Array(32).fill(1)]]));
 });
 
 it('leaves no photo in storage when another one fails mid-upload', async () => {

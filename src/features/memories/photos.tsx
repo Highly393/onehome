@@ -10,13 +10,13 @@ import { useTheme } from '@/theme/theme-provider';
 
 import { useMemoryPhoto } from './api';
 
-/** One memory photo. */
+/** One encrypted memory photo, decrypted on the phone. */
 export function MemoryImage({
   photo,
   style,
   contentFit = 'cover',
 }: {
-  photo: Pick<MemoryPhoto, 'path' | 'key_version'>;
+  photo: Pick<MemoryPhoto, 'path' | 'key_version' | 'household_id'>;
   style?: ViewStyle;
   contentFit?: 'cover' | 'contain';
 }) {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 
-import { openFile, openJson, openRow, openRows } from '@/lib/old-encryption';
+import { getKeyState, keysReady, openFile, openJson, openRow, openRows, sealFields, sealFile, sealJson } from '@/lib/e2ee/keyring';
 import { toUserMessage, unwrap } from '@/lib/errors';
 import { blobBytes, cachedFileUri, readPickedBytes, readPickedPhoto } from '@/lib/local-file';
 import type { Json } from '@/lib/database.types';
@@ -21,7 +21,7 @@ export interface Attachment {
   kind: 'image' | 'audio' | 'file';
   uri: string;
   mimeType: string;
-  /** For documents: the file's name and size. */
+  /** For documents: the file's name and size. The name is encrypted before it leaves the phone. */
   meta?: { width?: number; height?: number; durationMs?: number; name?: string; size?: number };
 }
 export interface SendInput {
@@ -110,12 +110,22 @@ export interface DocumentInfo {
 }
 
 /**
- * Name, type and size of a document message (see openMessages for older ones).
+ * Name, type and size of a document message. The name and type are sealed
+ * with the family key (the server only sees the size), so they are opened here.
  */
 export function documentInfo(meta: unknown): DocumentInfo {
-  const m = (meta ?? {}) as { name?: unknown; mimeType?: unknown; size?: unknown };
-  const name = typeof m.name === 'string' ? m.name : null;
-  const mimeType = typeof m.mimeType === 'string' ? m.mimeType : null;
+  const m = (meta ?? {}) as { doc?: unknown; name?: unknown; mimeType?: unknown; size?: unknown };
+  let name: string | null = null;
+  let mimeType: string | null = null;
+  if (typeof m.doc === 'string') {
+    const d = openJson<{ name?: unknown; mimeType?: unknown }>('messages.attachment_doc', m.doc);
+    if (d && typeof d.name === 'string') name = d.name;
+    if (d && typeof d.mimeType === 'string') mimeType = d.mimeType;
+  } else if (typeof m.name === 'string') {
+    // A message still being sent keeps its readable name on this phone only.
+    name = m.name;
+    mimeType = typeof m.mimeType === 'string' ? m.mimeType : null;
+  }
   const type = mimeType ?? (name ? documentMimeType(name) : null) ?? 'application/octet-stream';
   return {
     name: safeFileName(name ?? 'Document'),
@@ -140,23 +150,24 @@ export function attachmentPath(conversationId: string, mimeType: string, id: str
 
 export { blobBytes };
 
-/** Uploads the file to the conversation's private folder. Returns its path. */
-async function uploadAttachment(conversationId: string, a: Attachment): Promise<string> {
+/** Encrypts the file on the phone and uploads only ciphertext. Returns the path and key version. */
+async function uploadAttachment(conversationId: string, a: Attachment): Promise<{ path: string; version: number }> {
   const bytes = await (a.kind === 'image' ? readPickedPhoto(a.uri) : readPickedBytes(a.uri));
   if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('That file is too large to send (10 MB limit).');
+  const sealed = sealFile(bytes);
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const path = attachmentPath(conversationId, a.mimeType, id, a.kind);
   const { error } = await supabase.storage
     .from(MEDIA_BUCKET)
-    .upload(path, bytes, { contentType: a.kind === 'file' ? 'application/octet-stream' : a.mimeType, upsert: false });
+    .upload(path, sealed.bytes, { contentType: 'application/octet-stream', upsert: false });
   if (error) throw error;
-  return path;
+  return { path, version: sealed.version };
 }
 
 /**
- * URI for an attachment: a short-lived signed URL. Older attachments that were
- * encrypted (they have a key version) are downloaded, opened on the phone and
- * kept in the app's cache folder instead.
+ * Local file URI for an attachment. Encrypted attachments are downloaded,
+ * decrypted on the phone and kept in the app's cache folder; older ones
+ * (sent before encryption) use a short-lived signed URL.
  */
 export function useAttachmentUrl(path: string | null, keyVersion?: number | null) {
   return useQuery({
@@ -170,6 +181,7 @@ export function useAttachmentUrl(path: string | null, keyVersion?: number | null
         return data.signedUrl;
       }
       return cachedFileUri([`m-${path!.replace(/[^A-Za-z0-9.-]/g, '_')}`], async () => {
+        await keysReady();
         const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path!);
         if (error) throw error;
         return openFile(await blobBytes(data), keyVersion);
@@ -178,15 +190,18 @@ export function useAttachmentUrl(path: string | null, keyVersion?: number | null
   });
 }
 
-/** Downloads an attachment. */
+/** Downloads an attachment and decrypts it on this device. */
 export async function attachmentBytes(path: string, keyVersion: number | null): Promise<Uint8Array> {
   const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path);
   if (error) throw error;
-  return openFile(await blobBytes(data), keyVersion);
+  const bytes = await blobBytes(data);
+  if (!keyVersion) return bytes;
+  await keysReady();
+  return openFile(bytes, keyVersion);
 }
 
 /**
- * A copy of a document in the app's cache folder, named as it was
+ * A decrypted copy of a document in the app's cache folder, named as it was
  * sent, ready to open or save. Downloaded only the first time.
  */
 export async function documentFile(path: string, keyVersion: number | null, name: string): Promise<File> {
@@ -198,7 +213,7 @@ export async function documentFile(path: string, keyVersion: number | null, name
   return file;
 }
 
-/** Key version of an older, encrypted attachment (stored with its metadata). Null for everything newer. */
+/** Key version an attachment was encrypted with (stored with its metadata), if any. */
 export function attachmentKeyVersion(meta: unknown): number | null {
   const v = (meta as { e2ee?: unknown } | null)?.e2ee;
   return typeof v === 'number' ? v : null;
@@ -250,6 +265,7 @@ export function useConversations(householdId: string, userId: string) {
   return useQuery({
     queryKey: listKey(householdId),
     queryFn: async () => {
+      await keysReady(householdId);
       const rows = unwrap(
         await supabase
           .from('conversations')
@@ -326,14 +342,14 @@ export function useConversation(id: string | null) {
   });
 }
 
-/** Opens messages saved while the family key existed: their text, and the names of their documents. */
+/** Opens messages: their text, and the names of their documents. */
 export async function openMessages(rows: Message[]): Promise<Message[]> {
   return Promise.all(
-    (await openRows('messages', rows)).map(async (m) => {
+    openRows('messages', rows).map(async (m) => {
       const meta = m.attachment_meta as { doc?: unknown } | null;
       if (typeof meta?.doc !== 'string') return m;
       const { doc, ...rest } = meta;
-      const info = await openJson<{ name?: string; mimeType?: string }>('messages.attachment_doc', doc as string);
+      const info = openJson<{ name?: string; mimeType?: string }>('messages.attachment_doc', doc as string);
       return { ...m, attachment_meta: { ...rest, ...info } as Json };
     }),
   );
@@ -346,6 +362,7 @@ export const isSending = (id: string) => sending.has(id);
 
 /** The newest `count` messages before a moment, newest first. */
 async function fetchMessages(conversationId: string, count: number, before?: string): Promise<Message[]> {
+  await keysReady();
   const rows: Message[] = [];
   let cursor = before;
   while (rows.length < count) {
@@ -413,10 +430,17 @@ export function useChatMutations(householdId: string) {
   };
 }
 
-/** What is stored next to an attachment. */
-export function attachmentMeta(a: Attachment): Record<string, unknown> {
-  if (a.kind !== 'file') return { ...a.meta };
-  return { name: safeFileName(a.meta?.name ?? 'Document'), mimeType: a.mimeType, size: a.meta?.size ?? null };
+/**
+ * What is stored next to an attachment. For documents the name and type are
+ * sealed together; only the size (which the ciphertext shows anyway) is plain.
+ */
+export function attachmentMeta(a: Attachment, keyVersion: number | null): Record<string, unknown> {
+  if (a.kind !== 'file') return { ...a.meta, e2ee: keyVersion };
+  return {
+    e2ee: keyVersion,
+    size: a.meta?.size ?? null,
+    doc: sealJson('messages.attachment_doc', { name: safeFileName(a.meta?.name ?? 'Document'), mimeType: a.mimeType }),
+  };
 }
 
 /** A message with the id it had on the phone. `id` is set when trying again. */
@@ -429,28 +453,30 @@ export function outgoing(input: SendInput): OutgoingMessage {
 }
 
 async function insertMessage(conversationId: string, input: OutgoingMessage): Promise<Message> {
-  const attachment_path = input.attachment ? await uploadAttachment(conversationId, input.attachment) : null;
+  if (!getKeyState().activeHousehold) throw new Error('No household selected');
+  const uploaded = input.attachment ? await uploadAttachment(conversationId, input.attachment) : null;
+  const attachment_path = uploaded?.path ?? null;
   const discard = async () => {
     if (attachment_path) await supabase.storage.from(MEDIA_BUCKET).remove([attachment_path]);
   };
   const { data, error } = await supabase
     .from('messages')
-    .insert({
+    .insert(sealFields('messages', {
       id: input.id,
       conversation_id: conversationId,
       body: input.body?.trim() || null,
       reply_to: input.replyTo ?? null,
       attachment_path,
       attachment_kind: input.attachment?.kind ?? null,
-      attachment_meta: (input.attachment ? attachmentMeta(input.attachment) : null) as Json,
-    })
+      attachment_meta: (input.attachment ? attachmentMeta(input.attachment, uploaded!.version) : null) as Json,
+    }))
     .select('*')
     .single();
-  if (!error) return data;
+  if (!error) return (await openMessages([data]))[0]!;
   if (error.code === '23505') {
     // An earlier try did arrive and only its answer got lost. Use that one.
     await discard();
-    return unwrap(await supabase.from('messages').select('*').eq('id', input.id).single());
+    return (await openMessages([unwrap(await supabase.from('messages').select('*').eq('id', input.id).single())]))[0]!;
   }
   // Refused by the server: don't leave the upload behind. Without an answer
   // (no signal) the message may have arrived, so its photo has to stay.

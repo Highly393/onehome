@@ -28,8 +28,8 @@ select public.accept_invitation((select v from ctx where k = 'code'));
 
 -- Lists
 select pg_temp.login('c2100000-0000-0000-0000-00000000000a');
-select lives_ok($$ insert into public.shopping_lists (household_id, name) select pg_temp.v('H'), 'List ' || g from generate_series(1, 200) g $$, '200 lists in a minute are allowed');
-select throws_ok($$ insert into public.shopping_lists (household_id, name) values (pg_temp.v('H'), 'one too many') $$, 'P0429', null, 'the next one is rejected');
+select lives_ok($$ insert into public.shopping_lists (household_id, name) select pg_temp.v('H'), 'oh1.1.TGlzdA==' from generate_series(1, 200) g $$, '200 lists in a minute are allowed');
+select throws_ok($$ insert into public.shopping_lists (household_id, name) values (pg_temp.v('H'), 'oh1.1.TW9yZQ==') $$, 'P0429', null, 'the next one is rejected');
 
 -- Uploads
 insert into ctx values ('C', public.household_conversation(pg_temp.v('H'))::text);

@@ -190,7 +190,7 @@ function MemoryForm({ id, existing }: { id?: string; existing: Memory | null }) 
         style={{ minHeight: 110 }}
       />
       <Text variant="caption" tone="textMuted">
-        Only family in {household.name} can see memories.
+        Only family in {household.name} can see memories. Photos and words are encrypted on this phone before they’re uploaded.
       </Text>
     </Screen>
   );

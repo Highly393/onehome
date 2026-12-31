@@ -2,18 +2,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 
-
 import { NEIGHBOURHOOD_KEY } from '@/features/neighbourhood/api';
 import { clearDeviceFiles } from '@/lib/device-files';
+import { forgetDeviceKey } from '@/lib/e2ee/keeper';
+import { decryptExport } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
-import { forgetOldKeys, openExport } from '@/lib/old-encryption';
 import { clearQueryCache } from '@/lib/query-cache';
 import { supabase } from '@/lib/supabase';
 
 /** Everything the server stores about the signed-in person, as formatted JSON. */
 export async function exportMyData(): Promise<string> {
-  // Content from before the family key was removed is opened on this phone where it can be.
-  const data = await openExport(unwrap(await supabase.rpc('export_my_data')));
+  // The server only holds ciphertext; decrypt on this phone for a readable copy.
+  const data = decryptExport(unwrap(await supabase.rpc('export_my_data')));
   return JSON.stringify(data, null, 2);
 }
 
@@ -46,7 +46,7 @@ export async function deleteAccount(): Promise<void> {
   await supabase.from('push_tokens').delete().not('token', 'is', null);
   const { data: user } = await supabase.auth.getUser();
   unwrap(await supabase.rpc('delete_account'));
-  if (user.user) await forgetOldKeys(user.user.id);
+  if (user.user) await forgetDeviceKey(user.user.id);
   await clearDeviceData();
   // The server-side user is gone; drop the local session without a network call.
   await supabase.auth.signOut({ scope: 'local' });

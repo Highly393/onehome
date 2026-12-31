@@ -13,9 +13,9 @@
 #
 # The secret key can read and change everything. Never commit it or share it.
 #
-# The backup holds names, emails and everything families wrote, readable.
-# Treat the folder like a password: keep it on your own computer with disk
-# encryption on, not in a shared folder.
+# The backup holds names, emails and family content. Most content is
+# encrypted, but anything not yet encrypted is readable, so treat the folder
+# like a password: keep it on your own computer with disk encryption on.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
