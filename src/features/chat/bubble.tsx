@@ -113,7 +113,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, mine, fir
           {sender ? (
             <View style={{ width: 28, marginBottom: meta ? 18 : 0 }}>{last ? <Avatar name={sender.name} color={sender.avatarColor} size={28} /> : null}</View>
           ) : null}
-          <View style={{ maxWidth: '80%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+          <View style={{ maxWidth: '80%', minWidth: 0, flexShrink: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {sender && first ? (
               <Text style={{ color: sender.color, fontSize: 12.5, lineHeight: 18, fontWeight: '700', marginLeft: 12, marginBottom: 2 }} numberOfLines={1}>
                 {sender.name}
@@ -160,7 +160,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, mine, fir
                   </View>
                 </Pressable>
               ) : m.body ? (
-                <Text style={[{ color: fg, fontSize: 16, lineHeight: 22, paddingHorizontal: image ? 8 : 0, paddingBottom: image ? 4 : 0 }, big && styles.big]} selectable={Platform.OS === 'web'}>
+                <Text style={[{ color: fg, fontSize: 16, lineHeight: 22, paddingHorizontal: image ? 8 : 0, paddingBottom: image ? 4 : 0 }, big && styles.big, Platform.OS === 'web' && styles.wrap]} selectable={Platform.OS === 'web'}>
                   {splitLinks(m.body).map((p, i) =>
                     p.url ? (
                       <Text key={i} style={{ color: own ? chat.onMine : chat.link, fontSize: 16, lineHeight: 22, textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => open(p.url!)}>
@@ -219,6 +219,8 @@ const R = 20;
 const JOIN = 6;
 
 const styles = StyleSheet.create({
+  // A long link breaks inside the bubble instead of running off the screen.
+  wrap: { overflowWrap: 'anywhere' } as object,
   arrow: { position: 'absolute', left: 14, top: '50%', marginTop: -16, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   bubble: { borderRadius: R, borderCurve: 'continuous', gap: 6, overflow: 'hidden' },
   quote: { borderLeftWidth: 3, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5, minWidth: 150 },

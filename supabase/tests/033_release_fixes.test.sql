@@ -1,7 +1,7 @@
 -- Account deletion, old invitation codes, export after leaving and notification floods.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 insert into auth.users (id, email, raw_user_meta_data, aud, role) values
   ('c3300000-0000-0000-0000-00000000000a', 'r1@test.dev', '{"display_name":"Owner"}', 'authenticated', 'authenticated'),
@@ -68,5 +68,12 @@ select lives_ok($$ select public.delete_account() $$, 'an announcement author ca
 select pg_temp.login('c3300000-0000-0000-0000-00000000000a');
 select is((select count(*)::int from public.announcements where household_id = pg_temp.v('H') and author_id is null), 2,
   'their announcements stay, without an author');
+-- Repeating chores
+insert into public.tasks (id, household_id, title, recurrence, due_at) values
+  ('c3300000-0000-0000-0000-0000000000f1', pg_temp.v('H'), 'oh1.1.UmVwZWF0', 'daily', now() - interval '5 days');
+update public.tasks set status = 'done' where id = 'c3300000-0000-0000-0000-0000000000f1';
+select ok((select due_at > now() from public.tasks where title = 'oh1.1.UmVwZWF0' and status = 'open'), 'a late chore moves to the future');
+update public.tasks set status = 'open' where id = 'c3300000-0000-0000-0000-0000000000f1';
+select is((select count(*)::int from public.tasks where title = 'oh1.1.UmVwZWF0'), 1, 'unticking takes the next copy away');
 select * from finish();
 rollback;

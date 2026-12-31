@@ -109,10 +109,9 @@ export interface RewardInput {
 
 export function useRewardMutations(householdId: string) {
   const qc = useQueryClient();
-  const done = () => {
-    qc.invalidateQueries({ queryKey: ['rewards'] });
-    qc.invalidateQueries({ queryKey: ['notifications'] });
-  };
+  // Returned, so the buttons stay busy until the list shows the decision.
+  const done = () =>
+    Promise.all([qc.invalidateQueries({ queryKey: ['rewards'] }), qc.invalidateQueries({ queryKey: ['notifications'] })]);
   return {
     save: useMutation({
       mutationFn: async ({ id, input }: { id?: string; input: RewardInput }) => {

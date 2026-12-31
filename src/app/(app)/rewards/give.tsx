@@ -1,7 +1,8 @@
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { Button, Chip, Screen, Segmented, Text, TextField, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -36,7 +37,7 @@ export default function GivePoints() {
       {
         onSuccess: () => {
           toast.success(mode === 'give' ? `${pointsLabel(amount)} for ${name}` : `${pointsLabel(amount)} taken from ${name}`);
-          router.back();
+          close();
         },
         onError: (e) => toast.error(e),
       },

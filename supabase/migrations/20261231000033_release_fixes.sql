@@ -4,7 +4,9 @@
 --  3. "Download my data" kept returning a household's content after leaving it.
 --  4. Ticking a task on and off flooded the family with notifications.
 --  5. Outsiders could probe who belongs to a household.
---  6. New and deleted lists, reminders and library items did not show up live.
+--  6. Unticking or sending back a repeating chore left two copies of it, and
+--     doing one late asked for every missed day.
+--  7. New and deleted lists, reminders and library items did not show up live.
 
 CREATE OR REPLACE FUNCTION private.validate_announcement()
  RETURNS trigger
@@ -62,6 +64,8 @@ where i.accepted_at is null and i.revoked_at is null
                     and m.role in ('owner', 'admin'));
 
 
+alter table private.task_repeats add column next_id uuid;
+
 CREATE OR REPLACE FUNCTION private.after_task_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -70,13 +74,25 @@ CREATE OR REPLACE FUNCTION private.after_task_change()
 AS $function$
 declare
   v_next timestamptz;
+  v_step interval;
+  v_copy uuid;
 begin
   if tg_op = 'INSERT' then
-    perform private.log_activity(new.household_id, 'created', 'task', new.id, 'added a task');
-    perform private.notify(new.household_id, new.assignee_id, 'task', 'New task for you', null, '/task/' || new.id);
+    -- The next copy of a repeating task isn't news.
+    if pg_trigger_depth() = 1 then
+      perform private.log_activity(new.household_id, 'created', 'task', new.id, 'added a task');
+      perform private.notify(new.household_id, new.assignee_id, 'task', 'New task for you', null, '/task/' || new.id);
+    end if;
   elsif tg_op = 'UPDATE' then
     if new.assignee_id is distinct from old.assignee_id then
       perform private.notify(new.household_id, new.assignee_id, 'task', 'Task assigned to you', null, '/task/' || new.id);
+    end if;
+    -- Unticked or sent back: take the next copy away again, or there would be
+    -- two of the same chore to do (and to earn from).
+    if old.status = 'done' and new.status <> 'done' then
+      delete from public.tasks t using private.task_repeats r
+      where r.task_id = new.id and t.id = r.next_id and t.status = 'open';
+      if found then delete from private.task_repeats where task_id = new.id; end if;
     end if;
     if new.status = 'done' and old.status <> 'done' then
       -- Ticking and unticking again and again must not flood the family.
@@ -90,12 +106,17 @@ begin
         -- Unticking and ticking again must not add another copy.
         insert into private.task_repeats (task_id) values (new.id) on conflict do nothing;
         if found then
-          v_next := coalesce(new.due_at, now()) + case new.recurrence
+          v_step := case new.recurrence
             when 'daily' then interval '1 day' when 'weekly' then interval '7 days'
             when 'monthly' then interval '1 month' else interval '1 year' end;
+          v_next := coalesce(new.due_at, now()) + v_step;
+          -- A chore done late doesn't owe one copy for every day missed.
+          while v_next <= now() loop v_next := v_next + v_step; end loop;
+          v_copy := gen_random_uuid();
+          update private.task_repeats set next_id = v_copy where task_id = new.id;
           -- Copies the text as it is: the next occurrence reads the same.
-          insert into public.tasks (household_id, title, description, category, priority, assignee_id, due_at, recurrence, event_id, created_by, points)
-          values (new.household_id, new.title, new.description, new.category, new.priority,
+          insert into public.tasks (id, household_id, title, description, category, priority, assignee_id, due_at, recurrence, event_id, created_by, points)
+          values (v_copy, new.household_id, new.title, new.description, new.category, new.priority,
                   case when private.is_household_member(new.household_id, new.assignee_id) then new.assignee_id end,
                   v_next, new.recurrence, new.event_id, new.created_by, new.points);
         end if;
@@ -220,3 +241,44 @@ end $function$;
 
 -- Lists, reminders and the library change on other phones straight away too.
 alter publication supabase_realtime add table public.shopping_lists, public.reminders, public.library_items;
+
+CREATE OR REPLACE FUNCTION private.award_task_points()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_uid uuid := (select auth.uid());
+  v_earner uuid;
+  v_counts boolean;
+  v_quiet boolean;
+begin
+  if new.status = 'done' and (tg_op = 'INSERT' or old.status <> 'done') and new.points > 0 then
+    v_earner := coalesce(new.assignee_id, new.completed_by);
+    if v_earner is null or not private.is_household_member(new.household_id, v_earner) then
+      return null;
+    end if;
+    v_counts := private.is_adult(new.household_id) or exists (
+      select 1 from public.household_members m
+      where m.household_id = new.household_id and m.user_id = v_earner and m.role in ('owner', 'admin', 'adult'));
+    insert into public.point_entries (household_id, user_id, kind, amount, approved, task_id, created_by, decided_by, decided_at)
+    values (new.household_id, v_earner, 'chore', new.points, v_counts, new.id, v_uid,
+            case when v_counts then v_uid end, case when v_counts then now() end)
+    on conflict (task_id) where kind = 'chore' do nothing;
+    -- Ticked off before within the hour: the family has already been told.
+    v_quiet := exists (select 1 from public.activity x
+                       where x.household_id = new.household_id and x.entity_id = new.id and x.verb = 'completed' and x.created_at < now()
+                         and x.created_at > now() - interval '1 hour');
+    if v_quiet then
+      null;
+    elsif v_counts then
+      perform private.notify(new.household_id, v_earner, 'task', 'You earned ' || new.points || ' points', null, '/rewards');
+    else
+      perform private.notify_adults(new.household_id, 'A finished chore is waiting for your OK', '/rewards');
+    end if;
+  elsif tg_op = 'UPDATE' and old.status = 'done' and new.status <> 'done' then
+    delete from public.point_entries where task_id = new.id and kind = 'chore';
+  end if;
+  return null;
+end $function$;

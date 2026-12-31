@@ -29,6 +29,8 @@ export function TaskItem({ task }: { task: Task }) {
   const assignee = task.assignee_id
     ? membersById.get(task.assignee_id)
     : undefined;
+  // The same rule the database applies.
+  const canToggle = can.editTaskDetails(current?.role) || task.created_by === userId || task.assignee_id === userId;
   const overdue = isOverdue(task);
   const done = task.status === "done";
   const due = task.due_at ? new Date(task.due_at) : null;
@@ -63,7 +65,9 @@ export function TaskItem({ task }: { task: Task }) {
             done ? `Mark ${task.title} as not done` : `Complete ${task.title}`
           }
           onToggle={() =>
-            toggle.mutate(task, {
+            !canToggle
+              ? toast.show('Only the person it’s for, whoever added it or a parent can tick this.', 'info')
+              : toggle.mutate(task, {
               onSuccess: () =>
                 !done &&
                 toast.success(
