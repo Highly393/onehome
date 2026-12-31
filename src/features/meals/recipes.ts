@@ -49,8 +49,8 @@ export const RECIPES: Recipe[] = [
   {
     id: 'moong_chilla', name: 'Moong dal chilla', cuisine: 'north_indian', slots: ['breakfast'], diet: 'vegan', jain: true,
     allergens: [], health: ['high_protein', 'low_sugar', 'pcos', 'heart_healthy', 'light_meals', 'low_carb'], kcal: 240, minutes: 25,
-    ingredients: [i('Yellow moong dal', '250 g', 'Pantry'), i('Green chilli', '2', 'Produce'), i('Ginger', '1 piece', 'Produce'), i('Coriander', '1 bunch', 'Produce'), i('Tomato', '1', 'Produce')],
-    steps: ['Soak dal for 3 hours, then blend with ginger and chilli.', 'Spread thin on a hot pan with a little oil.', 'Top with tomato and coriander; cook both sides.'],
+    ingredients: [i('Yellow moong dal', '250 g', 'Pantry'), i('Green chilli', '2', 'Produce'), i('Coriander', '1 bunch', 'Produce'), i('Tomato', '1', 'Produce')],
+    steps: ['Soak dal for 3 hours, then blend with the chilli.', 'Spread thin on a hot pan with a little oil.', 'Top with tomato and coriander; cook both sides.'],
   },
   {
     id: 'idli_sambar', name: 'Idli with sambar', cuisine: 'south_indian', slots: ['breakfast'], diet: 'vegan', jain: false,
@@ -102,7 +102,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'overnight_oats', name: 'Overnight oats with berries', cuisine: 'continental', slots: ['breakfast'], diet: 'veg', jain: true,
-    allergens: ['dairy', 'nuts'], health: ['heart_healthy', 'high_protein'], kcal: 350, minutes: 5,
+    allergens: ['dairy', 'nuts', 'gluten'], health: ['heart_healthy', 'high_protein'], kcal: 350, minutes: 5,
     ingredients: [i('Rolled oats', '300 g', 'Pantry'), i('Greek yoghurt', '500 g', 'Dairy'), i('Milk', '500 ml', 'Dairy'), i('Mixed berries', '300 g', 'Frozen'), i('Almonds', '50 g', 'Pantry')],
     steps: ['Mix oats, yoghurt and milk; chill overnight.', 'Top with berries and chopped almonds.'],
   },
@@ -142,7 +142,7 @@ export const RECIPES: Recipe[] = [
     id: 'chole_jain', name: 'Jain chole with jeera rice', cuisine: 'north_indian', slots: ['lunch', 'dinner'], diet: 'vegan', jain: true,
     allergens: [], health: ['high_protein', 'heart_healthy'], kcal: 500, minutes: 40,
     ingredients: [i('Chickpeas', '2 tins', 'Pantry'), i('Tomato', '4', 'Produce'), i('Chole masala', '1 pack', 'Pantry'), i('Basmati rice', '300 g', 'Pantry')],
-    steps: ['Cook tomato purée with ginger and chole masala (no onion or garlic).', 'Add chickpeas and simmer.', 'Serve with jeera rice.'],
+    steps: ['Cook tomato purée with chole masala (no onion, garlic or ginger).', 'Add chickpeas and simmer.', 'Serve with jeera rice.'],
   },
   {
     id: 'bhindi_roti', name: 'Bhindi masala with roti and dal', cuisine: 'north_indian', slots: ['lunch', 'dinner'], diet: 'vegan', jain: false,
@@ -260,14 +260,14 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'veg_stir_fry', name: 'Vegetable and tofu stir-fry', cuisine: 'asian', slots: ['lunch', 'dinner'], diet: 'vegan', jain: false,
-    allergens: ['soy'], health: ['high_protein', 'low_carb', 'low_sugar', 'pcos', 'light_meals'], kcal: 360, minutes: 20,
+    allergens: ['soy', 'gluten'], health: ['high_protein', 'low_carb', 'low_sugar', 'pcos', 'light_meals'], kcal: 360, minutes: 20,
     ingredients: [i('Firm tofu', '400 g', 'Dairy'), i('Broccoli', '1 head', 'Produce'), i('Bell peppers', '2', 'Produce'), i('Pak choi', '300 g', 'Produce'), i('Soy sauce (low sodium)', '1 bottle', 'Pantry')],
     steps: ['Crisp tofu cubes in a hot wok.', 'Stir-fry vegetables with garlic and ginger.', 'Toss with low-sodium soy sauce.'],
   },
   {
     id: 'chicken_fried_rice', name: 'Chicken fried rice', cuisine: 'asian', slots: ['lunch', 'dinner'], diet: 'meat', jain: false,
-    allergens: ['eggs', 'soy'], health: ['high_protein'], kcal: 560, minutes: 25,
-    ingredients: [i('Chicken breast (halal)', '500 g', 'Meat & fish'), i('Cooked rice', '600 g', 'Pantry'), i('Eggs', '3', 'Dairy'), i('Mixed vegetables', '300 g', 'Frozen'), i('Spring onions', '1 bunch', 'Produce')],
+    allergens: ['eggs', 'soy', 'gluten'], health: ['high_protein'], kcal: 560, minutes: 25,
+    ingredients: [i('Chicken breast (halal)', '500 g', 'Meat & fish'), i('Cooked rice', '600 g', 'Pantry'), i('Eggs', '3', 'Dairy'), i('Mixed vegetables', '300 g', 'Frozen'), i('Spring onions', '1 bunch', 'Produce'), i('Soy sauce (low sodium)', '1 bottle', 'Pantry')],
     steps: ['Stir-fry diced chicken until cooked.', 'Push aside, scramble eggs, then add vegetables and rice.', 'Season with soy sauce and spring onions.'],
   },
   {

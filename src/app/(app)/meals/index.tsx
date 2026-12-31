@@ -9,7 +9,7 @@ import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
 import { can } from '@/features/household/permissions';
 import { slotLabels, useFoodProfile, useFoodRules, useMealMutations, useMealPlan, useMealVotes } from '@/features/meals/api';
-import { planWeek, rulesSummary, SLOTS, swapFor } from '@/features/meals/planner';
+import { fits, planWeek, rulesSummary, SLOTS, swapFor, unfitReason, type FoodRules } from '@/features/meals/planner';
 import { cuisineLabels, RECIPES_BY_ID, type Slot } from '@/features/meals/recipes';
 import { byMeal, myVote, type MealOption } from '@/features/meals/votes';
 import { addDays, dayKey, isSameDay, startOfWeek } from '@/lib/dates';
@@ -38,7 +38,7 @@ export default function MealPlanner() {
   const mine = useFoodProfile(userId);
   const plan = useMealPlan(household.id, from, to);
   const votes = useMealVotes(household.id, from, to);
-  const { saveMany, setLocked } = useMealMutations(household.id);
+  const { saveMany, setLocked, remove } = useMealMutations(household.id);
   const editable = can.planMeals(household.role);
   const servings = Math.max(household.members.length, 1);
 
@@ -64,12 +64,20 @@ export default function MealPlanner() {
   // "Ask the family" opens tonight's dinner, or the first dinner of next week.
   const askDay = week === 'this' ? dayKey(new Date()) : from;
 
+  const unreadable = rules.data?.unreadable ?? 0;
+  const canPlan = !!rules.data && !!plan.data && !unreadable;
+
   const generate = () => {
-    if (!rules.data) return;
+    // Without the loaded week, kept meals would be written over.
+    if (!rules.data || !plan.data || unreadable) return;
     haptics.medium();
-    const existing = (plan.data ?? []).map((r) => ({ day: r.day, slot: r.slot as Slot, recipeId: r.recipe_id, locked: r.locked }));
-    setSpins((n) => n + 1);
-    const entries = planWeek(keys, rules.data, existing, `${from}-${household.id}-${spins}-${planned}`).filter((e) => !e.locked);
+    const existing = plan.data.map((r) => ({ day: r.day, slot: r.slot as Slot, recipeId: r.recipe_id, locked: r.locked }));
+    const entries = planWeek(keys, rules.data, existing, `${from}-${household.id}-${Date.now()}`).filter((e) => !e.locked);
+    // A dish that no longer suits the family goes, even when nothing replaces it.
+    for (const row of plan.data) {
+      const recipe = RECIPES_BY_ID.get(row.recipe_id);
+      if (recipe && !row.locked && !fits(recipe, rules.data) && !entries.some((e) => e.day === row.day && e.slot === row.slot)) remove.mutate(row.id);
+    }
     saveMany.mutate(
       { entries, servings },
       {
@@ -83,7 +91,7 @@ export default function MealPlanner() {
   };
 
   const swap = (day: string, slot: Slot) => {
-    if (!rules.data) return;
+    if (!rules.data || !plan.data || unreadable) return;
     haptics.select();
     const current = byKey.get(`${day}|${slot}`)?.recipe_id ?? '';
     const nearby = (plan.data ?? []).map((r) => r.recipe_id);
@@ -127,6 +135,11 @@ export default function MealPlanner() {
         <Text variant="caption" tone="textMuted">
           {rules.data?.profiles ?? 0} of {rules.data?.members ?? household.members.length} people have a food profile. Nobody sees who needs what.
         </Text>
+        {unreadable ? (
+          <Text variant="caption" tone="danger">
+            Some family food needs can’t be opened on this phone yet, so planning is paused to keep everyone safe. Type your family’s secret words, or ask them to open OneHome.
+          </Text>
+        ) : null}
         {!mine.isPending && !mine.data ? (
           <Button label="Set your food profile" size="sm" variant="secondary" icon="person-circle-outline" onPress={() => router.push('/meals/profile')} />
         ) : null}
@@ -155,7 +168,7 @@ export default function MealPlanner() {
             icon="sparkles"
             onPress={generate}
             loading={saveMany.isPending}
-            disabled={!rules.data}
+            disabled={!canPlan}
             style={{ flex: 1 }}
             testID="meals-generate"
           />
@@ -196,6 +209,7 @@ export default function MealPlanner() {
                     onVote={() => openVote(k, slot)}
                     first={si === 0}
                     editable={editable}
+                    rules={rules.data}
                     onSwap={() => swap(k, slot)}
                     onLock={(row) => {
                       haptics.light();
@@ -261,9 +275,11 @@ function MealRow({
   onVote,
   first,
   editable,
+  rules,
   onSwap,
   onLock,
 }: {
+  rules?: FoodRules;
   slot: Slot;
   row?: MealPlanRow;
   ideas: number;
@@ -275,6 +291,7 @@ function MealRow({
 }) {
   const { colors, spacing } = useTheme();
   const recipe = row ? RECIPES_BY_ID.get(row.recipe_id) : undefined;
+  const unfit = recipe && rules ? unfitReason(recipe, rules) : null;
   return (
     <View style={[styles.row, { paddingHorizontal: spacing.lg, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
       <PressableScale
@@ -292,6 +309,11 @@ function MealRow({
           <Text variant="bodyStrong" numberOfLines={1} tone={recipe ? 'text' : 'textMuted'}>
             {recipe?.name ?? 'Not planned'}
           </Text>
+          {unfit ? (
+            <Text variant="caption" tone="danger" style={{ fontWeight: '700' }}>
+              ⚠ {unfit}
+            </Text>
+          ) : null}
           {recipe ? (
             <Text variant="caption" tone="textSecondary" numberOfLines={1}>
               {cuisineLabels[recipe.cuisine]} · {recipe.kcal} kcal · {recipe.minutes} min

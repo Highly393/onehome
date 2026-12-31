@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getKeyState, keysReady, openJson, openPersonal, openRows, openValue, sealFields, sealJson, sealPersonal, sealValue } from '@/lib/e2ee/keyring';
+import { isSealed } from '@/lib/e2ee/crypto';
+import { syncHousehold } from '@/lib/e2ee/keeper';
 import { unwrap } from '@/lib/errors';
 import type { FoodProfile, MealPlanRow } from '@/lib/models';
 import { optimistic, rollBack } from '@/lib/optimistic';
@@ -42,9 +44,10 @@ async function saveProfile(userId: string, input: FoodProfileInput) {
       .select('user_id')
       .single(),
   );
-  const { households } = getKeyState();
   for (const m of memberships) {
-    if (!households.has(m.household_id)) continue;
+    // Only the open household's key is loaded to begin with.
+    if (!getKeyState().households.has(m.household_id)) await syncHousehold(m.household_id).catch(() => undefined);
+    if (!getKeyState().households.has(m.household_id)) continue;
     unwrap(
       await supabase.rpc('set_food_rules', {
         p_household: m.household_id,
@@ -52,6 +55,22 @@ async function saveProfile(userId: string, input: FoodProfileInput) {
       }),
     );
   }
+}
+
+/**
+ * Shares my rules with a household again: after joining or rejoining it, and
+ * after its key changes, so every phone there can still read them.
+ */
+export async function reshareFoodRules(userId: string, householdId: string) {
+  const row = (await supabase.from('food_profiles').select('sealed').eq('user_id', userId).maybeSingle()).data;
+  const profile = row?.sealed ? openPersonal<FoodProfileInput>(PROFILE_CTX, row.sealed) : null;
+  if (!profile) return;
+  unwrap(
+    await supabase.rpc('set_food_rules', {
+      p_household: householdId,
+      p_sealed: sealJson(RULES_CTX, rulesFromProfile(profileFrom(profile)), householdId),
+    }),
+  );
 }
 
 /** Your own food profile. Sealed with your personal key: only your phones can read it. */
@@ -98,6 +117,18 @@ export function useDeleteFoodProfile(userId: string) {
   });
 }
 
+type Share = Omit<FoodRules, 'members' | 'profiles' | 'unreadable'>;
+
+function openShare(value: string, householdId: string): Share | null {
+  if (isSealed(value)) return openJson<Share>(RULES_CTX, value, householdId);
+  // Saved while the app briefly had no family key.
+  try {
+    return JSON.parse(value) as Share;
+  } catch {
+    return null;
+  }
+}
+
 /** The household's combined, anonymous needs, decrypted on the phone. */
 export function useFoodRules(householdId: string) {
   return useQuery({
@@ -108,10 +139,9 @@ export function useFoodRules(householdId: string) {
         supabase.from('food_rule_shares').select('sealed').eq('household_id', householdId),
         supabase.from('household_members').select('user_id', { count: 'exact', head: true }).eq('household_id', householdId),
       ]);
-      const opened = unwrap(shares)
-        .map((r) => openJson<Omit<FoodRules, 'members' | 'profiles'>>(RULES_CTX, r.sealed, householdId))
-        .filter((r): r is Omit<FoodRules, 'members' | 'profiles'> => !!r);
-      return { ...EMPTY_RULES, ...combineRules(opened, members.count ?? 0) };
+      const rows = unwrap(shares).filter((r) => !!r.sealed);
+      const opened = rows.map((r) => openShare(r.sealed, householdId)).filter((r): r is Share => !!r);
+      return { ...EMPTY_RULES, ...combineRules(opened, members.count ?? 0), unreadable: rows.length - opened.length };
     },
   });
 }
