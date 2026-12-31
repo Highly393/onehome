@@ -1,5 +1,6 @@
 import { Stack, usePathname } from 'expo-router';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { useAuth } from '@/features/auth/auth-provider';
 import { useChatRealtime } from '@/features/chat/api';
@@ -19,7 +20,13 @@ import { useAppearance, useTheme } from '@/theme/theme-provider';
 function ReminderSync({ userId }: { userId: string }) {
   const reminders = useUpcomingReminders(userId);
   useEffect(() => {
-    if (reminders.data) syncReminderNotifications(reminders.data).catch(() => undefined);
+    const data = reminders.data;
+    if (!data) return;
+    const sync = () => syncReminderNotifications(data).catch(() => undefined);
+    sync();
+    // Also after "Allow notifications", which leaves the reminders unchanged.
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && sync());
+    return () => sub.remove();
   }, [reminders.data]);
   return null;
 }

@@ -36,6 +36,9 @@ begin
   update public.tasks set assignee_id = null
   where household_id = old.household_id and assignee_id = old.user_id and status <> 'done';
   delete from public.notifications where household_id = old.household_id and user_id = old.user_id;
+  -- "Seen by 4 of 5" counts the people who are here now.
+  delete from public.announcement_reads r using public.announcements a
+  where a.id = r.announcement_id and a.household_id = old.household_id and r.user_id = old.user_id;
   -- Codes they made must not let them, or anyone they passed them to, back in.
   update public.household_invitations set revoked_at = now()
   where household_id = old.household_id and created_by = old.user_id
