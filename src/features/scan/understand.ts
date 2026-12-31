@@ -57,9 +57,10 @@ const KEYWORDS: Record<Exclude<DocKind, 'letter'>, string[]> = {
 };
 
 /** Words on a line that make a date a deadline (a to-do) rather than an occasion. */
-const DEADLINE = /\b(due|pay(?:ment)? by|deadline|rsvp|reply by|respond by|return(?:ed)? by|submit|hand in|sign(?:ed)? and return|by no later than|no later than|before|expires?|expiry|renew(?:al)?|last day)\b/i;
+const DEADLINE = /\b(due|pay(?:ment)? by|deadline|rsvp|reply by|respond by|return(?:ed)? by|submit|hand in|sign(?:ed)? and return|by no later than|no later than|before|expires?|expiry|renew(?:al)?|last day)\b|\b(?:return\w*|pay\w*|send|sign\w*|reply|bring)\b.{0,60}\bby\b/i;
 
-const CURRENCY = /(AED|SAR|QAR|KWD|BHD|OMR|USD|GBP|EUR|INR|PKR|Dhs?\.?|Rs\.?|[$£€₹])\s?(\d{1,3}(?:[,\s]\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)|(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s?(AED|SAR|QAR|KWD|BHD|OMR|USD|GBP|EUR|INR|PKR|Dhs?)\b/gi;
+// The lookbehind keeps "hours 8" from reading as rupees.
+const CURRENCY = /(?<![A-Za-z])(AED|SAR|QAR|KWD|BHD|OMR|USD|GBP|EUR|INR|PKR|Dhs?\.?|Rs\.?|[$£€₹])\s?(\d{1,3}(?:[,\s]\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)|(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s?(AED|SAR|QAR|KWD|BHD|OMR|USD|GBP|EUR|INR|PKR|Dhs?)\b/gi;
 
 const PHONE = /(?:\+\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)\d{3,4}[\s-]?\d{3,4}/g;
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
@@ -189,12 +190,16 @@ export function understand(rawLines: string[], ref: Date = new Date(), locale?: 
     // Receipts record the past; their dates are not plans.
     if (kind === 'receipt') return;
     // Bare numbers or times without a day ("Room 12", "3pm") are dropped by parseLine.
-    for (const r of parseLine(line, ref, locale)) {
+    // A comma before a time range would split the date from its hours.
+    const when = line.replace(/,(?=\s*\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|-|–|to)\b)/gi, '');
+    for (const r of parseLine(when, ref, locale)) {
+      // "Arrive 10 minutes early", "24 hours' notice": a length of time, not a date.
+      if (/\b\d+\s*(?:minutes?|mins?|hours?|hrs?)\b/i.test(r.text) && !/\d\s*[ap]m\b|\d[:.]\d{2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|day\b/i.test(r.text)) continue;
       const start = r.start.date();
       if (start < yesterday) continue;
       const deadline = DEADLINE.test(line) || (kind === 'bill' && amounts.length > 0);
       // A date on a line of its own takes its meaning from the line before.
-      const lineTitle = titleFromLine(line, r.text, '');
+      const lineTitle = titleFromLine(when, r.text, '');
       const context = lineTitle || (i > 0 ? titleFromLine(lines[i - 1]!, '', '') : '');
       let t = context || title;
       if (deadline && kind === 'bill') {

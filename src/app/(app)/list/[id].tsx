@@ -1,8 +1,9 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
+import { close } from '@/lib/close';
 import { Avatar, Button, Card, Checkbox, DotMeter, EmptyState, Icon, QueryState, Scene, Screen, Text, TextField, useToast, type TextFieldHandle } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -44,7 +45,7 @@ export default function ListDetail() {
   const confirmDeleteList = () =>
     Alert.alert('Delete this list?', 'All items in it will be removed for everyone.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => lists.remove.mutate(id, { onSuccess: () => { toast.success('List deleted'); router.back(); }, onError: (e) => toast.error(e) }) },
+      { text: 'Delete', style: 'destructive', onPress: () => lists.remove.mutate(id, { onSuccess: () => { toast.success('List deleted'); close(); }, onError: (e) => toast.error(e) }) },
     ]);
 
   return (

@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { Button, Card, Chip, Icon, Screen, Segmented, SkeletonList, SwitchRow, Text, TextField, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -83,7 +83,7 @@ function FoodProfileForm({ userId, initial: p }: { userId: string; initial: Food
       {
         onSuccess: () => {
           toast.success('Food profile saved');
-          router.back();
+          close();
         },
         onError: (e) => toast.error(e),
       },
@@ -153,7 +153,7 @@ function FoodProfileForm({ userId, initial: p }: { userId: string; initial: Food
             remove.mutate(undefined, {
               onSuccess: () => {
                 toast.success('Food profile deleted');
-                router.back();
+                close();
               },
               onError: (e) => toast.error(e),
             })

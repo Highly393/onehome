@@ -1,7 +1,8 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { Button, Chip, DateTimeField, Screen, SkeletonList, Text, TextField, useToast } from '@/components/ui';
 import { useReminderMutations, useReminders } from '@/features/home/api';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -56,8 +57,8 @@ function ReminderForm({ params, existing }: { params: Params; existing: Reminder
       task_id: params.taskId ?? existing?.task_id ?? null,
     };
     const onError = (e: unknown) => toast.error(e);
-    if (params.id) update.mutate({ id: params.id, input: { ...input, is_done: false } }, { onSuccess: () => { toast.success('Reminder updated'); router.back(); }, onError });
-    else create.mutate(input, { onSuccess: () => { toast.success('Reminder set'); router.back(); }, onError });
+    if (params.id) update.mutate({ id: params.id, input: { ...input, is_done: false } }, { onSuccess: () => { toast.success('Reminder updated'); close(); }, onError });
+    else create.mutate(input, { onSuccess: () => { toast.success('Reminder set'); close(); }, onError });
   };
 
   return (

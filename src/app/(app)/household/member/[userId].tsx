@@ -1,7 +1,8 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { Avatar, Button, Card, Chip, EmptyState, Screen, Skeleton, Text, TextField, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useHouseholdMutations } from '@/features/household/api';
@@ -90,7 +91,7 @@ export default function MemberDetail() {
           onPress={() =>
             Alert.alert(`Remove ${name}?`, 'They’ll immediately lose access to this household.', [
               { text: 'Cancel', style: 'cancel' },
-              { text: 'Remove', style: 'destructive', onPress: () => removeMember.mutate({ householdId: household.id, userId: member.user_id }, { onSuccess: () => { toast.success(`${name} was removed`); router.back(); }, onError: (e) => toast.error(e) }) },
+              { text: 'Remove', style: 'destructive', onPress: () => removeMember.mutate({ householdId: household.id, userId: member.user_id }, { onSuccess: () => { toast.success(`${name} was removed`); close(); }, onError: (e) => toast.error(e) }) },
             ])
           }
         />

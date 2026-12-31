@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Alert, View } from 'react-native';
 
+import { close } from '@/lib/close';
 import { Avatar, Button, ErrorState, Icon, Screen, SkeletonList, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useAnnouncement, useAnnouncementMutations } from '@/features/home/api';
@@ -60,7 +61,7 @@ export default function AnnouncementDetail() {
             onPress={() =>
               Alert.alert('Delete announcement?', 'It will be removed for everyone.', [
                 { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(a.id, { onSuccess: () => { toast.success('Deleted'); router.back(); }, onError: (e) => toast.error(e) }) },
+                { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(a.id, { onSuccess: () => { toast.success('Deleted'); close(); }, onError: (e) => toast.error(e) }) },
               ])
             }
           />

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
+import { close } from '@/lib/close';
 import { AvatarStack, Button, Card, DotMeter, Icon, PressableScale, Screen, SkeletonList, Text, useToast } from '@/components/ui';
 import { useUserId } from '@/features/auth/auth-provider';
 import { useCurrentHousehold } from '@/features/household/household-provider';
@@ -53,7 +54,7 @@ export default function MealVote() {
     haptics.success();
     const dish = RECIPES_BY_ID.get(recipeId)?.name ?? 'That dish';
     toast.success(result === 'agreed' ? `Agreed! ${dish} is on the menu.` : `${dish} is on the menu.`);
-    router.back();
+    close();
   };
 
   const onVote = (t: OptionTally, value: VoteValue) => {

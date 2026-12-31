@@ -353,7 +353,11 @@ function buildReminder(body: string, ctx: Context, scope: ReminderScope, default
   const checks = checksFrom(w);
   const title = tidyTitle(w.rest.replace(/^(?:to|about|that|of)\s+/i, '').replace(/^(?:a|an)\s+reminder\s+(?:to|for|about)?\s*/i, '')) || defaultTitle;
   let at = w.start;
-  if (at && !w.allDay && at <= ctx.now && w.recurrence !== 'none') {
+  if (at && w.allDay) {
+    // A day with no time: remind at 9 in the morning, said on the card.
+    at = new Date(at.getFullYear(), at.getMonth(), at.getDate(), 9, 0);
+  }
+  if (at && at <= ctx.now && w.recurrence !== 'none') {
     // "every day at 8" when 8 has passed: the first one is the next 8 o'clock.
     const step = { daily: 1, weekly: 7, monthly: 0, yearly: 0, none: 0 }[w.recurrence];
     if (step) {
@@ -361,8 +365,6 @@ function buildReminder(body: string, ctx: Context, scope: ReminderScope, default
     }
   }
   if (at && w.allDay) {
-    // A day with no time: remind at 9 in the morning, said on the card.
-    at = new Date(at.getFullYear(), at.getMonth(), at.getDate(), 9, 0);
     checks.notes.push(`No time given, so I set it for 9 am on ${shortDate(at, ctx.now)}.`);
   }
   if (!at) checks.errors.push('When should I remind you? Pick a time on the card.');
@@ -500,7 +502,7 @@ export function understand(input: string, ctx: Context): Intent {
   }
 
   // Cancel an event: "cancel the dentist on Tuesday".
-  const cancel = /^(?:cancel|delete|remove|call\s+off|scrap|drop)\s+(.+)$/i.exec(t);
+  const cancel = /^(?:cancel|delete|remove|call\s+off|scrap)\s+(.+)$/i.exec(t);
   if (cancel && !/\b(from|off)\s+(?:the|my|our)?\s*.*\blist\b/i.test(lower) && !/\breminder\b/i.test(lower)) {
     const w = parseWhen(cancel[1]!, ctx.now, { dayFirst: ctx.dayFirst });
     const query = tidyTitle(w.rest.replace(/^(?:the|my|our|a|an)\s+/i, '').replace(/\b(event|appointment|meeting)\s*$/i, (m) => (w.rest.trim().split(/\s+/).length > 1 ? '' : m)));
@@ -536,7 +538,9 @@ export function understand(input: string, ctx: Context): Intent {
   // Alarms are reminders: "set an alarm for 6:30", "wake me up at 6".
   const alarm = /^(?:set\s+(?:an?\s+|my\s+|the\s+)?alarm|alarm|wake\s+(?:me|us)(?:\s+up)?)\b\s*(?:for\s+(?=\d|\w+\s*(?:am|pm)|tomorrow|tmrw|tonight|noon|midday))?(.*)$/i.exec(t);
   if (alarm) {
-    const intent = buildReminder(alarm[1]!.replace(/^(?:to|so\s+i\s+can|so\s+we\s+can)\s+/i, 'to '), ctx, 'personal', /^wake/i.test(t) ? 'Wake up' : 'Alarm', 'am');
+    // A bare hour ("alarm 6") is a time, not the alarm's name.
+    const body = alarm[1]!.trim().replace(/^(?=\d{1,2}(?:[:.]\d{2})?(?![\d:.])(?!\s*(?:minutes?|mins?|hours?|hrs?)\b))/i, 'at ');
+    const intent = buildReminder(body.replace(/^(?:to|so\s+i\s+can|so\s+we\s+can)\s+/i, 'to '), ctx, 'personal', /^wake/i.test(t) ? 'Wake up' : 'Alarm', 'am');
     intent.notes.push('OneHome sends a notification at that time. It won’t ring like an alarm clock.');
     return intent;
   }
@@ -572,7 +576,8 @@ export function understand(input: string, ctx: Context): Intent {
   // Lists: "add milk and eggs to the shopping list", "put bin bags on the household list".
   const addTo = /^(?:add|put|throw|stick|pop|include|write|jot)\s+(.+?)\s+(?:to|on|onto|in|into)\s+(?:the\s+|my\s+|our\s+)?(.+?)$/i.exec(t);
   if (addTo) {
-    const target = addTo[2]!.trim();
+    // "the list for tomorrow" is the list, not a list called "For tomorrow".
+    const target = addTo[2]!.trim().replace(/\s+(?:for|on)\s+(?:today|tonight|tomorrow|tmrw|(?:next\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:this|next)\s+week(?:end)?)$/i, '');
     const isCalendar = /\b(calendar|diary|schedule|agenda)\b/i.test(target);
     const isTasks = /\b(tasks?|to-?dos?|todo|chores?|task\s*list|to-?do\s*list)\b/i.test(target);
     const listy = /\b(list|shopping|grocer\w*|basket|cart|trolley)\b/i.test(target) || ctx.lists.some((l) => l.name.toLowerCase() === target.toLowerCase().replace(/\s+list$/, ''));
@@ -642,7 +647,7 @@ export function understand(input: string, ctx: Context): Intent {
   if (job) return job;
 
   // Events: "schedule a meeting with Omar tomorrow at 3", "dentist next Tuesday 4pm", "Layla's birthday is 5 March".
-  const eventCmd = /^(?:schedule|book|set\s+up|arrange|organi[sz]e|plan|add|put|create|make|new|pencil\s+in|block\s+(?:out|off)|save|enter|log)\b\s*(?:in\s+)?(.*)$/i.exec(t);
+  const eventCmd = /^(?:schedule|book(?!\s+(?:club|fair|week|day|launch)\b)|set\s+up|arrange|organi[sz]e|plan|add|put|create|make|new(?!\s+years?\b)|pencil\s+in|block\s+(?:out|off)|save|enter|log)\b\s*(?:in\s+)?(.*)$/i.exec(t);
   const body = eventCmd ? eventCmd[1]! : t;
   const w = parseWhen(body, ctx.now, { dayFirst: ctx.dayFirst });
   if (eventCmd || w.hasDate || w.hasTime || w.recurrence !== 'none') {

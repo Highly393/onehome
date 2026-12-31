@@ -103,7 +103,9 @@ export function PhotoViewer({ photos, index, onClose }: { photos: MemoryPhoto[];
             initialScrollIndex={index}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
             keyExtractor={(p) => p.id}
-            onMomentumScrollEnd={(e) => setCurrent(Math.round(e.nativeEvent.contentOffset.x / width))}
+            // onScroll, not onMomentumScrollEnd, which browsers never send.
+            onScroll={(e) => setCurrent(Math.round(e.nativeEvent.contentOffset.x / width))}
+            scrollEventThrottle={100}
             renderItem={({ item }) => <MemoryImage photo={item} contentFit="contain" style={{ width, height }} />}
           />
         ) : null}

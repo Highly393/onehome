@@ -23,6 +23,7 @@ export function eventInput(d: EventDraft): Checked<EventInput> {
   const rawEnd = d.end ?? new Date(s.getTime() + 60 * 60_000);
   const e = d.allDay ? endOfDay(rawEnd < s ? s : rawEnd) : rawEnd;
   if (e < s) return { ok: false, error: 'The end must be after the start.' };
+  if (e.getTime() - s.getTime() > 31 * 86_400_000) return { ok: false, error: 'Events can last up to 31 days. Pick a nearer end date.' };
   if (d.recurrence !== 'none' && d.until && d.until < startOfDay(s)) return { ok: false, error: 'The repeat must end after the first event.' };
   return {
     ok: true,
