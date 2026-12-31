@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import { useUserId } from '@/features/auth/auth-provider';
 import { useEvents } from '@/features/calendar/api';
@@ -17,7 +17,10 @@ import { buildDigest, type DigestEvent, type DigestTask } from './digest';
 export function useDigest() {
   const household = useCurrentHousehold();
   const userId = useUserId();
-  const [now] = useState(() => new Date());
+  // A new "now" once the day changes, for an app left open past midnight.
+  const today = dayKey(new Date());
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const now = useMemo(() => new Date(), [today]);
   const from = useMemo(() => startOfDay(now), [now]);
   const to = useMemo(() => endOfDay(addDays(now, 30)), [now]);
 
