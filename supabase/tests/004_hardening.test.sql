@@ -1,5 +1,16 @@
 -- Rate limits, account deletion and data export.
 begin;
+-- These tests cover access rules, not encryption (see 009), so they write
+-- readable fixtures; the ciphertext checks are switched off for this transaction.
+alter table public.events disable trigger events_sealed;
+alter table public.tasks disable trigger tasks_sealed;
+alter table public.shopping_lists disable trigger shopping_lists_sealed;
+alter table public.shopping_items disable trigger shopping_items_sealed;
+alter table public.reminders disable trigger reminders_sealed;
+alter table public.announcements disable trigger announcements_sealed;
+alter table public.messages disable trigger messages_sealed;
+alter table public.library_items disable trigger library_items_sealed;
+alter table public.meal_plans disable trigger meal_plans_sealed;
 create extension if not exists pgtap with schema extensions;
 select plan(14);
 

@@ -29,31 +29,31 @@ select public.accept_invitation((select v from ctx where k = 'child'));
 select pg_temp.login('c3000000-0000-0000-0000-00000000000a');
 insert into ctx values ('daily', gen_random_uuid()), ('kid', gen_random_uuid()), ('theirs', gen_random_uuid());
 insert into public.tasks (id, household_id, title, recurrence, assignee_id) values
-  (pg_temp.v('daily'), pg_temp.v('H'), 'Water plants', 'daily', 'c3000000-0000-0000-0000-00000000000b');
+  (pg_temp.v('daily'), pg_temp.v('H'), 'oh1.1.V2F0ZXIgcGxhbnRz', 'daily', 'c3000000-0000-0000-0000-00000000000b');
 insert into public.tasks (id, household_id, title, assignee_id) values
-  (pg_temp.v('kid'), pg_temp.v('H'), 'Tidy room', 'c3000000-0000-0000-0000-00000000000c');
+  (pg_temp.v('kid'), pg_temp.v('H'), 'oh1.1.VGlkeSByb29t', 'c3000000-0000-0000-0000-00000000000c');
 update public.tasks set status = 'done' where id = pg_temp.v('daily');
-select is((select count(*)::int from public.tasks where title = 'Water plants'), 2, 'finishing a repeating task adds the next one');
+select is((select count(*)::int from public.tasks where title = 'oh1.1.V2F0ZXIgcGxhbnRz'), 2, 'finishing a repeating task adds the next one');
 update public.tasks set status = 'open' where id = pg_temp.v('daily');
 update public.tasks set status = 'done' where id = pg_temp.v('daily');
-select is((select count(*)::int from public.tasks where title = 'Water plants'), 2, 'finishing it a second time adds no other copy');
-update public.tasks set status = 'done' where title = 'Water plants' and status = 'open';
-select is((select count(*)::int from public.tasks where title = 'Water plants'), 3, 'the next one repeats too');
+select is((select count(*)::int from public.tasks where title = 'oh1.1.V2F0ZXIgcGxhbnRz'), 2, 'finishing it a second time adds no other copy');
+update public.tasks set status = 'done' where title = 'oh1.1.V2F0ZXIgcGxhbnRz' and status = 'open';
+select is((select count(*)::int from public.tasks where title = 'oh1.1.V2F0ZXIgcGxhbnRz'), 3, 'the next one repeats too');
 
 -- What the adult made before leaving
 select pg_temp.login('c3000000-0000-0000-0000-00000000000b');
-insert into public.tasks (id, household_id, title) values (pg_temp.v('theirs'), pg_temp.v('H'), 'Adult task');
-insert into public.events (household_id, title, starts_at, ends_at) values (pg_temp.v('H'), 'Dinner', now(), now() + interval '1 hour');
-insert into public.library_items (household_id, kind, title) values (pg_temp.v('H'), 'note', 'Wifi');
-insert into public.shopping_lists (household_id, name) values (pg_temp.v('H'), 'Shop');
-insert into public.reminders (household_id, title, remind_at, scope) values (pg_temp.v('H'), 'Bins', now() + interval '1 day', 'household');
+insert into public.tasks (id, household_id, title) values (pg_temp.v('theirs'), pg_temp.v('H'), 'oh1.1.QWR1bHQgdGFzaw==');
+insert into public.events (household_id, title, starts_at, ends_at) values (pg_temp.v('H'), 'oh1.1.RGlubmVy', now(), now() + interval '1 hour');
+insert into public.library_items (household_id, kind, title) values (pg_temp.v('H'), 'note', 'oh1.1.V2lmaQ==');
+insert into public.shopping_lists (household_id, name) values (pg_temp.v('H'), 'oh1.1.U2hvcA==');
+insert into public.reminders (household_id, title, remind_at, scope) values (pg_temp.v('H'), 'oh1.1.Qmlucw==', now() + interval '1 day', 'household');
 insert into ctx values ('C', public.household_conversation(pg_temp.v('H'))::text);
-insert into public.messages (conversation_id, sender_id, body) values (pg_temp.v('C'), 'c3000000-0000-0000-0000-00000000000b', 'Hello');
-select throws_ok($$ insert into public.messages (conversation_id, sender_id, body, created_at) values (pg_temp.v('C'), 'c3000000-0000-0000-0000-00000000000b', 'Old', now() - interval '1 year') $$,
+insert into public.messages (conversation_id, sender_id, body) values (pg_temp.v('C'), 'c3000000-0000-0000-0000-00000000000b', 'oh1.1.SGVsbG8=');
+select throws_ok($$ insert into public.messages (conversation_id, sender_id, body, created_at) values (pg_temp.v('C'), 'c3000000-0000-0000-0000-00000000000b', 'oh1.1.T2xk', now() - interval '1 year') $$,
   '42501', null, 'the server sets the time of a message');
 delete from public.tasks where id = pg_temp.v('theirs');
 select is((select count(*)::int from public.tasks where id = pg_temp.v('theirs')), 0, 'a member can delete their own task');
-insert into public.tasks (id, household_id, title) values (pg_temp.v('theirs'), pg_temp.v('H'), 'Adult task');
+insert into public.tasks (id, household_id, title) values (pg_temp.v('theirs'), pg_temp.v('H'), 'oh1.1.QWR1bHQgdGFzaw==');
 
 -- Leaving
 select pg_temp.login('c3000000-0000-0000-0000-00000000000c');
@@ -77,11 +77,11 @@ select is((select count(*)::int from public.shopping_lists where household_id = 
 select is((select count(*)::int from public.reminders where household_id = pg_temp.v('H')), 1, 'or household reminders');
 select is((select count(*)::int from public.messages where conversation_id = pg_temp.v('C')), 1, 'or messages');
 select pg_temp.login('c3000000-0000-0000-0000-00000000000a');
-select lives_ok($$ update public.tasks set title = 'Water the plants', status = 'open' where id = pg_temp.v('daily') $$, 'a task done by somebody who left can still be edited');
+select lives_ok($$ update public.tasks set title = 'oh1.1.V2F0ZXIgdGhlIHBsYW50cw==', status = 'open' where id = pg_temp.v('daily') $$, 'a task done by somebody who left can still be edited');
 
 -- Links
-select throws_ok($$ insert into public.library_items (household_id, kind, title, url) values (pg_temp.v('H'), 'link', 'Odd', 'tel:123') $$, '23514', null, 'a link must be a web address');
-select lives_ok($$ insert into public.library_items (household_id, kind, title, url) values (pg_temp.v('H'), 'link', 'School', 'https://school.example') $$, 'web addresses work');
+select throws_ok($$ insert into public.library_items (household_id, kind, title, url) values (pg_temp.v('H'), 'link', 'oh1.1.T2Rk', 'tel:123') $$, '22023', null, 'a readable link is refused');
+select lives_ok($$ insert into public.library_items (household_id, kind, title, url) values (pg_temp.v('H'), 'link', 'oh1.1.U2Nob29s', 'oh1.1.aHR0cHM6Ly9zY2hvb2wuZXhhbXBsZQ==') $$, 'web addresses work');
 
 -- Helpers
 select ok(not has_function_privilege('authenticated', 'private.send_push(uuid[],text,text,jsonb)', 'execute'), 'apps cannot call the push helper');

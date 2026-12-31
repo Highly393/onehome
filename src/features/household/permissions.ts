@@ -18,6 +18,7 @@ export const can = {
   createEvent: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
   createTask: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),
   assignOthers: (r?: Role | null) => !!r && ADULT.includes(r),
+  setSafePhrase: (r?: Role | null) => !!r && ADULT.includes(r),
   createList: (r?: Role | null) => !!r && r !== 'child',
   postAnnouncement: (r?: Role | null) => !!r && ADULT.includes(r),
   householdReminder: (r?: Role | null) => !!r && CONTRIBUTOR.includes(r),

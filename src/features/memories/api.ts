@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { keepLocked, openFile, openRow, openRows } from '@/lib/old-encryption';
+import { keysReady, openFile, openRow, openRows, sealFields, sealFile } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import { blobBytes, cachedFileUri, readPickedPhoto } from '@/lib/local-file';
 import type { MemoryPhoto } from '@/lib/models';
@@ -34,6 +34,7 @@ export function useMemories(householdId: string) {
   return useQuery({
     queryKey: ['memories', householdId],
     queryFn: async () => {
+      await keysReady(householdId);
       const rows = unwrap(
         await supabase
           .from('memories')
@@ -43,7 +44,7 @@ export function useMemories(householdId: string) {
           .order('created_at', { ascending: false })
           .limit(500),
       ) as unknown as MemoryQueryRow[];
-      return openRows('memories', rows.map(toMemory));
+      return openRows('memories', rows.map(toMemory), householdId);
     },
   });
 }
@@ -53,6 +54,7 @@ export function useMemory(id: string | null) {
     queryKey: ['memories', 'one', id],
     enabled: !!id,
     queryFn: async () => {
+      await keysReady();
       const row = unwrap(await supabase.from('memories').select(SELECT).eq('id', id!).single()) as unknown as MemoryQueryRow;
       return openRow('memories', toMemory(row));
     },
@@ -60,12 +62,13 @@ export function useMemory(id: string | null) {
 }
 
 /**
- * Local file URI for a memory photo. The file is downloaded and kept in the
- * app's cache, so it opens instantly next time. The file is written in full before it's used, so a cut-off
+ * Local file URI for a memory photo. The encrypted file is downloaded,
+ * decrypted on the phone and kept in the app's cache, so it opens instantly
+ * next time. The file is written in full before it's used, so a cut-off
  * download never leaves a broken photo behind. On the web the copy is kept
  * in memory instead.
  */
-export function useMemoryPhoto(photo: Pick<MemoryPhoto, 'path' | 'key_version'> | null) {
+export function useMemoryPhoto(photo: Pick<MemoryPhoto, 'path' | 'key_version' | 'household_id'> | null) {
   return useQuery({
     queryKey: ['memory-photo', photo?.path ?? null, photo?.key_version ?? null],
     enabled: !!photo,
@@ -73,25 +76,27 @@ export function useMemoryPhoto(photo: Pick<MemoryPhoto, 'path' | 'key_version'> 
     gcTime: 30 * 60_000,
     queryFn: async () => {
       const p = photo!;
-      return cachedFileUri([`mem-${p.path.replace(/[^A-Za-z0-9.-]/g, '_')}-v${p.key_version ?? 0}.jpg`], async () => {
+      return cachedFileUri([`mem-${p.path.replace(/[^A-Za-z0-9.-]/g, '_')}-v${p.key_version}.jpg`], async () => {
+        await keysReady(p.household_id);
         const { data, error } = await supabase.storage.from(MEMORIES_BUCKET).download(p.path);
         if (error) throw error;
-        return openFile(await blobBytes(data), p.key_version);
+        return openFile(await blobBytes(data), p.key_version, p.household_id);
       }, 'image/jpeg');
     },
   });
 }
 
-/** Reads a picked photo and uploads it. Returns its path. */
+/** Reads a picked photo, encrypts it on the phone and uploads only ciphertext. */
 async function uploadPhoto(householdId: string, memoryId: string, photo: PickedPhoto) {
   const bytes = await readPickedPhoto(photo.uri);
   if (bytes.byteLength > MAX_PHOTO_BYTES) throw new Error('One of the photos is too large (15 MB limit).');
+  const sealed = sealFile(bytes, householdId);
   const path = memoryPhotoPath(householdId, memoryId, newFileId());
   const { error } = await supabase.storage
     .from(MEMORIES_BUCKET)
-    .upload(path, bytes, { contentType: 'application/octet-stream', upsert: false });
+    .upload(path, sealed.bytes, { contentType: 'application/octet-stream', upsert: false });
   if (error) throw error;
-  return path;
+  return { path, version: sealed.version };
 }
 
 async function removeFiles(paths: string[]) {
@@ -115,13 +120,14 @@ async function addPhotos(
   const queue = photos.map((p, i) => ({ p, position: firstPosition + i }));
   const worker = async () => {
     for (let item = queue.shift(); item; item = queue.shift()) {
-      const path = await uploadPhoto(householdId, memoryId, item.p);
+      const { path, version } = await uploadPhoto(householdId, memoryId, item.p);
       uploaded.push(path);
       unwrap(
         await supabase.from('memory_photos').insert({
           memory_id: memoryId,
           household_id: householdId,
           path,
+          key_version: version,
           width: item.p.width ? Math.round(item.p.width) : null,
           height: item.p.height ? Math.round(item.p.height) : null,
           position: item.position,
@@ -160,7 +166,7 @@ export function useMemoryMutations(householdId: string) {
         const id = unwrap(
           await supabase
             .from('memories')
-            .insert({ ...fields, household_id: householdId })
+            .insert(sealFields('memories', { ...fields, household_id: householdId }))
             .select('id')
             .single(),
         ).id;
@@ -190,7 +196,7 @@ export function useMemoryMutations(householdId: string) {
         nextPosition: number;
         onProgress?: (done: number, total: number) => void;
       }) => {
-        unwrap(await supabase.from('memories').update(keepLocked(fields)).eq('id', id).select('id').single());
+        unwrap(await supabase.from('memories').update(sealFields('memories', fields, householdId)).eq('id', id).select('id').single());
         if (remove.length) {
           // The album lets go of a photo before its file does, so a cut-off save never shows a broken one.
           unwrap(await supabase.from('memory_photos').delete().in('id', remove.map((p) => p.id)));

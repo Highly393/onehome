@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { IconName } from '@/components/ui';
-import { keepLocked, openRow, openRows } from '@/lib/old-encryption';
+import { keysReady, openRow, openRows, sealFields } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { LibraryItem, LibraryKind } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -26,6 +26,7 @@ export function useLibrary(householdId: string) {
   return useQuery({
     queryKey: ['library', householdId],
     queryFn: async () => {
+      await keysReady(householdId);
       return openRows(
         'library_items',
         unwrap(
@@ -45,6 +46,7 @@ export function useLibraryItem(id: string | null) {
     queryKey: ['library', 'one', id],
     enabled: !!id,
     queryFn: async () => {
+      await keysReady();
       return openRow('library_items', unwrap(await supabase.from('library_items').select('*').eq('id', id!).single()));
     },
   });
@@ -52,14 +54,14 @@ export function useLibraryItem(id: string | null) {
 
 export type LibraryInput = Pick<LibraryItem, 'kind' | 'title' | 'body' | 'url' | 'adults_only'>;
 
-/** Uploads a file into the item's folder, then records it on the item. Returns the stored path. */
+/** Encrypts and uploads a file into the item's folder, then records it on the item. Returns the stored path. */
 async function attachFile(householdId: string, itemId: string, file: PickedFile): Promise<string> {
   const up = await uploadLibraryFile(householdId, itemId, file);
   try {
     unwrap(
       await supabase
         .from('library_items')
-        .update(keepLocked({ file_path: up.path, file_key_version: null, file_meta: fileMetaText({ ...file, size: up.size }) }))
+        .update(sealFields('library_items', { file_path: up.path, file_key_version: up.version, file_meta: fileMetaText({ ...file, size: up.size }) }, householdId))
         .eq('id', itemId)
         .select('id')
         .single(),
@@ -79,7 +81,7 @@ export function useLibraryMutations(householdId: string) {
   return {
     create: useMutation({
       mutationFn: async ({ file, ...v }: LibraryInput & { file?: PickedFile | null }) => {
-        const id = unwrap(await supabase.from('library_items').insert({ ...v, household_id: householdId }).select('id').single()).id;
+        const id = unwrap(await supabase.from('library_items').insert(sealFields('library_items', { ...v, household_id: householdId })).select('id').single()).id;
         if (file) {
           try {
             await attachFile(householdId, id, file);
@@ -95,7 +97,7 @@ export function useLibraryMutations(householdId: string) {
     }),
     update: useMutation({
       mutationFn: async ({ id, file, removeFile, oldPath, ...v }: LibraryInput & { id: string; file?: PickedFile | null; removeFile?: boolean; oldPath?: string | null }) => {
-        unwrap(await supabase.from('library_items').update(keepLocked(v)).eq('id', id).select('id').single());
+        unwrap(await supabase.from('library_items').update(sealFields('library_items', v, householdId)).eq('id', id).select('id').single());
         if (file) {
           await attachFile(householdId, id, file);
           // The new file is saved; the old one is only tidied away.

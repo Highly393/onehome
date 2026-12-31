@@ -237,6 +237,17 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"household_key_locks": {
+                  Row: {
+                    "household_id": string,"locked": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  Insert: {
+                    "household_id": string,"locked": string,"updated_at"?: string,"updated_by"?: string | null,"version": number
+                  }
+                  Update: {
+                    "household_id"?: string,"locked"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: []
                 },"household_key_versions": {
                   Row: {
                     "created_at": string,"created_by": string | null,"household_id": string,"version": number
@@ -491,14 +502,14 @@ isOneToOne: false
                   ]
                 },"memory_photos": {
                   Row: {
-                    "created_at": string,"created_by": string,"height": number | null,"household_id": string,"id": string,"key_version": number | null,"memory_id": string,"path": string,"position": number,"width": number | null
+                    "created_at": string,"created_by": string,"height": number | null,"household_id": string,"id": string,"key_version": number,"memory_id": string,"path": string,"position": number,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id": string,"id"?: string,"key_version"?: number | null,"memory_id": string,"path": string,"position"?: number,"width"?: number | null
+                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id": string,"id"?: string,"key_version": number,"memory_id": string,"path": string,"position"?: number,"width"?: number | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id"?: string,"id"?: string,"key_version"?: number | null,"memory_id"?: string,"path"?: string,"position"?: number,"width"?: number | null
+                    "created_at"?: string,"created_by"?: string,"height"?: number | null,"household_id"?: string,"id"?: string,"key_version"?: number,"memory_id"?: string,"path"?: string,"position"?: number,"width"?: number | null
                   }
                   Relationships: [
                     {

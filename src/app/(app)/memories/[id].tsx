@@ -94,7 +94,7 @@ export default function MemoryScreen() {
               </Card>
 
               <Text variant="caption" tone="textMuted" align="center">
-                Only {household.name} family members can see this memory.
+                Only {household.name} family members can see this memory. Photos are encrypted on the phone that shared them.
               </Text>
 
               {canDelete ? <Button label="Delete memory" variant="danger" onPress={confirmDelete} loading={remove.isPending} /> : null}

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { keepLocked, openRow, openRows } from '@/lib/old-encryption';
+import { keysReady, openRow, openRows, sealFields } from '@/lib/e2ee/keyring';
 import { unwrap } from '@/lib/errors';
 import type { Recurrence, Task, TaskPriority } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
@@ -17,6 +17,7 @@ export function useTasks(householdId: string, filter: TaskFilter, userId: string
         q = q.eq('status', 'open').order('due_at', { ascending: true, nullsFirst: false }).order('created_at');
         if (filter === 'mine') q = q.eq('assignee_id', userId);
       }
+      await keysReady(householdId);
       return openRows('tasks', unwrap(await q));
     },
   });
@@ -27,6 +28,7 @@ export function useTask(id: string | null) {
     queryKey: ['tasks', 'one', id],
     enabled: !!id,
     queryFn: async () => {
+      await keysReady();
       return openRow('tasks', unwrap(await supabase.from('tasks').select('*').eq('id', id!).single()));
     },
   });
@@ -37,6 +39,7 @@ export function useEventTasks(eventId: string | null) {
     queryKey: ['tasks', 'event', eventId],
     enabled: !!eventId,
     queryFn: async () => {
+      await keysReady();
       return openRows('tasks', unwrap(await supabase.from('tasks').select('*').eq('event_id', eventId!).order('created_at')));
     },
   });
@@ -69,7 +72,7 @@ export function useTaskMutations(householdId: string) {
         unwrap(
           await supabase
             .from('tasks')
-            .insert({ ...input, household_id: householdId })
+            .insert(sealFields('tasks', { ...input, household_id: householdId }))
             .select('id')
             .single(),
         ).id,
@@ -77,7 +80,7 @@ export function useTaskMutations(householdId: string) {
     }),
     update: useMutation({
       mutationFn: async ({ id, input }: { id: string; input: Partial<TaskInput> }) =>
-        unwrap(await supabase.from('tasks').update(keepLocked(input)).eq('id', id).select('id').single()),
+        unwrap(await supabase.from('tasks').update(sealFields('tasks', input, householdId)).eq('id', id).select('id').single()),
       onSuccess: done,
     }),
     toggle: useMutation({

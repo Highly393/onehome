@@ -1,5 +1,7 @@
 -- Chore rewards: points on tasks, a parent's OK, rewards and claims.
 begin;
+-- Task titles here are readable fixtures; encryption of tasks is covered in 009.
+alter table public.tasks disable trigger tasks_sealed;
 create extension if not exists pgtap with schema extensions;
 select plan(36);
 
@@ -109,13 +111,13 @@ select pg_temp.login('70000000-0000-0000-0000-00000000000b');
 select throws_ok($$ insert into public.rewards (household_id, title, cost) values (pg_temp.v('H'), 'oh1.1.QUJD', 1) $$,
   '42501', null, 'a child cannot create rewards');
 select pg_temp.login('70000000-0000-0000-0000-00000000000a');
-select throws_ok($$ insert into public.rewards (household_id, title, cost) values (pg_temp.v('H'), '', 8) $$,
-  '23514', null, 'a reward needs a title');
+select throws_ok($$ insert into public.rewards (household_id, title, cost) values (pg_temp.v('H'), 'Ice cream', 8) $$,
+  '22023', null, 'reward titles must be encrypted');
 with x as (insert into public.rewards (household_id, title, cost)
-  values (pg_temp.v('H'), 'Ice cream', 8) returning id)
+  values (pg_temp.v('H'), 'oh1.1.SWNlIGNyZWFt', 8) returning id)
   insert into ctx select 'R1', id::text from x;
 with x as (insert into public.rewards (household_id, title, cost)
-  values (pg_temp.v('H'), 'Bike', 500) returning id)
+  values (pg_temp.v('H'), 'oh1.1.Qmlr', 500) returning id)
   insert into ctx select 'R2', id::text from x;
 
 select pg_temp.login('70000000-0000-0000-0000-00000000000b');
@@ -135,8 +137,9 @@ select is(pg_temp.bal('70000000-0000-0000-0000-00000000000b'), '7/0', 'a given r
 
 -- Bonus points
 select throws_ok($$ select public.give_points(pg_temp.v('H'), auth.uid(), 100) $$, '42501', null, 'a parent cannot give themselves points');
-select lives_ok($$ select public.give_points(pg_temp.v('H'), '70000000-0000-0000-0000-00000000000b', 5, 'well done') $$,
-  'a bonus can carry a note');
+select throws_ok($$ select public.give_points(pg_temp.v('H'), '70000000-0000-0000-0000-00000000000b', 5, 'well done') $$,
+  '22023', null, 'bonus notes must be encrypted');
+select public.give_points(pg_temp.v('H'), '70000000-0000-0000-0000-00000000000b', 5, 'oh1.1.V2VsbA==');
 select is(pg_temp.bal('70000000-0000-0000-0000-00000000000b'), '12/0', 'a parent gives bonus points');
 select pg_temp.login('70000000-0000-0000-0000-00000000000c');
 select throws_ok($$ select public.give_points(pg_temp.v('H'), auth.uid(), 5) $$, '42501', null, 'a teen cannot give points');

@@ -45,7 +45,7 @@ export default function Memories() {
             icon="images-outline"
             scene="photos"
             title="Keep your family’s best moments"
-            message="Add photos from a trip, a day out or a birthday. Helpers and people outside your household can’t see them."
+            message="Add photos from a trip, a day out or a birthday. Only your family can see them, and they’re encrypted on your phone before they’re uploaded."
             actionLabel="Add the first memory"
             onAction={() => router.push('/memories/edit')}
           />

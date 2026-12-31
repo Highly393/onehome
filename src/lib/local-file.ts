@@ -4,11 +4,11 @@ import { Platform } from 'react-native';
 import { withoutPhotoDetails } from './photo-metadata';
 
 /**
- * Reading picked files and keeping local copies, on phones and on the web.
+ * Reading picked files and keeping decrypted copies, on phones and on the web.
  *
  * expo-file-system does nothing in a browser (every call only logs a warning
  * and fails), so on the web picked files are read with fetch (the picker hands
- * back blob: or data: URIs) and local copies live in memory as blob: URLs.
+ * back blob: or data: URIs) and decrypted copies live in memory as blob: URLs.
  */
 const isWeb = Platform.OS === 'web';
 
@@ -63,7 +63,7 @@ export function forgetWebCopies(): void {
 }
 
 /**
- * A local URI for downloaded bytes, made once and reused. `name` must be unique
+ * A local URI for decrypted bytes, made once and reused. `name` must be unique
  * for the content (for example the storage path and key version). On phones
  * it is a file in the app's cache, written in full before it's used, so a
  * cut-off download never leaves a broken file behind.
