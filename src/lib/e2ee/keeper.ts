@@ -2,8 +2,9 @@
  * Key management, run automatically by <KeyKeeper/>:
  *
  *   loadIdentity     this phone's key pair (keychain), created on first use
- *   syncHousehold    unwrap the family keys we hold; create the first one;
- *                    rotate after someone leaves; share with members missing it
+ *   syncHousehold    unwrap the family keys we hold; make a new one if this phone
+ *                    has none, so nobody waits to write; rotate after someone
+ *                    leaves; share with members missing it
  *   syncSafePhrase   read the family safe phrase and lock our backup with it
  *   restoreWithPhrase  unlock a new phone with the family safe phrase
  *   restoreWithCode  unlock with an older recovery key (from before safe phrases)
@@ -241,32 +242,59 @@ export async function shareWithMissing(householdId: string) {
   return shared;
 }
 
-/** Make sure this phone holds the household's key, creating or rotating it as needed. */
-export async function syncHousehold(householdId: string) {
+const syncing = new Map<string, Promise<void>>();
+
+/**
+ * Make sure this phone holds a key for the household, creating or rotating one
+ * as needed. Runs one at a time per household, so two events arriving together
+ * can't both make a key.
+ */
+export function syncHousehold(householdId: string): Promise<void> {
+  const run = (syncing.get(householdId) ?? Promise.resolve()).catch(() => undefined).then(() => syncHouseholdNow(householdId));
+  syncing.set(householdId, run);
+  return run;
+}
+
+async function syncHouseholdNow(householdId: string) {
   const { me, userId } = getKeyState();
   if (!me || !userId) return;
 
   let keys = await loadHouseholdKeys(householdId, me, userId);
-  const latest = await latestVersion(householdId);
+  let latest = await latestVersion(householdId);
 
-  if (latest === 0) {
-    // First person to open the app after encryption arrived: make the family key.
-    await createVersion(householdId, 1, me, userId);
-    keys = await loadHouseholdKeys(householdId, me, userId);
-  } else if (keys.size) {
+  if (!keys.size) {
+    // The first phone of a family, or one the others haven't shared the key
+    // with: make a new key and give every member a copy, so writing never waits
+    // for another phone. Older items open once the secret words are typed here,
+    // or a phone that holds the old key shares it.
+    for (let attempt = 0; attempt < 3 && !keys.size; attempt++) {
+      await createVersion(householdId, latest + 1, me, userId);
+      keys = await loadHouseholdKeys(householdId, me, userId);
+      latest = await latestVersion(householdId);
+    }
+  } else {
     const { data: hh } = await supabase.from('households').select('key_rotation_needed').eq('id', householdId).single();
     if (hh?.key_rotation_needed && keys.has(latest)) {
       // Someone left: new content gets a key they never had.
       await createVersion(householdId, latest + 1, me, userId);
       keys = await loadHouseholdKeys(householdId, me, userId);
+      latest = await latestVersion(householdId);
     }
   }
 
   setHouseholdKeys(householdId, keys);
+  setOlderLocked(householdId, keys.size > 0 && keys.size < latest);
   if (keys.size) {
     await shareWithMissing(householdId);
     await syncSafePhrase(householdId);
   }
+}
+
+function setOlderLocked(householdId: string, locked: boolean) {
+  const olderLocked = new Set(getKeyState().olderLocked);
+  if (locked) olderLocked.add(householdId);
+  else olderLocked.delete(householdId);
+  updateKeys({ olderLocked });
 }
 
 // ---------------------------------------------------------------------------
@@ -314,10 +342,15 @@ export async function syncSafePhrase(householdId: string) {
   }
   const version = envelopeVersion(row.phrase);
   const key = typeof version === 'number' ? keys.get(version) : undefined;
-  if (!key) return; // Sealed with a key version we don't hold yet.
+  if (!key) {
+    // Sealed with an older key this phone doesn't have. If no locked copy of
+    // the keys exists either, those words can't open anything: ask for new ones.
+    if (!(await readFamilyLock(householdId))) setPhraseState(householdId, null);
+    return;
+  }
   const phrase = openText(key, row.phrase, phraseContext(householdId));
   setPhraseState(householdId, phrase);
-  await writeFamilyLock(householdId, phrase, row.updated_at);
+  await writeFamilyLock(householdId, phrase, row.updated_at, false);
 
   const stamp = `${householdId}:${row.updated_at}`;
   const current = await secureStorage.getItem(phraseStampKey(userId));
@@ -343,34 +376,60 @@ export async function setSafePhrase(householdId: string, phrase: string) {
     .single();
   if (error) throw error;
   setPhraseState(householdId, clean);
-  await writeFamilyLock(householdId, clean, data.updated_at);
+  await writeFamilyLock(householdId, clean, data.updated_at, true);
   await lockBackup(userId, me, clean, `${householdId}:${data.updated_at}`);
 }
 
 /** Keeps the locked copy of the family keys up to date with the words and the newest key. */
-async function writeFamilyLock(householdId: string, phrase: string, phraseUpdatedAt: string) {
+async function writeFamilyLock(householdId: string, phrase: string, phraseUpdatedAt: string, newWords: boolean) {
   const { userId, households } = getKeyState();
   const mine = households.get(householdId);
   if (!userId || !mine) return;
   const stampKey = `onehome.e2ee.lock.${householdId}`;
   const stamp = `${phraseUpdatedAt}/${mine.current}`;
   if ((await secureStorage.getItem(stampKey)) === stamp) return;
+  // A phone that lacks older keys must not replace a locked copy that may hold them.
+  if (!newWords && mine.keys.size < mine.current && (await readFamilyLock(householdId))) return;
   const { error } = await supabase.from('household_key_locks').upsert({
     household_id: householdId,
     version: mine.current,
     locked: await lockFamilyKeys(mine.keys, phrase, householdId),
     updated_by: userId,
+    updated_at: new Date().toISOString(),
   });
   if (error) throw error;
   await secureStorage.setItem(stampKey, stamp);
+  // It holds only what this phone holds, so there is nothing in it to open here.
+  await rememberOpened(householdId);
+}
+
+async function readFamilyLock(householdId: string) {
+  const { data, error } = await supabase.from('household_key_locks').select('locked, updated_at').eq('household_id', householdId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+const openedKey = (userId: string, householdId: string) => `onehome.e2ee.opened.${userId}.${householdId}`;
+
+/** This phone has everything the current locked copy holds. */
+async function rememberOpened(householdId: string) {
+  const { userId } = getKeyState();
+  const lock = await readFamilyLock(householdId);
+  if (userId && lock) await secureStorage.setItem(openedKey(userId, householdId), lock.updated_at);
+}
+
+/** True if typing the secret words could open something this phone can't read yet. */
+export async function wordsCanHelp(householdId: string): Promise<boolean> {
+  const { userId } = getKeyState();
+  const lock = await readFamilyLock(householdId);
+  return !!userId && !!lock && (await secureStorage.getItem(openedKey(userId, householdId))) !== lock.updated_at;
 }
 
 /** Get into a family by typing its secret words. No other phone needs to be online. */
 export async function joinWithPhrase(householdId: string, phrase: string) {
   const { me, userId } = getKeyState();
   if (!me || !userId) throw new Error('Your keys aren’t ready yet. Try again.');
-  const { data, error } = await supabase.from('household_key_locks').select('locked').eq('household_id', householdId).maybeSingle();
-  if (error) throw error;
+  const data = await readFamilyLock(householdId);
   if (!data) throw new Error('Your family hasn’t set secret words yet. Ask a grown-up to set them under Security.');
   let keys: Map<number, Uint8Array>;
   try {
@@ -384,19 +443,8 @@ export async function joinWithPhrase(householdId: string, phrase: string) {
       .insert({ household_id: householdId, version, user_id: userId, wrapped: wrapKey(me.publicKey, key), wrapped_by: userId });
     if (e && !isConflict(e)) throw e;
   }
-  setHouseholdKeys(householdId, keys);
-  await syncHousehold(householdId);
-}
-
-/**
- * For a family whose key is on no phone any more: make a new one so they can
- * carry on. Older locked items stay locked unless a phone with the old key
- * turns up, and then it shares it as usual.
- */
-export async function startNewFamilyKey(householdId: string) {
-  const { me, userId } = getKeyState();
-  if (!me || !userId) throw new Error('Your keys aren’t ready yet. Try again.');
-  await createVersion(householdId, (await latestVersion(householdId)) + 1, me, userId);
+  setHouseholdKeys(householdId, new Map([...(getKeyState().households.get(householdId)?.keys ?? []), ...keys]));
+  await rememberOpened(householdId);
   await syncHousehold(householdId);
 }
 
