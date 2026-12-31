@@ -29,7 +29,7 @@ import { EventItem } from '@/features/calendar/event-item';
 import { expandOccurrences } from '@/features/calendar/recurrence';
 import { useActivity, useAnnouncements, useDashboardCounts, useReminders } from '@/features/home/api';
 import { countdown, dayNote, daysUntil, greetingFor, type SkyPhase } from '@/features/home/day-context';
-import { HomeHero, useHeroHeight } from '@/features/home/home-hero';
+import { HOME_MAX_WIDTH, HomeHero, useHeroHeight } from '@/features/home/home-hero';
 import { HiddenSock } from '@/features/socks/hidden-sock';
 import { heroIsDark } from '@/features/home/lead';
 import { useCurrentHousehold, useHousehold } from '@/features/household/household-provider';
@@ -164,7 +164,7 @@ export default function Home() {
         ref={scrollRef}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingBottom: spacing.huge + barSpace }}
+        contentContainerStyle={{ width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center', paddingBottom: spacing.huge + barSpace }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={heroDark ? '#FFFFFF' : '#0A1222'} progressViewOffset={topInset} />}>
         <HomeHero
           offset={offset}

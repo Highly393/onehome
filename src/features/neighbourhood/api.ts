@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Platform } from 'react-native';
 
 import { locationAccess, precisePosition, requestLocationAccess } from '@/features/weather/device-location';
 
@@ -38,13 +39,21 @@ export async function buildNeighbourhood(): Promise<SavedNeighbourhood> {
   }
   const here = await precisePosition();
   if (!here) throw new Error('Couldn’t find where you are. Check that location is on, then try again.');
-  if (here.accuracy > GOOD_ENOUGH_M) throw new Error('Your location is too rough to find your house. Turn on Precise Location and try by a window.');
+  if (here.accuracy > GOOD_ENOUGH_M) {
+    throw new Error(
+      Platform.OS === 'web'
+        ? 'This browser only knows roughly where you are, so it can’t find your house. Computers often can’t; try on your phone.'
+        : 'Your location is too rough to find your house. Turn on Precise Location and try by a window.',
+    );
+  }
   const centre = roughCentre(here);
   // Only the rounded middle of the area is sent.
-  const res = await fetch(OVERPASS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'OneHome family organiser' },
-    body: `data=${encodeURIComponent(overpassQuery(centre))}`,
+  const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
+  // The map service wants to know who is asking. A browser says so itself (its Referer), and a
+  // User-Agent set by the page makes Safari ask permission first, which the service refuses.
+  if (Platform.OS !== 'web') headers['User-Agent'] = 'OneHome family organiser';
+  const res = await fetch(OVERPASS_URL, { method: 'POST', headers, body: `data=${encodeURIComponent(overpassQuery(centre))}` }).catch(() => {
+    throw new Error('Couldn’t reach the map service. Check your connection and try again.');
   });
   if (!res.ok) throw new Error('The map service is busy. Try again in a minute.');
   const data = parseNeighbourhood(await res.json(), centre);
