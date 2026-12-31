@@ -169,7 +169,7 @@ export default function MealPlanner() {
             onPress={generate}
             loading={saveMany.isPending}
             disabled={!canPlan}
-            style={{ flex: 1 }}
+            style={{ flex: 1, minWidth: 0, paddingHorizontal: 10 }}
             testID="meals-generate"
           />
         ) : null}
@@ -178,7 +178,7 @@ export default function MealPlanner() {
           icon="hand-left-outline"
           variant="secondary"
           onPress={() => openVote(askDay, 'dinner')}
-          style={{ flex: 1 }}
+          style={{ flex: 1, minWidth: 0, paddingHorizontal: 10 }}
           testID="meals-ask-family"
         />
       </View>
